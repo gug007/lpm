@@ -129,6 +129,9 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         is Inbound.JobLiveOutput ->
             onJobLiveOutput?.invoke(frame.project, frame.jobId, frame.live, frame.error)
 
+        is Inbound.MailPreview ->
+            onMailPreview?.invoke(frame.project, frame.jobId, frame.mail, frame.error)
+
         is Inbound.AutomationsPause -> onAutomationsPause?.invoke(frame.error)
 
         is Inbound.AutomationMutation ->
@@ -600,6 +603,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
 
         is Inbound.NotesSearch ->
             onNotesSearch?.invoke(frame.project, frame.query, frame.hits, frame.error)
+
+        is Inbound.NotesMentions -> onNotesMentions?.invoke(frame.reqId, frame.notes)
 
         is Inbound.NotesSearchOthers ->
             onNotesSearchOthers?.invoke(frame.project, frame.query, frame.hits)

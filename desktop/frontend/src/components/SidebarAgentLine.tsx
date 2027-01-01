@@ -10,6 +10,7 @@ import { SCHEDULED_NOTE } from "../openAgentLines";
 import { agentName, agentNameTone, PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
 import { endsWithVideo } from "../sidebarVideo";
 import { useTabVideos } from "../store/makingVideos";
+import { useTabPlays } from "../store/tabSound";
 import { useIsReading } from "../tts/readingTab";
 import { archiveBlocked } from "../sidebarSeenAgents";
 import { MARK_SLOT } from "./AgentStateIcon";
@@ -19,6 +20,7 @@ import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingLead } from "./SidebarReadingLead";
 import { SidebarVideoMark } from "./SidebarVideoMark";
 import { SidebarVideoTag } from "./SidebarVideoTag";
+import { TabSoundBars } from "./TabSoundBars";
 import { END_BUTTON_CLASS, stopPointer } from "./sidebarRowClass";
 import type { EdgeAgents } from "../sidebarAgentEdges";
 
@@ -96,6 +98,7 @@ export function SidebarAgentLine({
   // and a clock would be, is what says why.
   const quiet = agent.quiet && PINNED_QUIET[agent.quiet];
   const reading = useIsReading(agent.terminalId);
+  const plays = useTabPlays(agent.terminalId);
   // The videos made from this tab: their mark takes the empty slot before the
   // name.
   const videos = useTabVideos(agent.terminalId);
@@ -180,9 +183,9 @@ export function SidebarAgentLine({
       {reading && agent.terminalId ? (
         <SidebarReadingLead terminalId={agent.terminalId} lead={lead} />
       ) : (
-        videos.length > 0 && (
+        (plays || videos.length > 0) && (
           <span className={`pointer-events-none absolute inset-y-0 left-0 flex items-center ${lead}`}>
-            <SidebarVideoMark videos={videos} onContextMenu={onContextMenu} />
+            {plays ? <TabSoundBars /> : <SidebarVideoMark videos={videos} onContextMenu={onContextMenu} />}
           </span>
         )
       )}

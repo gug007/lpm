@@ -4,10 +4,12 @@ interface UsageEmptyPanelProps {
   dot: string;
   dim?: boolean;
   name: string;
+  // Ends the line with the name.
+  action?: ReactNode;
   children: ReactNode;
 }
 
-export function UsageEmptyPanel({ dot, dim, name, children }: UsageEmptyPanelProps) {
+export function UsageEmptyPanel({ dot, dim, name, action, children }: UsageEmptyPanelProps) {
   return (
     <section className="rounded-xl border border-dashed border-[var(--border)] p-4">
       <div className="flex items-center gap-2">
@@ -19,6 +21,7 @@ export function UsageEmptyPanel({ dot, dim, name, children }: UsageEmptyPanelPro
         <span className="text-sm font-medium tracking-tight text-[var(--text-secondary)]">
           {name}
         </span>
+        {action && <span className="ml-auto flex shrink-0 items-center">{action}</span>}
       </div>
       <div className="pt-2">{children}</div>
     </section>

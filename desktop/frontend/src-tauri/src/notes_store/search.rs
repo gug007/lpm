@@ -90,7 +90,7 @@ fn find(
     Ok(hits)
 }
 
-fn like(word: &str) -> String {
+pub(super) fn like(word: &str) -> String {
     format!("%{}%", escape_like(&word.to_lowercase()))
 }
 

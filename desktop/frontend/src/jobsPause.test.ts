@@ -39,6 +39,15 @@ describe("pauseChoices", () => {
     expect(pauseChoices([everyMinute], now.getTime())[1].note).toBe("Until 09:00, hundreds of runs skipped");
   });
 
+  it("leaves out a run that is skipped already, and only one it counted", () => {
+    const skipped = job({ skips: at(29, 2, 3), nextFireAt: at(30, 2) });
+    expect(pauseChoices([skipped], now.getTime())[1].note).toBe("Until 09:00");
+    const held = job({ schedule: { mode: "calendar", atMinutes: 610, days: [] }, skips: at(28, 10, 14), nextFireAt: at(29, 10, 10) });
+    expect(pauseChoices([held], now.getTime())[0].note).toBe("Until 11:12");
+    const often = job({ schedule: { mode: "interval", everySecs: 1800 }, skips: at(28, 10, 30), nextFireAt: at(28, 11) });
+    expect(pauseChoices([often], now.getTime())[0].note).toBe("Until 11:12, 1 run skipped");
+  });
+
   it("offers the coming morning after midnight", () => {
     const night = new Date(2026, 11, 29, 1, 0).getTime();
     expect(pauseChoices([], night)[1]).toMatchObject({ label: "Until this morning", until: at(29, 9) });

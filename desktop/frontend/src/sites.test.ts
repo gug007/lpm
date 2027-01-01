@@ -5,6 +5,7 @@ import {
   belongsLabel,
   lastUsed,
   replacedLogin,
+  siteAddress,
   siteOfAddress,
   siteProjectKey,
   siteStatus,
@@ -143,6 +144,19 @@ describe("site rows", () => {
     expect(siteStatus(row({ status: "out", outSince: now - 2 * 3600 }))).toBe("Signed out 2h ago");
     expect(lastUsed(row({}))).toBe("Not yet");
     expect(lastUsed(row({ lastAgent: "Codex", lastUsed: now }))).toBe("Codex · just now");
+  });
+});
+
+describe("siteAddress", () => {
+  it("is the site's front page, over the scheme it was last seen with", () => {
+    const at = (site: string, url: string) => siteAddress({ site, url });
+    expect(at("console.acme.dev", "https://console.acme.dev/login?next=/")).toBe("https://console.acme.dev/");
+    expect(at("192.168.1.20:8080", "http://192.168.1.20:8080/admin")).toBe("http://192.168.1.20:8080/");
+  });
+
+  it("is the site itself when lpm only saw another host's page, or none", () => {
+    expect(siteAddress({ site: "acme.dev", url: "https://accounts.google.com/login" })).toBe("acme.dev");
+    expect(siteAddress({ site: "localhost:3000", url: "" })).toBe("localhost:3000");
   });
 });
 

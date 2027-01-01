@@ -7,7 +7,10 @@ import cx.lpm.mobile.core.data.agents.AgentLaunchState
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsState
 import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.automations.automationKey
 import cx.lpm.mobile.core.data.automations.create
+import cx.lpm.mobile.core.data.commands.LpmCommandsState
+import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
@@ -16,7 +19,10 @@ import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationMachine
+import cx.lpm.mobile.core.model.AutomationMailAnswer
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.slashRows
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
@@ -30,8 +36,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -60,6 +68,8 @@ data class ActionField(
 data class AutomationEditorUiState(
     val editing: Boolean = false,
     val draft: JobEditorDraft = JobEditorDraft(),
+    /** The user's skills its prompt can start with. */
+    val skills: List<SlashCommand> = emptyList(),
     /** Changed since it opened: closing it asks first. */
     val unsaved: Boolean = false,
     val loading: Boolean = false,
@@ -89,6 +99,8 @@ data class AutomationEditorUiState(
     val keptSchedule: Boolean = false,
     /** That schedule in words; null says only that it was set on the Mac. */
     val keptScheduleText: String? = null,
+    /** What recent mail would have started it, for one an email starts. */
+    val mail: AutomationMailAnswer? = null,
     val deletable: Boolean = false,
     val offersDeleteCopies: Boolean = false,
     /** A global job's delete removes it from every project. */
@@ -124,6 +136,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
     private val store: AutomationsStore? = session?.store()
     private val projects: ProjectsStore? = session?.store()
     private val agentLaunch: AgentLaunchStore? = session?.store()
+    private val skills: LpmCommandsStore? = session?.store()
     private val editingJob = (target as? AutomationEditorTarget.Edit)?.job
 
     /** The saved automation the form starts from. */
@@ -144,6 +157,10 @@ class AutomationEditorViewModel @AssistedInject constructor(
         projects?.state ?: flowOf(ProjectsState()),
         agentLaunch?.state ?: flowOf(AgentLaunchState())
     ) { d, opened, a, p, agents -> state(d, opened, a, p).copy(agents = agents.options) }
+        .combine(skills?.state ?: flowOf(LpmCommandsState())) { state, lists ->
+            val rows = lists.lists[skillsProject(state.draft)]?.slashRows()
+            state.copy(skills = rows.orEmpty().takeIf { fillsSkills }.orEmpty())
+        }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -152,8 +169,13 @@ class AutomationEditorViewModel @AssistedInject constructor(
 
     init {
         agentLaunch?.takeIf { it.canLaunchAgents && it.state.value.options == null }?.loadOptions()
+        if (fillsSkills) {
+            draft.map(::skillsProject).distinctUntilChanged().onEach(::showSkills)
+                .launchIn(viewModelScope)
+        }
         val s = store
         s?.load()
+        savedJob?.let { s?.loadMail(it) }
         when (target) {
             is AutomationEditorTarget.Create -> {
                 s?.clearJobConfig()
@@ -171,6 +193,24 @@ class AutomationEditorViewModel @AssistedInject constructor(
             is AutomationEditorTarget.Duplicate -> s?.let { startFrom(target.job, it) }
         }
     }
+
+    private val fillsSkills: Boolean get() = skills?.fillsAutomations == true
+
+    /** Whose lists hold the skills its prompt can start with; "" has the global ones. */
+    private fun skillsProject(draft: JobEditorDraft): String = runProject(draft).orEmpty()
+
+    /** The project whose lists are kept current while the form is open. */
+    private var skillsOpen: String? = null
+
+    private fun showSkills(project: String?) {
+        val s = skills ?: return
+        val before = skillsOpen
+        skillsOpen = project
+        project?.let(s::open)
+        before?.let(s::close)
+    }
+
+    override fun onCleared() = showSkills(null)
 
     private fun startFrom(job: AutomationJob, s: AutomationsStore) {
         // Always a fresh body: one left from an earlier edit is another job's.
@@ -236,6 +276,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
                 ?.let { missingAgentNote(it, here?.name) },
             keptSchedule = d.keptSchedule != null,
             keptScheduleText = savedJob?.let(::automationScheduleText),
+            mail = savedJob?.let { a.mail[automationKey(it.runProject, it.id)] },
             deletable = editingJob != null && source != "repo",
             offersDeleteCopies = editingJob?.duplicate == true,
             global = source == "global",

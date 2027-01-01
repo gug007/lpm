@@ -2,9 +2,9 @@ import { useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import { Modal } from "../ui/Modal";
 import { PeerSetAutoSync, PeerSyncRun } from "../../../bridge/commands";
-import { plural } from "../../projectArchive";
 import { useNow } from "../../hooks/useNow";
 import { MACHINE as M } from "../../machineWords";
+import { syncButtonText } from "../../peer/syncButtonText";
 import { syncItemKey, type SyncItem } from "../../peer/syncItems";
 import { SyncItemRow } from "./SyncItemRow";
 
@@ -54,7 +54,7 @@ export function SyncPreviewModal({
 
   const picks = !keeps && !inStep;
   const ticked = (item: SyncItem) => !picks || !leftOut.has(syncItemKey(item));
-  const count = items.filter(ticked).length;
+  const chosen = items.filter(ticked);
   const tick = (item: SyncItem, on: boolean) => {
     if (running) return;
     setLeftOut((prev) => {
@@ -212,14 +212,14 @@ export function SyncPreviewModal({
           <button
             type="button"
             onClick={confirm}
-            disabled={running || (count === 0 && !matches)}
+            disabled={running || (chosen.length === 0 && !matches)}
             className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
           >
             {running
               ? "Syncing…"
               : matches
                 ? "Keep in sync"
-                : `Sync ${plural(count, "item")}`}
+                : syncButtonText(chosen)}
           </button>
         )}
       </div>

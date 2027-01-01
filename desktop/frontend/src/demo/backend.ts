@@ -23,6 +23,7 @@ import { jobCommands } from "./commands/jobs";
 import { generateCommands } from "./commands/generate";
 import { speechCommands } from "./commands/speech";
 import { mailCommands } from "./commands/mail";
+import { memoryCommands } from "./commands/memory";
 import { mobileCommands } from "./commands/mobile";
 import { talkCommands } from "./commands/talk";
 import { keepAwakeCommands } from "./commands/keepAwake";
@@ -50,6 +51,7 @@ import { shipCommands } from "./commands/ship";
 import { sitesCommands } from "./commands/sites";
 import { terminalCommands } from "./commands/terminals";
 import { toolCommands } from "./commands/tools";
+import { accountPinCommands } from "./commands/accountPins";
 import { usageCommands } from "./commands/usage";
 import { vaultCommands } from "./commands/vault";
 import { todoCommands } from "./commands/todos";
@@ -94,6 +96,7 @@ export const HANDLERS: CommandMap = {
   ...diskCommands,
   ...actionCommands,
   ...usageCommands,
+  ...accountPinCommands,
   ...vaultCommands,
   ...reminderCommands,
   ...runAfterCommands,
@@ -105,6 +108,7 @@ export const HANDLERS: CommandMap = {
   ...generateCommands,
   ...speechCommands,
   ...mailCommands,
+  ...memoryCommands,
   ...mobileCommands,
   ...talkCommands,
   ...lpmCommandCommands,

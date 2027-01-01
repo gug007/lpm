@@ -4,7 +4,7 @@
 
 import { PauseJobs, PeerInvoke, ResumeJobs } from "../bridge/commands";
 import { errorText } from "./errorText";
-import { expandSchedule } from "./jobsOccurrences";
+import { expandSchedule, skippedSlot } from "./jobsOccurrences";
 import type { JobInfo } from "./jobsFormat";
 import { jobArchived, jobOnHold } from "./jobStanding";
 import { clockTime, dayOf } from "./jobNextRun";
@@ -55,7 +55,9 @@ function runsBy(jobs: JobInfo[], until: number, now: number): string {
     const anchors = { nextFireAt: job.nextFireAt, lastRunAt: job.lastRunAt };
     const { slots, truncated } = expandSchedule(job.schedule, { from: now, to: until - 1 }, anchors);
     more ||= truncated;
-    for (const slot of slots) if (slot.at > now) count += slot.count;
+    const ahead = slots.filter((slot) => slot.at > now);
+    for (const slot of ahead) count += slot.count;
+    if (skippedSlot(ahead, job)) count -= 1;
   }
   if (more) return "hundreds of runs skipped";
   return count === 0 ? "" : `${plural(count, "run")} skipped`;

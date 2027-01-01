@@ -78,6 +78,9 @@ private val MCP_VERBS =
     listOf("mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled")
 private const val SOME_ACCOUNTS =
     "Only in some of your Claude Code accounts. Save it to add it to all of them."
+
+/** The programs the sample Mac has. */
+private val INSTALLED = setOf("npx", "node", "npm", "bunx", "docker", "python3")
 private val SECRET_KEY = Regex("key|token|secret|pass|auth", RegexOption.IGNORE_CASE)
 
 internal fun DemoServer.registerMcpServerHandlers() {
@@ -193,6 +196,9 @@ private fun DemoServer.mcpRow(p: String, s: DemoMcpServer): Dict {
     val switched = s.agents.filter { claudeHere(it) || it == "codex" }
     val here = switched.filter { claudeHere(it) || s.group == "project" }
     val targets = here.ifEmpty { switched }
+    val program = s.command.trim().substringBefore(' ')
+    val missing = s.transport == "stdio" && program.isNotEmpty() && program !in INSTALLED &&
+        s.agents.any { mcpOn(p, s, it) }
     val literal = (s.env + s.headers).firstOrNull { (k, v) ->
         v.literal &&
             SECRET_KEY.containsMatchIn(k)
@@ -219,6 +225,13 @@ private fun DemoServer.mcpRow(p: String, s: DemoMcpServer): Dict {
         },
         "sources" to mcpSources(p, s),
         "problem" to when {
+            missing -> mapOf(
+                "kind" to "missing",
+                "program" to program,
+                "text" to "$program isn't installed, so no agent can start this server. " +
+                    "Install it, or change the command."
+            )
+
             !s.everyAccount -> mapOf("kind" to "accounts", "text" to SOME_ACCOUNTS)
 
             literal != null -> mapOf(

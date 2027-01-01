@@ -22,6 +22,17 @@ final class TodoDaysTests: XCTestCase {
         try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: String])
     }
 
+    func testDoneOnesPastTheWeekAreListedApartWithTheirDays() {
+        let now = Date(timeIntervalSince1970: 40 * 86_400)
+        let done = { (id: String, daysAgo: Double) in
+            self.todo(id, ["status": "done", "doneAt": (now.timeIntervalSince1970 - daysAgo * 86_400) * 1_000])
+        }
+        let lists = TodoListing.done([done("old", 12), done("new", 1), done("older", 20), todo("open")], .all, now: now)
+        XCTAssertEqual(lists.week.map(\.id), ["new"])
+        XCTAssertEqual(lists.earlier.map(\.id), ["old", "older"])
+        XCTAssertEqual(lists.earlier.map { todoDoneAge($0.doneAt, now: now) }, ["12d", "20d"])
+    }
+
     func testAMacWithoutDaysLeavesThemEmpty() {
         XCTAssertEqual(todo("a").nextOn, "")
         XCTAssertEqual(todo("a").cameUp, "")

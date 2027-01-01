@@ -20,6 +20,7 @@ const actions: JobListActions = {
   runNow: onRunNow,
   stop: () => {},
   toggleEnabled: onToggleEnabled,
+  skipNext: vi.fn(),
   open: () => {},
   edit: onEdit,
   duplicate: onDuplicate,

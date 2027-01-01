@@ -13,6 +13,8 @@ interface HeaderActionsProps {
   // Top-aligned once a zone can make the row taller than one button.
   alignTop: boolean;
   projectName: string;
+  // Nothing can run: the project's folder is gone.
+  off?: boolean;
   onRun: (action: ActionInfo) => void;
   onContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   onZoneContextMenu?: (e: MouseEvent, zone: ZoneInfo) => void;

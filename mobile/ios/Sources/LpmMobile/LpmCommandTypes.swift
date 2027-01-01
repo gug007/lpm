@@ -28,6 +28,8 @@ struct LpmCommand: Identifiable, Equatable {
     /// its first run, and from a Mac on an older lpm.
     let runs: Int
     let lastRunAt: Int?
+    /// Its runs in the last 30 days.
+    let recentRuns: Int
 
     var id: String { "\(scope.rawValue):\(folder ?? ""):\(name)" }
     var ref: LpmCommandRef { LpmCommandRef(scope: scope, folder: folder, name: name) }
@@ -50,6 +52,7 @@ struct LpmCommand: Identifiable, Equatable {
         agentsCanUse = o["agentsCanUse"] as? Bool
         runs = (o["runs"] as? NSNumber)?.intValue ?? 0
         lastRunAt = (o["lastRunAt"] as? NSNumber)?.intValue
+        recentRuns = (o["recentRuns"] as? NSNumber)?.intValue ?? 0
     }
 
     /// "2h · 14×": how long ago it last ran and how often, as the desktop's

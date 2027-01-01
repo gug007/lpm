@@ -183,7 +183,11 @@ internal fun DemoWorld.terminalsPayload(project: String): Dict {
         "project" to project,
         "terminals" to list.map { t ->
             val marks = forkMarks(t, open)
-            if (marks.isEmpty()) terminalDict(t) else terminalDict(t) + ("forks" to marks)
+            buildMap {
+                putAll(terminalDict(t))
+                ranDict(t)?.let { put("ran", it) }
+                if (marks.isNotEmpty()) put("forks", marks)
+            }
         }
     )
 }
@@ -286,6 +290,7 @@ internal fun DemoWorld.jobDict(j: DemoWorld.Job): Dict {
         last.durationSecs?.let { o["lastDurationSecs"] = it }
     }
     j.nextFireAt?.let { o["nextFireAt"] = it }
+    if (j.enabled) j.skips?.let { o["skips"] = it }
     j.runningSince?.let { o["runningSince"] = it }
     if (j.running && j.runKind == "prompt" && j.agent == "claude") o["takeOverIn"] = j.project
     val targets = jobTargets(j)
@@ -299,9 +304,24 @@ internal fun DemoWorld.jobDict(j: DemoWorld.Job): Dict {
         o["paused"] = pause.until?.let { mapOf("until" to it) } ?: emptyMap<String, Any?>()
     }
     o["holds"] = emptyList<Dict>()
+    jobMemory(j)?.let { o["memory"] = it }
     o["unread"] = jobUnreadCount(j)
     openAsk(j)?.let { o["ask"] = it }
     return o
+}
+
+/** The session the job's runs share, and when one last saved it in each project. */
+private fun DemoWorld.jobMemory(j: DemoWorld.Job): Dict? {
+    val run = (j.body["run"] as? Map<*, *>)?.takeIf { it["prompt"] != null && it["memory"] == true }
+        ?: return null
+    val session = "job-${j.id}"
+    val saved = jobTargets(j).mapNotNull { project ->
+        val docs = memoryDocs[originalName(project)].orEmpty()
+        docs.firstOrNull { it.name == session }?.let {
+            mapOf("project" to project, "at" to it.updatedAt)
+        }
+    }
+    return mapOf("session" to session, "saved" to saved)
 }
 
 /** The question the job is waiting on, as its row carries it: with the project it waits in and the run that asked. */

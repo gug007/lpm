@@ -28,6 +28,16 @@ describe("readHeld", () => {
     expect(readHeld(["✻ 500 Server error · retrying in 9s · attempt 5/10"])).toBeNull();
   });
 
+  it("says when the conversation is being summed up", () => {
+    const line = "✻ Compacting conversation… (25m 4s · ↓ 18.4k tokens)";
+    expect(readHeld(screen(["⏺ 26 of 41 guides are done.", "", line, ""]))).toEqual({ kind: "compact" });
+    expect(readHeld(screen([line, "  ⎿  ☒ a", "     ☐ b", "     ☐ c", "     ☐ d", "     ☐ e"]))).toEqual({ kind: "compact" });
+    expect(readHeld(screen(["⏺ Compacting conversation… is what it says."]))).toBeNull();
+    expect(readHeld(screen(["❯ Compacting conversation… why?"]))).toBeNull();
+    expect(readHeld(screen(["  ⎿  ✻ Compacting conversation…"]))).toBeNull();
+    expect(readHeld([line])).toBeNull();
+  });
+
   it("says when a turn its plan's limit stopped goes on by itself", () => {
     const below = (line: string) => screen(["∷ Usage limit reached"], ["  ⚠ Usage limit reached · limit resets 4am", line, MODE]);
     expect(readHeld(below("    Continuing automatically at 4am · esc to cancel"))).toEqual({ kind: "limit", when: "at 4am" });

@@ -36,6 +36,7 @@ import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionEntry
+import cx.lpm.mobile.core.model.MentionNote
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
@@ -52,15 +53,16 @@ internal class MentionActions(
     val previewFile: ((String) -> Unit)?,
     val pickTerminalOutput: () -> Unit,
     val pickServiceLog: (ServiceInfo) -> Unit,
-    val pickAgent: (MentionAgent) -> Unit = {}
+    val pickAgent: (MentionAgent) -> Unit = {},
+    val pickNote: (MentionNote) -> Unit = {}
 )
 
 /**
  * The @-mention autocomplete, grouped like the desktop's: working-tree changes,
  * places on each other computer an agent here can reach, the project's other
- * agents, the repository's open issues, files and folders, branches (once a fragment is typed), then context
- * sources — this terminal's output and each running service's logs. Issues and
- * context go in inline.
+ * agents, the repository's open issues, files and folders, branches (once a fragment is
+ * typed), the project's notes, then context sources — this terminal's output and each
+ * running service's logs. Issues, notes and context go in inline.
  */
 @Composable
 internal fun MentionMenu(
@@ -74,6 +76,7 @@ internal fun MentionMenu(
     val issues = stringResource(R.string.mention_issues)
     val files = stringResource(R.string.mention_files)
     val branches = stringResource(R.string.mention_branches)
+    val notes = stringResource(R.string.mention_notes)
     val context = stringResource(R.string.mention_context)
     LazyColumn(modifier.heightIn(max = 260.dp)) {
         if (results.changed.isNotEmpty()) {
@@ -123,6 +126,17 @@ internal fun MentionMenu(
         if (results.branches.isNotEmpty()) {
             header(branches)
             items(results.branches, key = { "b:" + it.id }) { BranchRow(it, actions) }
+        }
+        if (results.notes.isNotEmpty()) {
+            header(notes)
+            items(results.notes, key = { "n:" + it.id }) { note ->
+                ContextRow(
+                    icon = DesignR.drawable.ic_article,
+                    title = note.start,
+                    subtitle = note.chatTitle,
+                    onClick = { actions.pickNote(note) }
+                )
+            }
         }
         if (includeTerminalOutput || results.services.isNotEmpty()) header(context)
         if (includeTerminalOutput) {

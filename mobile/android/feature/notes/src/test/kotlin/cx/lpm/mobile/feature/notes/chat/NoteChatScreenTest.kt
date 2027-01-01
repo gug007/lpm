@@ -59,6 +59,7 @@ class NoteChatScreenTest {
                     menu = NoteMenuActions(
                         edit = { events += "edit ${it.id}" },
                         copy = { events += "copy ${it.id}" },
+                        todo = { events += "todo ${it.id}" },
                         delete = { events += "delete ${it.id}" }
                     ),
                     attachments = NoteAttachmentActions(
@@ -69,6 +70,7 @@ class NoteChatScreenTest {
                 ),
                 composer = NotesComposerActions(
                     setText = { events += "text $it" },
+                    openTodos = { events += "open to-dos" },
                     send = { events += "send" },
                     photoLibrary = { events += "photos" },
                     chooseFiles = { events += "files" },
@@ -102,15 +104,17 @@ class NoteChatScreenTest {
     }
 
     @Test
-    fun aLongPressOffersEditCopyAndDelete() {
+    fun aLongPressOffersEditCopySaveAsTodoAndDelete() {
         show(transcript())
         compose.onNodeWithText("3:41 PM").performTouchInput { longClick() }
         compose.onNodeWithText("Copy").performClick()
         compose.onNodeWithText("3:41 PM").performTouchInput { longClick() }
         compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithText("3:41 PM").performTouchInput { longClick() }
+        compose.onNodeWithText("Save as To-do").performClick()
+        compose.onNodeWithText("3:41 PM").performTouchInput { longClick() }
         compose.onNodeWithText("Delete").performClick()
-        assertEquals(listOf("copy n2", "edit n2", "delete n2"), events)
+        assertEquals(listOf("copy n2", "edit n2", "todo n2", "delete n2"), events)
     }
 
     @Test
@@ -195,6 +199,15 @@ class NoteChatScreenTest {
         compose.onNodeWithText("3:40 PM").performTouchInput { longClick() }
         compose.onNodeWithText("Edit").assertExists()
         compose.onNodeWithText("Copy").assertDoesNotExist()
+        compose.onNodeWithText("Save as To-do").assertDoesNotExist()
+    }
+
+    @Test
+    fun aNoteSavedAsATodoSaysWhereAndOpensIt() {
+        show(transcript().copy(draft = NoteDraft(savedTo = "Storefront")))
+        compose.onNodeWithText("Saved to Storefront's to-dos").assertExists()
+        compose.onNodeWithText("Open").performClick()
+        assertEquals("open to-dos", events.first())
     }
 
     @Test

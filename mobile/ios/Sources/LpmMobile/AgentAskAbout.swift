@@ -20,7 +20,7 @@ struct AgentAskAbout: View {
             }
             .modifier(CodeBox())
         } else if let command = summary.command {
-            Text(command)
+            Text(CommandRisk.tinted(command))
                 .font(.footnote.monospaced())
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)

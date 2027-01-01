@@ -10,6 +10,9 @@ struct WorkingActivity: Equatable {
     /// It's running a command, whose row counts its own time.
     var command = false
 
+    /// Claude sums up the conversation, which only its screen says (ConversationHeld).
+    static let compacting = WorkingActivity(verb: "Compacting", subject: "the conversation to free up context")
+
     static func of(_ items: [ConversationItem]) -> WorkingActivity? {
         if items.last?.tool?.isThought == true { return WorkingActivity(verb: "Thinking") }
         guard let tool = ConversationAsk.waitingStep(items)?.tool else { return nil }

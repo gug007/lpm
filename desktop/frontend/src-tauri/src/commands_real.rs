@@ -205,6 +205,14 @@ pub fn load_composer_actions() -> Value {
     }
 }
 
+/// The rewrites there are until the file exists.
+pub(crate) fn default_composer_actions() -> Vec<Value> {
+    serde_json::from_str(include_str!(
+        "../../src/store/composerActions.defaults.json"
+    ))
+    .unwrap_or_default()
+}
+
 #[tauri::command]
 pub fn save_composer_actions(actions: Value) -> Result<(), String> {
     config::ensure_dirs()?;

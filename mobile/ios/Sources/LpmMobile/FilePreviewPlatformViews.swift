@@ -101,7 +101,7 @@ struct ReadOnlyCodeView: UIViewRepresentable {
     let text: String
     let ext: String
     var line: Int = 0
-    var handle: CodeViewHandle? = nil
+    var handle: PreviewTextHandle? = nil
 
     // Highlighting walks every character; past this a plain render stays instant.
     private static let highlightLimit = 300_000
@@ -134,10 +134,10 @@ struct ReadOnlyCodeView: UIViewRepresentable {
 
     func updateUIView(_ tv: UITextView, context: Context) {}
 
-    func makeCoordinator() -> CodeViewHandle? { handle }
+    func makeCoordinator() -> PreviewTextHandle? { handle }
 
-    static func dismantleUIView(_ tv: UITextView, coordinator: CodeViewHandle?) {
-        coordinator?.attach(nil)
+    static func dismantleUIView(_ tv: UITextView, coordinator: PreviewTextHandle?) {
+        coordinator?.detach(tv)
     }
 
     /// The UTF-16 range of line `line` (1-based), without its newline.

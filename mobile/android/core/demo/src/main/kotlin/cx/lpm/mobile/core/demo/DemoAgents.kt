@@ -197,7 +197,9 @@ internal class DemoSession(
     /** Seconds before now it last ran. */
     val ago: Long,
     val branch: String?,
-    val account: String? = null
+    val account: String? = null,
+    /** What its agent said last, as markdown. */
+    val answer: String? = null
 )
 
 internal fun DemoServer.sessionRow(s: DemoSession, project: String): Dict {
@@ -245,7 +247,9 @@ internal fun demoSessions(project: String): List<DemoSession> = when (project) {
             "Offer Apple Pay in the payment step, behind a feature flag",
             DAY,
             "main",
-            account = "Work"
+            account = "Work",
+            answer = "The button shows in the payment step behind `applePay`. " +
+                "**Not done yet:** the merchant certificate. Shall I add it to the deploy script?"
         ),
         DemoSession(
             "opencode",
@@ -261,7 +265,9 @@ internal fun demoSessions(project: String): List<DemoSession> = when (project) {
             "Migrate cart store to Zustand",
             "Replace the cart context with a Zustand store and keep the badge in sync",
             3 * DAY,
-            "cart-store"
+            "cart-store",
+            answer = "Moved the cart to a Zustand store. The badge updates at once, " +
+                "and all 42 tests pass."
         ),
         DemoSession(
             "claude",

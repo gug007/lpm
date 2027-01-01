@@ -19,9 +19,11 @@ import cx.lpm.mobile.core.data.client.saveAction
 import cx.lpm.mobile.core.data.client.saveConfig
 import cx.lpm.mobile.core.data.client.saveProfile
 import cx.lpm.mobile.core.data.client.saveService
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.session.UndoWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +40,10 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
     val state: StateFlow<ProjectConfigState> = mutable.asStateFlow()
 
     private val timeout = GenerationTimeout<String>(session.scope)
+    private val deletion = UndoWindow(session.scope)
+    private val waiting = mutableListOf<(LpmClient) -> Unit>()
     private val client: LpmClient? get() = session.client
+    private val projects: ProjectsStore get() = session.store()
 
     override fun wire(client: LpmClient) {
         val c = client
@@ -97,11 +102,11 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
             finishMutation(error, c)
         }
         c.onSaveService = { _, _, error -> finishMutation(error, c) }
-        c.onDeleteService = { _, _, error -> finishMutation(error, c) }
+        c.onDeleteService = { _, _, error -> finishDelete(error, c) }
         c.onSaveProfile = { _, _, error -> finishMutation(error, c) }
-        c.onDeleteProfile = { _, _, error -> finishMutation(error, c) }
+        c.onDeleteProfile = { _, _, error -> finishDelete(error, c) }
         c.onSaveAction = { _, _, error -> finishMutation(error, c) }
-        c.onDeleteAction = { _, _, error -> finishMutation(error, c) }
+        c.onDeleteAction = { _, _, error -> finishDelete(error, c) }
     }
 
     private fun wireBodies(c: LpmClient) {
@@ -140,6 +145,8 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
     // older token for its own.
     override fun reset() {
         timeout.cancelAll()
+        deletion.cancel()
+        waiting.clear()
         mutable.update { ProjectConfigState(mutationDoneToken = it.mutationDoneToken) }
     }
 
@@ -190,7 +197,7 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
                 configTextError = null
             )
         }
-        client?.requestConfig(project, layer)
+        afterDelete { it.requestConfig(project, layer) }
         timeout.arm(READ_CONFIG, TIMEOUT_MS) {
             if (!state.value.configTextLoading) return@arm
             mutable.update { it.copy(configTextLoading = false, configTextError = NO_REPLY) }
@@ -244,52 +251,51 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
 
     /** A new project, or an existing folder adopted, rooted at [root]. */
     fun createProject(name: String, root: String) {
-        beginMutation()
-        client?.createProject(name, root)
+        mutate { it.createProject(name, root) }
     }
 
     /** A project on an SSH host; [ssh] is the form's `host`/`user`/`port`/`key`/`dir`. */
     fun createSshProject(name: String, ssh: JsonObject) {
-        beginMutation()
-        client?.createSshProject(name, ssh)
+        mutate { it.createSshProject(name, ssh) }
     }
 
     /** A clone of [url] into `destParent/name`; the network can take a while, so it waits longer. */
     fun cloneProject(name: String, url: String, branch: String, destParent: String) {
-        beginMutation(CLONE_TIMEOUT_MS)
-        client?.cloneProject(name, url, branch, destParent)
+        mutate(CLONE_TIMEOUT_MS) { it.cloneProject(name, url, branch, destParent) }
     }
 
     /** Write a layer's raw text; the reply names the project, renamed by a `name:` edit. */
     fun saveConfig(project: String, layer: String, content: String) {
         mutable.update { it.copy(savedName = null) }
-        beginMutation()
-        client?.saveConfig(project, layer, content)
+        mutate { it.saveConfig(project, layer, content) }
     }
 
     /**
      * Create or update a service; a [previousKey] that differs renames it and
-     * rewrites every reference. [payload] is the form's managed fields.
+     * rewrites every reference. [payload] is the form's managed fields, and [profiles]
+     * the ones it starts with; null leaves them as they are.
      */
-    fun saveService(project: String, key: String, payload: JsonObject, previousKey: String?) {
-        beginMutation()
-        client?.saveService(project, key, payload, previousKey)
+    fun saveService(
+        project: String,
+        key: String,
+        payload: JsonObject,
+        previousKey: String?,
+        profiles: List<String>? = null
+    ) {
+        mutate { it.saveService(project, key, payload, previousKey, profiles) }
     }
 
     fun deleteService(project: String, key: String) {
-        beginMutation()
-        client?.deleteService(project, key)
+        sendDelete { it.deleteService(project, key) }
     }
 
     /** Create or update a profile's ordered [services]; a [previousName] that differs renames it. */
     fun saveProfile(project: String, name: String, services: List<String>, previousName: String?) {
-        beginMutation()
-        client?.saveProfile(project, name, services, previousName)
+        mutate { it.saveProfile(project, name, services, previousName) }
     }
 
     fun deleteProfile(project: String, name: String) {
-        beginMutation()
-        client?.deleteProfile(project, name)
+        sendDelete { it.deleteProfile(project, name) }
     }
 
     /**
@@ -303,23 +309,80 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
         previousKey: String?,
         section: String?
     ) {
-        beginMutation()
-        client?.saveAction(project, key, payload, previousKey, section)
+        mutate { it.saveAction(project, key, payload, previousKey, section) }
     }
 
     fun deleteAction(project: String, key: String) {
-        beginMutation()
-        client?.deleteAction(project, key)
+        sendDelete { it.deleteAction(project, key) }
+    }
+
+    /**
+     * Deletes it: it leaves the lists at once but reaches the Mac only once the undo window
+     * passes, so Undo has nothing to put back there.
+     */
+    fun deleteHeld(kind: ConfigDelete.Kind, project: String, key: String) {
+        flushPending()
+        val original = projects.state.value.project(project) ?: return
+        val label = original.actions.firstOrNull {
+            kind == ConfigDelete.Kind.Action &&
+                it.name == key
+        }
+        val held = ConfigDelete(kind, original, key, label?.label ?: key)
+        projects.holdDelete(held)
+        mutable.update { it.copy(mutationDoneToken = it.mutationDoneToken + 1) }
+        deletion.restart(::flushPending)
+    }
+
+    fun undoDelete() {
+        val held = takeHeldDelete() ?: return
+        projects.updateProject(held.project.name, held::putBack)
+        client?.requestProjects()
+    }
+
+    /** Sends the delete still waiting on its undo now. */
+    override fun flushPending() {
+        val held = takeHeldDelete() ?: return
+        when (held.kind) {
+            ConfigDelete.Kind.Service -> deleteService(held.project.name, held.key)
+            ConfigDelete.Kind.Profile -> deleteProfile(held.project.name, held.key)
+            ConfigDelete.Kind.Action -> deleteAction(held.project.name, held.key)
+        }
+    }
+
+    private fun takeHeldDelete(): ConfigDelete? {
+        deletion.cancel()
+        val held = projects.state.value.heldDelete ?: return null
+        projects.holdDelete(null)
+        return held
     }
 
     fun dismissMutationError() = mutable.update { it.copy(mutationError = null) }
 
-    private fun beginMutation(millis: Long = TIMEOUT_MS) {
+    private fun mutate(millis: Long = TIMEOUT_MS, send: (LpmClient) -> Unit) {
         mutable.update { it.copy(mutationInFlight = true, mutationError = null) }
         timeout.arm(MUTATION, millis) {
             if (!state.value.mutationInFlight) return@arm
             mutable.update { it.copy(mutationInFlight = false, mutationError = NO_REPLY) }
         }
+        afterDelete(send)
+    }
+
+    // Without an error of its own: one sent while the link is down goes out once it's back.
+    private fun sendDelete(send: (LpmClient) -> Unit) {
+        val c = client ?: return
+        mutable.update { it.copy(deletesInFlight = it.deletesInFlight + 1) }
+        timeout.arm(DELETE, TIMEOUT_MS) {
+            mutable.update { it.copy(deletesInFlight = 0) }
+            waiting.clear()
+        }
+        send(c)
+    }
+
+    // Runs [send] once the Mac has answered the deletes made here. Sent beside one, a
+    // save could be written over, and a file read could still have the entry.
+    private fun afterDelete(send: (LpmClient) -> Unit) {
+        flushPending()
+        if (state.value.deletesInFlight > 0) waiting += send else client?.let(send)
     }
 
     // A write's reply: drop the spinner, then surface the error or dismiss the sheet
@@ -337,6 +400,20 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
         c.requestSidebar()
     }
 
+    // An editor waits on its own save, so a delete never closes one.
+    private fun finishDelete(error: String?, c: LpmClient) {
+        mutable.update { it.copy(deletesInFlight = (it.deletesInFlight - 1).coerceAtLeast(0)) }
+        if (error != null) session.alerts.showError(error)
+        if (state.value.deletesInFlight == 0) {
+            timeout.cancel(DELETE)
+            val sends = waiting.toList()
+            waiting.clear()
+            sends.forEach { it(c) }
+        }
+        c.requestProjects()
+        c.requestSidebar()
+    }
+
     private companion object {
         const val DIRS = "dirs"
         const val MAKE_DIR = "makeDir"
@@ -346,6 +423,7 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
         const val SERVICE_BODY = "serviceBody"
         const val ACTION_BODY = "actionBody"
         const val MUTATION = "mutation"
+        const val DELETE = "delete"
         const val TIMEOUT_MS = 20_000L
         const val CLONE_TIMEOUT_MS = 120_000L
         const val NO_REPLY = "The Mac didn't respond. Try again."

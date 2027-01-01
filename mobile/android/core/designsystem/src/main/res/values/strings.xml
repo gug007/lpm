@@ -32,4 +32,9 @@
     <string name="reading_stop">Stop reading</string>
     <string name="sidebar_hide">Hide Sidebar</string>
     <string name="sidebar_show">Show Sidebar</string>
+    <string name="find_no_matches">No matches</string>
+    <string name="find_count">%1$d of %2$d</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_done">Done</string>
 </resources>

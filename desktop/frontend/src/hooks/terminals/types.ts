@@ -6,6 +6,7 @@ import type { SessionAccount } from "../../accountTools";
 import type { LaunchMode } from "../../agentLaunchMode";
 import type { ModelPick } from "../../agentModelSwitch";
 import type { SavedLayoutNode } from "../../savedLayouts";
+import type { FilesAsk } from "../../store/filesFocus";
 import type { HandoffTarget } from "../../sessionHandoff";
 import type { PaneEdge } from "../../paneMoves";
 import type { RestoringTabs } from "./restoringTabs";
@@ -114,7 +115,7 @@ export interface UseTerminalsResult {
   openTodosTab: () => Promise<void>;
   openNotesTab: () => Promise<void>;
   openPullsTab: () => Promise<void>;
-  openChangesTab: () => Promise<void>;
+  openFilesTab: (ask: FilesAsk) => Promise<void>;
   // Show a page of one of the project's servers, in the tab already on it or a new one.
   // With `exact`, only a tab already on that very page counts.
   openBrowserTab: (url: string, label?: string, paneId?: string, exact?: boolean) => Promise<void>;

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { create } from "zustand";
 import { LoadComposerActions, SaveComposerActions } from "../../bridge/commands";
+import defaults from "./composerActions.defaults.json";
 import {
   BookOpen,
   Briefcase,
@@ -64,71 +65,7 @@ export function composerActionIcon(name: string): LucideIcon {
 
 // Seeded actions. The two everyday rewrites are enabled out of the box; the
 // rest stay disabled so the composer stays clean until the user opts in.
-export const DEFAULT_COMPOSER_ACTIONS: ComposerAction[] = [
-  {
-    id: "improve",
-    icon: "sparkles",
-    label: "Improve prompt",
-    instruction: "Improve prompt",
-    enabled: true,
-  },
-  {
-    id: "concise",
-    icon: "minimize",
-    label: "Make concise",
-    instruction:
-      "Rewrite this to be as concise and direct as possible while preserving all meaning, intent, and every requirement or constraint. Cut filler and repetition but keep all specifics, file names, and acceptance criteria intact.",
-    enabled: true,
-  },
-  {
-    id: "grammar",
-    icon: "spellcheck",
-    label: "Fix grammar",
-    instruction:
-      "Fix spelling, grammar, and punctuation only. Do not change the meaning, wording style, or tone, and do not alter any technical terms, code, file paths, or commands beyond what is strictly needed for correctness.",
-    enabled: false,
-  },
-  {
-    id: "debug",
-    icon: "code",
-    label: "Debug request",
-    instruction:
-      "Rewrite this into a debugging request for an AI coding agent. Keep the full error message or stack trace verbatim, then frame the ask around it: state the observed symptom, point to the likely location if the user implied one, ask the agent to identify the root cause before changing code, then fix the root cause rather than suppressing the error and verify the fix. Use only information present here, and do not invent error details, causes, or reproduction steps the user didn't provide.",
-    enabled: false,
-  },
-  {
-    id: "scope",
-    icon: "zap",
-    label: "Scope it",
-    instruction:
-      "Rewrite this as a tightly scoped instruction for an AI coding agent. State exactly what should change, name only the files or areas the request already implies as in scope, explicitly mark everything else as out of scope, and tell the agent not to refactor unrelated code or add unrequested features. Keep the original goal and do not introduce new goals, files, or requirements the user didn't state.",
-    enabled: false,
-  },
-  {
-    id: "acceptance",
-    icon: "list",
-    label: "Add acceptance criteria",
-    instruction:
-      "Rewrite this request to end with explicit, verifiable acceptance criteria that define when the task is done. Phrase each as a concrete, checkable condition (a specific behavior, exact expected output, or a test or command that should pass), covering the obvious edge and error cases the request already implies, so two people could not disagree about whether it passed. Stay faithful to the original intent and do not invent unrelated requirements.",
-    enabled: false,
-  },
-  {
-    id: "plan",
-    icon: "file",
-    label: "Plan first",
-    instruction:
-      "Rewrite this so the AI coding agent plans before writing any code. Instruct it to first explore the relevant code, then produce a step-by-step implementation plan covering what will change, in which files, in what order, plus any risks or open questions, and to stop for review without making edits yet. Preserve the original task as the thing being planned and do not add new requirements.",
-    enabled: false,
-  },
-  {
-    id: "english",
-    icon: "languages",
-    label: "Translate to English",
-    instruction:
-      "Translate this text to English, preserving the original meaning, intent, and any technical terms, code, file paths, or commands. If it is already entirely in English, return it unchanged.",
-    enabled: false,
-  },
-];
+export const DEFAULT_COMPOSER_ACTIONS: ComposerAction[] = defaults;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;

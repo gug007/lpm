@@ -28,6 +28,8 @@ vi.mock("../../sendLater/limitContinue", async (original) => ({
   ...(await original<typeof import("../../sendLater/limitContinue")>()),
   continueAtReset,
 }));
+vi.mock("../terminal/LimitAwakeNote", () => ({ LimitAwakeNote: () => null }));
+vi.mock("../terminal/LimitContinueAll", () => ({ LimitContinueAll: () => null }));
 vi.mock("../terminal/TabClaudeAccountList", () => ({ TabClaudeAccountList: () => null }));
 
 const held = vi.hoisted(() => ({ current: null as AgentHeld | null }));
@@ -182,6 +184,37 @@ describe("ConversationNotice", () => {
     limitStop.current = null;
     limitOffer.current = null;
     useTerminalTargets.setState({ byProject: {} });
+  });
+
+  it("offers a Codex chat at its limit another agent than Codex", () => {
+    const continueIn = vi.fn();
+    const item: NoticeItem = { id: "l", kind: "notice", text: "You've hit your usage limit", notice: "error" };
+    show(item, {}, { ...scope, session: { provider: "codex", sessionId: "s" }, projectName: "p", terminalId: "t", continueIn });
+    expect(button("Continue in Codex")).toBeUndefined();
+    act(() => button("Continue in Claude Code")!.click());
+    expect(continueIn).toHaveBeenCalledWith("claude");
+  });
+
+  it("offers the other agents where no account has room, and not otherwise", () => {
+    const continueIn = vi.fn();
+    const limited: ConversationScope = { ...scope, projectName: "p", terminalId: "t", continueIn };
+    const item: NoticeItem = { id: "l", kind: "notice", text: "You've hit your session limit", notice: "error" };
+    show(item, {}, limited);
+    act(() => button("Continue in Codex")!.click());
+    expect(continueIn).toHaveBeenCalledWith("codex");
+    expect(button("Other agent")).toBeDefined();
+    expect(button("Try again")).toBeDefined();
+
+    const accounts = { terminalId: "t", move: vi.fn() };
+    show(item, {}, { ...limited, accounts });
+    expect(button("Continue in Codex")).toBeDefined();
+    limitOffer.current = { account: "a", label: "Claude 2" };
+    show({ ...item }, {}, { ...limited, accounts });
+    expect(button("Continue in Codex")).toBeUndefined();
+    limitOffer.current = null;
+
+    show({ ...item, text: "API Error: 500" }, {}, limited);
+    expect(button("Continue in Codex")).toBeUndefined();
   });
 
   it("says who was stopped and when, and offers to continue only under the last entry", () => {

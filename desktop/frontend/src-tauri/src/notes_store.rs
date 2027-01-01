@@ -15,11 +15,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 mod adopt;
 mod drafts;
 mod keyfit;
+mod mentions;
 mod naming;
 mod pins;
 mod search;
 pub(crate) use drafts::{Draft, DraftFile};
 pub(crate) use keyfit::{databases, key_fits};
+pub(crate) use mentions::MentionNote;
 pub(crate) use search::SearchHit;
 
 pub const DEFAULT_CHAT_TITLE: &str = "General";

@@ -35,8 +35,12 @@ describe("startFrom", () => {
 
 describe("startNote", () => {
   const choices = [branch("feat/billing-flow"), branch("main")];
-  const note = (more: Partial<Parameters<typeof startNote>[0]>) =>
+  const line = (more: Partial<Parameters<typeof startNote>[0]>) =>
     startNote({ status: feat, from: null, choices, defaultBranch: "main", behind: {}, ...more });
+  const note = (more: Partial<Parameters<typeof startNote>[0]>) => {
+    const { text, behind = "", rest = "" } = line(more);
+    return text + behind + rest;
+  };
 
   it("says what comes along from where the project is", () => {
     expect(note({})).toBe("The branch you're on, so its commits come along. Pick main for separate work.");
@@ -60,6 +64,33 @@ describe("startNote", () => {
     expect(note({ from: branch("main", "origin") })).toBe(
       "Starts from the last commit fetched from origin, not from feat/billing-flow.",
     );
+  });
+});
+
+describe("starting from origin's branch instead", () => {
+  const choices = [branch("feat/billing-flow"), branch("main")];
+  const line = (more: Partial<Parameters<typeof startNote>[0]>) =>
+    startNote({ status: feat, from: null, choices, defaultBranch: "main", behind: {}, ...more });
+  const latest = (more: Partial<Parameters<typeof startNote>[0]>) => {
+    const b = line(more).latest;
+    return b && names([b])[0];
+  };
+
+  it("is offered where the branch picked is behind it", () => {
+    expect(latest({ status: on("main", { behind: 1 }), behind: { main: 1 } })).toBe("origin/main");
+    expect(latest({ from: branch("main"), behind: { main: 12 } })).toBe("origin/main");
+    const mine = { behind: { "feat/billing-flow": 2 } };
+    expect(latest(mine)).toBe("origin/feat/billing-flow");
+    expect(line(mine)).toMatchObject({
+      behind: "2 behind origin",
+      rest: ", so its commits come along. Pick main for separate work.",
+    });
+  });
+
+  it("isn't for one that is level, has none there, or is origin's already", () => {
+    expect(latest({ status: on("main"), behind: { main: 0 } })).toBeUndefined();
+    expect(latest({ status: on("main", { behind: 3 }) })).toBeUndefined();
+    expect(latest({ from: branch("main", "origin"), behind: { main: 12 } })).toBeUndefined();
   });
 });
 

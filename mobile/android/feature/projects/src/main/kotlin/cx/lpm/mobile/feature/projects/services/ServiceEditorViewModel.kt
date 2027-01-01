@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.services
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.config.ConfigDelete
 import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.envsecrets.EnvSecretStore
@@ -16,6 +17,7 @@ import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.StaleService
 import cx.lpm.mobile.core.model.portClaim
 import cx.lpm.mobile.core.model.removalOf
+import cx.lpm.mobile.core.model.runProfile
 import cx.lpm.mobile.core.model.staleAfterSaving
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import dagger.assisted.Assisted
@@ -50,6 +52,13 @@ data class ServiceEditorUiState(
     val portClaim: PortClaim? = null,
     /** Whether it starts again when it crashes now; null where the Mac can't do that. */
     val restartsNow: Boolean? = null,
+    /**
+     * The profiles to pick from. Empty where the Mac can't save them, or Start runs
+     * every service for want of any.
+     */
+    val profiles: List<String> = emptyList(),
+    /** The declared profile Start runs; null when it starts every service. */
+    val runProfile: String? = null,
     val loading: Boolean = false,
     val saving: Boolean = false,
     val mutationError: String? = null,
@@ -81,10 +90,10 @@ class ServiceEditorViewModel @AssistedInject constructor(
 
     /** Where the form's secrets are kept, and keeping or picking one. */
     val secrets: EnvSecretStore? = session?.store()
-    private val draft = MutableStateFlow(ServiceDraft())
+    private val draft = MutableStateFlow(freshDraft())
 
     /** The form as it opened; null while an edited service's body is on its way. */
-    private val base = MutableStateFlow(ServiceDraft().takeIf { editingKey == null })
+    private val base = MutableStateFlow(draft.value.takeIf { editingKey == null })
 
     // The done-token at the last Save/Delete; a higher one means that write landed.
     private var pendingToken: Int? = null
@@ -114,6 +123,8 @@ class ServiceEditorViewModel @AssistedInject constructor(
                 )
             },
             restartsNow = restartsNow(all),
+            profiles = pickable(p?.project(project)),
+            runProfile = p?.project(project)?.runProfile,
             loading = opened == null && c.serviceBodyError == null,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
@@ -135,6 +146,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
                     if (base.value == null && !c.serviceBodyLoading && body != null) {
                         draft.value =
                             ServiceDraft.from(body, editingKey, restartsNow(allServices()))
+                                .copy(profiles = profilesWith(editingKey))
                         base.value = draft.value
                         lookUpSecrets()
                     }
@@ -162,8 +174,22 @@ class ServiceEditorViewModel @AssistedInject constructor(
         macStops = session?.store<ProjectsStore>()?.stopsDeletedServices == true
     ) ?: ServiceRemoval(service)
 
-    private fun allServices(): List<Service> =
-        session?.store<ProjectsStore>()?.state?.value?.project(project)?.allServices.orEmpty()
+    private fun current(): Project? =
+        session?.store<ProjectsStore>()?.state?.value?.project(project)
+
+    private fun allServices(): List<Service> = current()?.allServices.orEmpty()
+
+    private fun freshDraft() = ServiceDraft(profiles = listOfNotNull(current()?.runProfile))
+
+    private fun profilesWith(service: String): List<String> =
+        current()?.profiles.orEmpty().filter { service in it.services }.map { it.name }
+
+    private fun pickable(p: Project?): List<String> =
+        if (session?.store<ProjectsStore>()?.setsServiceProfiles == true) {
+            p?.profiles.orEmpty().map { it.name }
+        } else {
+            emptyList()
+        }
 
     /**
      * Whether the service is set to start again when it crashes; null on a Mac that can't
@@ -189,7 +215,8 @@ class ServiceEditorViewModel @AssistedInject constructor(
             project = project,
             key = name,
             payload = payload,
-            previousKey = savedOver(session?.store<ProjectsStore>()?.state?.value?.project(project))
+            previousKey = savedOver(current()),
+            profiles = state.draft.profiles.takeIf { state.profiles.isNotEmpty() }
         )
     }
 
@@ -216,7 +243,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
         val key = editingKey ?: return
         stale = null
         pendingToken = store.state.value.mutationDoneToken
-        store.deleteService(project, key)
+        store.deleteHeld(ConfigDelete.Kind.Service, project, key)
     }
 
     fun dismissMutationError() = config?.dismissMutationError()

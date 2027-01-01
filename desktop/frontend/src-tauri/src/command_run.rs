@@ -20,6 +20,7 @@ fn command_plan(
 ) -> Result<ActionPlan, String> {
     let cmd = failed_only.as_deref().unwrap_or(typed);
     let info = config::spawn_info(project_name)?;
+    crate::project_folder::ensure(&info.root, info.is_remote)?;
     if info.is_remote {
         let plan = ActionPlan::remote(&info.ssh, &info.root, "", &BTreeMap::new(), cmd, Vec::new());
         return Ok(ActionPlan {

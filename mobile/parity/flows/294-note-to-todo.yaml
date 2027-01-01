@@ -1,0 +1,39 @@
+# A note kept as a to-do from its menu.
+appId: cx.lpm.mobile
+name: 294-note-to-todo
+tags: [demo, notes, todos]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Notes"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Notes"
+      - extendedWaitUntil:
+          visible: "Checkout redesign"
+          timeout: 5000
+- tapOn: "Checkout redesign"
+- extendedWaitUntil:
+    visible: "Post in the design review channel once the pull request is open."
+    timeout: 5000
+- longPressOn: "Post in the design review channel once the pull request is open."
+- extendedWaitUntil:
+    visible: "Save as To-do"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-menu
+- tapOn: "Save as To-do"
+- extendedWaitUntil:
+    visible: "Saved to storefront's to-dos"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-saved

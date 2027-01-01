@@ -424,6 +424,7 @@ describe("a host's automations", () => {
     const [shared] = translateResult("list_all_jobs", SLUG, [
       {
         id: "lint",
+        memory: { session: "job-digest", saved: [{ project: "web", at: 5 }] },
         liveRuns: [{ project: "web", since: 5, runningIn: "web-2", takeOverIn: "web" }],
         holds: [{ project: "api", copy: "api-2", copyName: "UAI-2" }],
         unreadIn: [{ project: "api", count: 2 }],
@@ -433,6 +434,7 @@ describe("a host's automations", () => {
       { project: prefixName(SLUG, "web"), since: 5, runningIn: prefixName(SLUG, "web-2"), takeOverIn: prefixName(SLUG, "web") },
     ]);
     expect(shared.unreadIn).toEqual([{ project: prefixName(SLUG, "api"), count: 2 }]);
+    expect(shared.memory).toEqual({ session: "job-digest", saved: [{ project: prefixName(SLUG, "web"), at: 5 }] });
     expect(shared.holds).toEqual([
       { project: prefixName(SLUG, "api"), copy: prefixName(SLUG, "api-2"), copyName: "UAI-2" },
     ]);

@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.ConversationKept
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 
 /** An agent tab's conversation. Only for a Mac whose `features` has "agentConversation". */
 sealed interface WireConversation {
@@ -12,6 +13,18 @@ sealed interface WireConversation {
         put("limit", limit)
         put("reqId", reqId)
     }
+
+    /** The last answer of a past session, from a Mac with "sessionAnswers". */
+    fun lastAnswer(provider: String, sessionId: String, project: String, reqId: String): String =
+        frame("answers") {
+            putJsonObject("session") {
+                put("provider", provider)
+                put("sessionId", sessionId)
+            }
+            put("project", project)
+            put("limit", 1)
+            put("reqId", reqId)
+        }
 
     // A subagent's own conversation goes by the call that sent it off, under `agent`,
     // from a Mac with "conversationAgents".

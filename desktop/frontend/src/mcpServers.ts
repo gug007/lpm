@@ -10,6 +10,7 @@ export type McpTransport = "stdio" | "http" | "sse";
 
 export type McpProblemKind =
   | "unreadable"
+  | "missing"
   | "approval"
   | "trust"
   | "differs"
@@ -23,6 +24,8 @@ export interface McpProblem {
   text: string;
   // `approval`: refused in Claude Code, rather than not answered yet.
   turnedDown?: boolean;
+  // `missing`: the program that isn't on that computer, as the file names it.
+  program?: string;
 }
 
 export interface McpAgentState {

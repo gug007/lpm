@@ -7,7 +7,7 @@
 // pollers/forwards and the unix-socket status server.
 use crate::envsecret::{self, Read};
 use crate::rt::AppHandle;
-use crate::{config, sessions};
+use crate::{config, project_folder, sessions};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, State};
@@ -203,19 +203,21 @@ fn ssh_of(info: &config::SpawnInfo) -> Option<&config::SshSettings> {
 
 // ---- internal helpers (also called by toggle) -------------------------------
 
-fn do_start_with_services(
+pub(crate) fn do_start_with_services(
     app: &AppHandle,
     state: &State<'_, ServiceState>,
     name: &str,
     services: Vec<String>,
+    left_out: &[String],
 ) -> Result<(), String> {
     let info = config::spawn_info(name)?;
+    project_folder::ensure(&info.root, info.is_remote)?;
     for s in &services {
         if !info.services.contains_key(s) {
             return Err(format!("service {s:?} not found in project {name:?}"));
         }
     }
-    let services = config::expand_service_deps(&info.services, &services)?;
+    let services = config::expand_without(&info.services, &services, left_out)?;
     crate::ports::ensure_own_ports(&info.services, &services)?;
     start_session(app, state, name, &info, &services)?;
     state.set(
@@ -335,6 +337,7 @@ pub fn start_project(
     let op = state.op_lock(&name);
     let _op = op.lock().unwrap();
     let info = config::spawn_info(&name)?;
+    project_folder::ensure(&info.root, info.is_remote)?;
     let all: Vec<String> = info.services.keys().cloned().collect();
     let services = config::services_for_profile(&info.profiles, &all, &profile);
     if services.is_empty() {
@@ -365,7 +368,7 @@ pub fn start_project_with_services(
 ) -> Result<(), String> {
     let op = state.op_lock(&name);
     let _op = op.lock().unwrap();
-    do_start_with_services(&app, &state, &name, services)
+    do_start_with_services(&app, &state, &name, services, &[])
 }
 
 #[tauri::command(async)]
@@ -414,6 +417,30 @@ pub fn stop_all(app: AppHandle, state: State<'_, ServiceState>) -> Result<(), St
     }
 }
 
+/// Stop every project on this computer as lpm quits. The session daemon ends the
+/// processes on its own, so quitting doesn't wait for them, nor for a start that
+/// holds a project's lock.
+pub fn stop_for_quit(app: &AppHandle) {
+    use tauri::Manager;
+    let state = app.state::<ServiceState>();
+    let live = sessions::running_sessions();
+    if live.is_empty() {
+        return;
+    }
+    for name in config::project_names() {
+        let Ok(info) = config::spawn_info(&name) else {
+            continue;
+        };
+        if !live.contains(&info.session) {
+            continue;
+        }
+        state.clear(&name);
+        if let Err(e) = sessions::kill_session(&info.session) {
+            eprintln!("lpm: could not stop {name} while quitting: {e}");
+        }
+    }
+}
+
 /// Drive a single service to a desired running state by NAME, idempotently.
 /// Shared by the UI toggle and the socket `start_service`/`stop_service` verbs.
 ///
@@ -431,15 +458,16 @@ pub fn set_service_running(
 ) -> Result<(), String> {
     let op = state.op_lock(name);
     let _op = op.lock().unwrap();
-    do_set_service_running(app, state, name, service_name, on)
+    do_set_service_running(app, state, name, service_name, on, &[])
 }
 
-fn do_set_service_running(
+pub(crate) fn do_set_service_running(
     app: &AppHandle,
     state: &State<'_, ServiceState>,
     name: &str,
     service_name: &str,
     on: bool,
+    left_out: &[String],
 ) -> Result<(), String> {
     let info = config::spawn_info(name)?;
     if !info.services.contains_key(service_name) {
@@ -450,7 +478,7 @@ fn do_set_service_running(
 
     if !sessions::session_exists(&info.session) {
         return if on {
-            do_start_with_services(app, state, name, vec![service_name.to_string()])
+            do_start_with_services(app, state, name, vec![service_name.to_string()], left_out)
         } else {
             Ok(()) // already stopped
         };
@@ -474,7 +502,8 @@ fn do_set_service_running(
     let next = if on {
         // turn on: pull in the service plus any not-yet-running dependencies,
         // splitting a pane for each in dependency order (the target last).
-        let want = config::expand_service_deps(&info.services, &[service_name.to_string()])?;
+        project_folder::ensure(&info.root, info.is_remote)?;
+        let want = config::expand_without(&info.services, &[service_name.to_string()], left_out)?;
         let missing: Vec<String> = want.into_iter().filter(|s| !running.contains(s)).collect();
         secrets_ready(&info, &missing)?;
         let gate = crate::readiness::gate(&info.services, &missing, &running);
@@ -522,7 +551,7 @@ pub fn toggle_project_service(
     let op = state.op_lock(&name);
     let _op = op.lock().unwrap();
     let on = service_up(&state, &name, &service_name)?;
-    do_set_service_running(&app, &state, &name, &service_name, !on)
+    do_set_service_running(&app, &state, &name, &service_name, !on, &[])
 }
 
 /// Whether a service was started and its command still runs.
@@ -594,7 +623,7 @@ pub fn restart_project_service(
         Some(idx) if sessions::session_exists(&info.session) => {
             restart_service_at(&app, &info, &running, idx)
         }
-        _ => do_set_service_running(&app, &state, &name, &service_name, true),
+        _ => do_set_service_running(&app, &state, &name, &service_name, true, &[]),
     };
     let _ = app.emit("projects-changed", ());
     result
@@ -646,6 +675,7 @@ fn rerun_service_at(
     idx: usize,
     secrets: Read,
 ) -> Result<(), String> {
+    project_folder::ensure(&info.root, info.is_remote)?;
     let svc_name = running
         .get(idx)
         .ok_or_else(|| "that service is not running".to_string())?;

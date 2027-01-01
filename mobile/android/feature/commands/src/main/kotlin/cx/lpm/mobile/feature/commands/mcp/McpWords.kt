@@ -69,8 +69,9 @@ internal fun noteText(draft: McpDraft, list: McpServerList?): String? {
     }
 }
 
-/** Why a server that is set up right isn't used, for the top of its screen. */
+/** Why no agent uses a server, for the top of its screen. */
 internal fun Resources.blocked(problem: McpProblem, runsCommand: Boolean): String = when {
+    problem.kind == "missing" -> problem.text
     problem.kind == "trust" -> getString(R.string.mcp_blocked_trust)
     problem.turnedDown -> getString(R.string.mcp_blocked_turned_down)
     runsCommand -> getString(R.string.mcp_blocked_check_command)
@@ -91,6 +92,10 @@ internal fun Resources.secretNote(draft: McpDraft): String? {
 /** The problem chip's label; a kind this app doesn't know shows as itself. */
 @Composable
 internal fun problemShort(problem: McpProblem): String {
+    problem.program?.let { program ->
+        val name = program.split('/', '\\').lastOrNull { it.isNotEmpty() } ?: program
+        return stringResource(R.string.mcp_problem_not_found, name)
+    }
     val id = when (problem.kind) {
         "unreadable" -> R.string.mcp_problem_unreadable
         "approval" -> R.string.mcp_problem_approval

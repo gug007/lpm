@@ -3,6 +3,7 @@ import type { ChangedFile } from "../../conversation/rows";
 import { LineCounts } from "../LineCounts";
 import { ConversationChangedFileEdit } from "./ConversationChangedFileEdit";
 import { ConversationUndoFile } from "./ConversationUndoFile";
+import { editLine } from "./editLine";
 import { ICON_BUTTON, LINK_BUTTON, MONO, ROW_HOVER, useConversationScope } from "./conversationScope";
 import { useKept } from "./useKept";
 
@@ -22,13 +23,17 @@ export function ConversationChangedFile({
   file: ChangedFile;
   undo?: { checking: boolean; start: (file: ChangedFile) => void };
 }) {
-  const { openFile, openDiff, relative } = useConversationScope();
+  const { openFile, openDiff, relative, projectName, session } = useConversationScope();
   const [open, setOpen] = useKept(`${id}:${file.path}`);
   const path = relative(file.path);
   const cut = path.lastIndexOf("/");
   const folder = cut > 0 ? path.slice(0, cut + 1) : "";
   const edits = file.edits ?? [];
   const folds = edits.length > 0;
+  // Its newest edit's lines are still where that says.
+  const newest = edits[edits.length - 1];
+  const openAtChange = async () =>
+    openFile(file.path, newest && !file.undone && !file.created ? await editLine(projectName, session, newest) : undefined);
   return (
     <div className="border-t border-[var(--border)]">
       <div className={`group/file flex h-8 items-center gap-1 pr-1.5 ${ROW_HOVER}`}>
@@ -74,7 +79,7 @@ export function ConversationChangedFile({
         {undo && !file.undone && (
           <ConversationUndoFile path={path} checking={undo.checking} onUndo={() => undo.start(file)} />
         )}
-        <button type="button" title="Open file" aria-label={`Open ${path}`} onClick={() => openFile(file.path)} className={`flex ${ICON_BUTTON}`}>
+        <button type="button" title="Open file" aria-label={`Open ${path}`} onClick={() => void openAtChange()} className={`flex ${ICON_BUTTON}`}>
           <FileText size={13} aria-hidden="true" />
         </button>
       </div>

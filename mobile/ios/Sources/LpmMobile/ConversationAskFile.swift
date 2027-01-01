@@ -4,12 +4,15 @@ import SwiftUI
 /// conversation the ways to it and Wrap for a long line. The desktop's ConversationAskFile.
 struct ConversationAskFile: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openConversationFile) private var openFile
     let path: String
     let project: String
     /// It's there already, to open.
     var opens = false
     /// A line of its code may run past the edge.
     var wraps = false
+    /// The line the edit it's about starts at, which the file opens at.
+    var changedAt: () -> Int = { 0 }
     /// Nil on a card with room for the folder alone.
     var onOpenPath: ((String) -> Void)?
 
@@ -27,7 +30,10 @@ struct ConversationAskFile: View {
                 if let onOpenPath {
                     HStack(spacing: 4) {
                         if opens {
-                            Button { onOpenPath(path) } label: {
+                            Button {
+                                let line = changedAt()
+                                if line > 0, let openFile { openFile(path, at: line) } else { onOpenPath(path) }
+                            } label: {
                                 Label("Open File", systemImage: "doc.text")
                                     .font(.caption.weight(.medium))
                                     .padding(.trailing, 6)

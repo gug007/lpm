@@ -30,6 +30,8 @@ export function slotOutcome(occurrence: JobOccurrence, now: number): SlotOutcome
       return { word: "No run" };
     case "paused":
       return { word: "Paused" };
+    case "skipped":
+      return { word: "Skipped" };
     case "off":
       return { word: "Off" };
     case "ran":

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionMemory
 import cx.lpm.mobile.core.data.actions.ActionMemoryState
 import cx.lpm.mobile.core.data.actions.ActionPopupStore
+import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.runafter.RunAfterState
 import cx.lpm.mobile.core.data.runafter.RunAfterStore
@@ -35,6 +36,8 @@ data class ProjectActionsUiState(
     /** Actions the Mac left out for a config problem, each naming its problem. */
     val actionErrors: List<String> = emptyList(),
     val memory: ActionMemoryState = ActionMemoryState(),
+    /** The name of what was just deleted, while Undo is offered. */
+    val deleted: String? = null,
     /** The Mac makes action popups: a long press offers "Show Popup". */
     val popups: Boolean = false,
     /** Actions waiting to run after something else, and whether the Mac holds them. */
@@ -85,6 +88,7 @@ class ProjectActionsViewModel @AssistedInject constructor(
                 rows = ActionRows.of(project?.actions.orEmpty(), project?.zones.orEmpty()),
                 actionErrors = project?.actionErrors.orEmpty(),
                 memory = remembered,
+                deleted = projects?.heldDelete?.label,
                 popups = session?.store<ActionPopupStore>()?.available == true,
                 runAfter = waits
             )
@@ -98,6 +102,10 @@ class ProjectActionsViewModel @AssistedInject constructor(
     /** Hand the picked action to the screen under the sheet, which runs it. */
     fun pick(action: Action, values: Map<String, String>? = null) =
         picks.pick(key.session, key.project, action, values)
+
+    fun undoDelete() {
+        sessions[key.session]?.store<ProjectConfigStore>()?.undoDelete()
+    }
 
     /** Don't Run, and Run Now before it runs the action: the wait ends without running anything. */
     fun endWait(action: Action) {

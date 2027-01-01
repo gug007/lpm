@@ -106,6 +106,10 @@ pub fn popup_view_open(
             open_link(&links, &url);
             NewWindowResponse::Deny
         });
+    if is_tab_label(&label) {
+        builder = builder
+            .initialization_script_for_all_frames(crate::browser_keys::script(&label, false));
+    }
     if let Some(origin) = &origin {
         builder =
             builder.initialization_script(crate::browser_errors::script(&label, Some(origin)));
@@ -120,6 +124,7 @@ pub fn popup_view_open(
     crate::interface_size::zoom_new(&webview);
     if is_tab_label(&label) {
         crate::page_holes::opened(&webview);
+        crate::browser_keys::listen(&webview);
     }
     if origin.is_some() {
         crate::browser_errors::listen(&webview);
@@ -199,6 +204,7 @@ fn give_up_unless_loaded(app: &AppHandle, label: &str) {
         let _ = webview.close();
     }
     crate::browser_errors::forget(label);
+    crate::browser_keys::forget(label);
     let _ = app.emit(
         "popup-view-failed",
         serde_json::json!({
@@ -265,6 +271,7 @@ pub fn popup_view_close(
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     pages.0.lock().unwrap().remove(&label);
     crate::browser_errors::forget(&label);
+    crate::browser_keys::forget(&label);
     match app.get_webview(&label) {
         Some(webview) => webview.close().map_err(|e| e.to_string())?,
         None => closed_first(label),

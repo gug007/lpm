@@ -330,6 +330,7 @@ function translateJob(slug: string, row: unknown): unknown {
     liveRuns?: unknown;
     holds?: unknown;
     unreadIn?: unknown;
+    memory?: { saved?: unknown };
   };
   const onHost = (ask: unknown) => {
     const a = ask as { project?: unknown } | null;
@@ -343,6 +344,9 @@ function translateJob(slug: string, row: unknown): unknown {
     ...(typeof job.takeOverIn === "string" ? { takeOverIn: prefixName(slug, job.takeOverIn) } : {}),
     ...(job.ask ? { ask: onHost(job.ask) } : {}),
     ...(Array.isArray(job.asks) ? { asks: job.asks.map(onHost) } : {}),
+    ...(Array.isArray(job.memory?.saved)
+      ? { memory: { ...job.memory, saved: job.memory.saved.map((at) => markKeys(slug, ["project"], at)) } }
+      : {}),
     ...(Array.isArray(job.liveRuns)
       ? { liveRuns: job.liveRuns.map((entry) => markKeys(slug, ["project", "runningIn", "takeOverIn"], entry)) }
       : {}),

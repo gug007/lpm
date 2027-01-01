@@ -16,7 +16,7 @@ struct McpServerFormFields: View {
         let shown = draft.isDirty || draft.missingAccounts(in: list) ? draft.issue(in: list) : nil
         Form {
             if !filled { McpPasteField(onUse: use) }
-            if let problem = draft.problem(in: list), ["approval", "trust"].contains(problem.kind) {
+            if let problem = draft.problem(in: list), ["missing", "approval", "trust"].contains(problem.kind) {
                 Section {
                     McpNote(text: McpWords.blocked(problem, runsCommand: draft.transport == .stdio),
                             action: problem.kind == "approval" ? "Allow" : nil, onAction: onAllow)

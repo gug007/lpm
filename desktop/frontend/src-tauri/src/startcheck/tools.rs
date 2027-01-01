@@ -2,6 +2,7 @@
 //! are looked for: any other word may be an alias, a function or a script the
 //! user's shell knows and lpm doesn't.
 use super::command::{env_changed, Step};
+use std::path::Path;
 
 pub(super) struct Tool {
     pub name: &'static str,
@@ -100,10 +101,19 @@ pub(super) fn missing(
         return None;
     }
     let tool = TOOLS.iter().find(|t| t.name == step.program)?;
-    let brings_own = std::iter::once(step.dir.clone())
-        .chain(super::folders_above(&step.dir))
-        .any(|dir| OWN_TOOLS.iter().any(|file| dir.join(file).exists()));
-    (!brings_own && !has(tool.name)).then_some(tool)
+    (!brings_own(&step.dir) && !has(tool.name)).then_some(tool)
+}
+
+fn brings_own(folder: &Path) -> bool {
+    std::iter::once(folder.to_path_buf())
+        .chain(super::folders_above(folder))
+        .any(|dir| OWN_TOOLS.iter().any(|file| dir.join(file).exists()))
+}
+
+/// Whether a shell in `folder` would find `program`, as far as anyone can tell
+/// without asking one.
+pub(crate) fn has_program(program: &str, folder: Option<&Path>) -> bool {
+    folder.is_some_and(brings_own) || here(program)
 }
 
 /// Whether `program` is here, as far as anyone can tell without asking a shell.

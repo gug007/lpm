@@ -38,13 +38,20 @@ import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { usePaletteGit } from "./usePaletteGit";
 import { usePalettePulls } from "./usePalettePulls";
 
+/** The project on screen. */
+export interface PaletteHome {
+  name: string;
+  label: string;
+  root: string;
+}
+
 // Everything the palette can reach, read from the stores the rest of the app
 // already keeps. Mounted only while the palette is up, so none of it is
 // watched the rest of the time.
 export function usePaletteItems(
   machines: Machines,
   peers: PeerClient[],
-): { items: PaletteItem[]; projects: ProjectInfo[] } {
+): { items: PaletteItem[]; projects: ProjectInfo[]; home: PaletteHome | null } {
   const view = useAppStore((s) => s.view);
   const lastProject = useAppStore((s) => s.selected);
   const selected = view === "projects" ? lastProject : null;
@@ -174,5 +181,9 @@ export function usePaletteItems(
     ],
     [tabs, projectRows, awayRows, archivedRows, services, actions, gitRows, newTerminals, commands, skills, todoRows, awakeRows, settings],
   );
-  return { items, projects };
+  const openProject = useMemo(
+    () => (selected && root ? { name: selected, label: selectedLabel, root } : null),
+    [selected, root, selectedLabel],
+  );
+  return { items, projects, home: openProject };
 }

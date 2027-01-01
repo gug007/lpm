@@ -84,13 +84,14 @@ extension DemoServer {
         let run = "demo-\(world.terminalRunSeq)"
         let name = cmd.split(separator: " ").prefix { !$0.hasPrefix("-") }.prefix(3).joined(separator: " ")
         world.terminalRuns[id] = DemoWorld.TerminalRun(
-            run: run, name: name, startedAt: Int(Date().timeIntervalSince1970 * 1000))
+            run: run, name: name, startedAt: Int(Date().timeIntervalSince1970 * 1000), line: cmd)
         pushTerminalRun(id)
+        pushTabCommand(id)
         if !first.isEmpty { emit(id, first) }
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, self.world.terminalRuns[id]?.run == run, self.demoRunsCommand(id) else { return }
             self.demoWriteToTerminal(id: id, text: output)
-            self.demoEndCommand(id, "succeeded")
+            self.demoEndCommand(id, "succeeded", code: 0)
         }
     }
 
@@ -111,15 +112,23 @@ extension DemoServer {
     func demoInterruptCommand(_ id: String) {
         guard let term = demoTerminal(id) else { return }
         emit(id, "^C\r\n" + shellPrompt(term.project))
-        demoEndCommand(id, "was stopped")
+        demoEndCommand(id, "was stopped", code: 130)
     }
 
-    private func demoEndCommand(_ id: String, _ how: String) {
+    /// Its tab's row says what runs in it.
+    private func pushTabCommand(_ id: String) {
+        guard let term = demoTerminal(id) else { return }
+        push(world.terminalsPayload(term.project))
+    }
+
+    private func demoEndCommand(_ id: String, _ how: String, code: Int) {
         guard let run = world.terminalRuns[id], let term = demoTerminal(id) else { return }
         let took = Int(Date().timeIntervalSince1970 * 1000) - run.startedAt
         let body = Self.demoTold(run.name, how, seconds: took / 1000)
         world.terminalRuns[id]?.over = body
+        world.terminalRuns[id]?.end = (code, run.startedAt + took)
         pushTerminalRun(id)
+        pushTabCommand(id)
         demoTell(id, project: term.project, body: body, terminal: true)
     }
 
@@ -164,5 +173,15 @@ extension DemoServer {
         guard seconds > 0 else { return "\(name) \(how)\(why)." }
         let took = seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m\(seconds % 60 == 0 ? "" : " \(seconds % 60)s")"
         return "\(name) \(how) after \(took)\(why)."
+    }
+}
+
+extension DemoWorld {
+    /// What a tab's entry says of its command.
+    func ranDict(_ t: Terminal) -> [String: Any]? {
+        guard t.cli.isEmpty, let run = terminalRuns[t.id] else { return nil }
+        let line = t.label == run.name ? "" : run.line
+        if let end = run.end { return ["line": line, "code": end.code, "at": end.at] }
+        return ["line": line, "since": run.startedAt]
     }
 }

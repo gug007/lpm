@@ -115,12 +115,13 @@ export function readCommand(text: string, whole = false): string | null {
   return !cmd.includes("\n") && isCommand(cmd, whole) ? cmd : null;
 }
 
+// The phones have the same list: CommandRisk.swift and CommandRisk.kt.
 interface Risk {
   test: RegExp;
   reason: string;
 }
 
-const RISKS: Risk[] = [
+export const RISKS: Risk[] = [
   { test: /(?:^|[;&|(\n]\s*|\b(?:sudo|xargs)\s+)rm\s/, reason: "Deletes files" },
   { test: /\bgit\s+(?:clean\s+-\w*f|reset\s+--hard|checkout\s+(?:--\s+)?\.(?:\s|$)|restore\s+\.(?:\s|$))/, reason: "Discards changes" },
   { test: /\bgit\s+push\b.*\s(?:--force(?:-with-lease)?|-f)\b/, reason: "Rewrites history on the remote" },
@@ -135,7 +136,26 @@ const RISKS: Risk[] = [
   { test: /\b(?:npm|pnpm|yarn|cargo|gem)\s+publish\b/, reason: "Publishes a package" },
 ];
 
+export interface FoundRisk {
+  reason: string;
+  /** Where the part of the command that does it starts and ends. */
+  start: number;
+  end: number;
+}
+
+/** What in a command deserves a second look before it runs, or null. */
+export function findRisk(cmd: string): FoundRisk | null {
+  for (const { test, reason } of RISKS) {
+    const hit = test.exec(cmd);
+    if (!hit) continue;
+    const lead = /^[\s;&|(]*/.exec(hit[0])![0].length;
+    const start = hit.index + lead;
+    return { reason, start, end: start + hit[0].slice(lead).trimEnd().length };
+  }
+  return null;
+}
+
 /** Why a command deserves a second look before it runs, or null. */
 export function commandRisk(cmd: string): string | null {
-  return RISKS.find((r) => r.test.test(cmd))?.reason ?? null;
+  return findRisk(cmd)?.reason ?? null;
 }

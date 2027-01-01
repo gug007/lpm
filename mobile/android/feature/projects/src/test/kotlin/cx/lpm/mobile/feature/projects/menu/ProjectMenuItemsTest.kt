@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.model.ChatModel
 import cx.lpm.mobile.core.model.ChatModelChoice
 import cx.lpm.mobile.core.model.ChatModelOption
 import cx.lpm.mobile.core.model.GitAutoKind
+import cx.lpm.mobile.core.model.LastOutputChoice
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
@@ -286,6 +287,7 @@ class ProjectMenuItemsTest {
                             project = storefront,
                             actions = ProjectMenuActions(
                                 find = { events += "find" },
+                                lastOutput = LastOutputChoice("git status") { events += "copy" },
                                 finishPaused = { events += "finish" }
                             )
                         )
@@ -294,6 +296,8 @@ class ProjectMenuItemsTest {
             }
         }
         compose.onNodeWithText("Find in Terminal").assertExists()
+        compose.onNodeWithText("Copy Last Output").assertExists()
+        compose.onNodeWithText("git status").assertExists()
         compose.onNodeWithText("Mark as finished").performClick()
         assertEquals(listOf("finish"), events)
     }

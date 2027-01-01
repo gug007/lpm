@@ -255,6 +255,10 @@ internal fun ComposerHost(
                         viewModel.pickIssue(it)
                         focusField = true
                     },
+                    pickNote = {
+                        viewModel.pickNote(it)
+                        focusField = true
+                    },
                     previewFile = mode.onPreviewFile,
                     pickTerminalOutput = {
                         viewModel.pickTerminalOutput()

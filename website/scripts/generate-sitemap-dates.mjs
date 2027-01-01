@@ -119,7 +119,7 @@ const contentPathsFor = (dir) => {
 
 // Pages that render their own "Last updated" line keep that date.
 const OVERRIDES = {
-  "/privacy": "2026-09-23",
+  "/privacy": "2027-01-01",
   "/terms": "2026-04-17",
 };
 

@@ -35,10 +35,25 @@ export function JobRowNext({ next }: { next: JobNext }) {
       </span>
     );
   }
-  return (
+  const run = (
     <>
       <span className="text-[var(--text-muted)]">Next run </span>
       <span className="font-medium tabular-nums text-[var(--text-secondary)]">{next.when}</span>
     </>
+  );
+  if (!next.skips) return run;
+  return (
+    <span className="flex flex-col items-end leading-[15px] @max-[40rem]:flex-row @max-[40rem]:gap-1.5 @max-[40rem]:leading-[inherit]">
+      <span
+        title="Left out just this once: it stays on"
+        className="font-medium tabular-nums text-[var(--text-secondary)]"
+      >
+        {next.skips}
+      </span>
+      <span aria-hidden className="hidden text-[var(--text-muted)] @max-[40rem]:inline">
+        ·
+      </span>
+      <span>{run}</span>
+    </span>
   );
 }

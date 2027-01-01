@@ -20,7 +20,8 @@ internal object TerminalScripts {
             "openURL",
             "extent",
             "find",
-            "selection"
+            "selection",
+            "lastCommand"
         )
 
     const val REVIVE = "window.lpmRevive()"
@@ -56,6 +57,8 @@ internal object TerminalScripts {
     }
 
     fun capture(lines: Int) = "window.lpmCapture($lines)"
+
+    const val LAST_OUTPUT = "window.lpmLastOutput()"
 
     /** `step` is "type" while the query is typed, else "next" or "prev". */
     fun find(query: String, step: String) = "window.lpmFind('${JsLiteral.base64(query)}', '$step')"

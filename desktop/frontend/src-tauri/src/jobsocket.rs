@@ -17,9 +17,12 @@
 //   mark_job_seen <project> <id> [at]                → {ok}
 //   mark_all_jobs_seen                               → {ok}
 //   continue_job <project> <id> <at>                → {ok}
+//   skip_job_run <project> <id>                     → {ok, at}
+//   unskip_job_run <project> <id>                   → {ok}
 //   pause_jobs [until]                               → {ok}
 //   resume_jobs                                      → {ok}
 //   test_job_check <project> --check-hex=HEX         → {ok, work, output}
+//   job_mail_preview <project> <id>                 → {ok, mail: {count, emails, unchecked} | null}
 
 use crate::jobs::copies::{Copies, OTHERWISE};
 use crate::rt::AppHandle;
@@ -213,6 +216,31 @@ pub fn cmd_continue_job(args: &[String], app: &AppHandle) -> String {
     crate::socketsrv::job_result(crate::jobs::continue_run::open_in_app(app, job.project, job.id, at))
 }
 
+pub fn cmd_skip_job_run(args: &[String], app: &AppHandle) -> String {
+    let (positional, options) = parse_options(args);
+    let Some(job) = job_ref(&positional, &options) else {
+        return failure("usage: skip_job_run <project> <job_id>");
+    };
+    let (project, id) = (job.project.to_string(), job.id.to_string());
+    match crate::jobs::skip_next::skip_job_run(app.clone(), project, id, None) {
+        Ok(at) => json!({ "ok": true, "at": at }).to_string(),
+        Err(error) => failure(error),
+    }
+}
+
+pub fn cmd_unskip_job_run(args: &[String], app: &AppHandle) -> String {
+    let (positional, options) = parse_options(args);
+    let Some(job) = job_ref(&positional, &options) else {
+        return failure("usage: unskip_job_run <project> <job_id>");
+    };
+    let (project, id) = (job.project.to_string(), job.id.to_string());
+    crate::socketsrv::job_result(crate::jobs::skip_next::unskip_job_run(
+        app.clone(),
+        project,
+        id,
+    ))
+}
+
 pub fn cmd_pause_jobs(args: &[String], app: &AppHandle) -> String {
     let until = match args.first().map(|at| at.parse::<u64>()) {
         Some(Err(_)) => return failure("usage: pause_jobs [until]"),
@@ -236,6 +264,18 @@ pub fn cmd_test_job_check(args: &[String]) -> String {
             reply["ok"] = json!(true);
             reply.to_string()
         }
+        Err(error) => failure(error),
+    }
+}
+
+/// What of the last 30 days' mail would have started the automation.
+pub fn cmd_job_mail_preview(args: &[String], app: &AppHandle) -> String {
+    let (positional, options) = parse_options(args);
+    let Some(job) = job_ref(&positional, &options) else {
+        return failure("usage: job_mail_preview <project> <job_id>");
+    };
+    match crate::jobs::mail_preview::of_job(app, job.project, job.id) {
+        Ok(mail) => json!({ "ok": true, "mail": mail }).to_string(),
         Err(error) => failure(error),
     }
 }

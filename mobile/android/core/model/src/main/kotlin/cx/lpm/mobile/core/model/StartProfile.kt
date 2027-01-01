@@ -9,6 +9,12 @@ const val EVERY_SERVICE = "default"
  */
 val Project.startProfile: String get() = activeProfile.ifEmpty { lastProfile }
 
+/** The declared profile Start runs; null when it starts every service. */
+val Project.runProfile: String?
+    get() = startProfile.ifEmpty {
+        EVERY_SERVICE
+    }.takeIf { name -> profiles.any { it.name == name } }
+
 /**
  * The name Start carries while the project is stopped: the last profile used, while
  * it's a declared one.

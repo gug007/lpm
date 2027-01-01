@@ -12,6 +12,7 @@ import { findParentProject, projectDisplayName } from "../components/ProjectName
 import { isPeerRoot } from "../peer/markers";
 import { useBranchMention } from "./useBranchMention";
 import { useComputerMentions } from "./useComputerMentions";
+import { useNoteMentions } from "./useNoteMentions";
 import { useOtherProjectFiles } from "./useOtherProjectFiles";
 import { runsHere } from "../computerMentions";
 import { agentMentionItems, type AgentTab } from "../agentMentions";
@@ -88,6 +89,7 @@ export function useMentions(
   const refreshComputers = computers.refresh;
   const { row: branchRow, refresh: refreshBranch } = useBranchMention(cwd, active);
   const { find: otherFiles, readFor: readOtherFiles } = useOtherProjectFiles(projects, project, active);
+  const { group: notesRow, find: findNotes, readFor: readNotes } = useNoteMentions(projectName, active);
   const [files, setFiles] = useState<MentionItem[]>([]);
   const [changed, setChanged] = useState<MentionItem[]>([]);
   const [branches, setBranches] = useState<MentionItem[]>([]);
@@ -262,8 +264,9 @@ export function useMentions(
     (frag: string) => {
       if (frag === "") refreshFiles();
       readOtherFiles(frag);
+      void readNotes(frag);
     },
-    [refreshFiles, readOtherFiles],
+    [refreshFiles, readOtherFiles, readNotes],
   );
 
   // Re-read the backend sources on demand (the editor regaining focus). Reuses
@@ -346,6 +349,7 @@ export function useMentions(
   const groupRows = useMemo<MentionItem[]>(
     () =>
       [
+        notesRow,
         mentionGroup("project", "Projects", "project", projectItems),
         ...computers.groups,
         mentionGroup("service-log", "Services", "service", serviceItems),
@@ -354,7 +358,7 @@ export function useMentions(
         mentionGroup("issue", "Issues", "open issue", issues),
         mentionGroup("commit", "Commits", "commit", commits),
       ].filter((g): g is MentionItem => g !== null),
-    [projectItems, computers.groups, terminalItems, agentItems, serviceItems, issues, commits],
+    [notesRow, projectItems, computers.groups, terminalItems, agentItems, serviceItems, issues, commits],
   );
   const barePool = useMemo(
     () => [...gitRows, ...changed, ...extraItems, ...groupRows, ...plainFiles],
@@ -392,8 +396,9 @@ export function useMentions(
   );
 
   const filter = useCallback(
-    (frag: string) => (frag.trim() ? searchMentions(searchPool, frag, otherFiles) : rankMentions(barePool, frag)),
-    [barePool, searchPool, otherFiles],
+    (frag: string) =>
+      frag.trim() ? [...searchMentions(searchPool, frag, otherFiles), ...findNotes(frag)] : rankMentions(barePool, frag),
+    [barePool, searchPool, otherFiles, findNotes],
   );
 
   return { filter, refresh, readFor };

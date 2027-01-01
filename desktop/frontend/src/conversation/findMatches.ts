@@ -24,6 +24,13 @@ export const findable = (text: string): string => lowered(text).replace(/\s/g, "
 /** What to look for, from what was typed. */
 export const findNeedle = (query: string): string => findable(query.trim()).replace(/ +/g, " ");
 
+/** How to look, when it isn't for the words in any case. */
+export interface FindHow {
+  matchCase?: boolean;
+  /** In place of the needle; a global one. */
+  pattern?: RegExp;
+}
+
 /** Every match in what was looked through, down the page, as what it starts and
  *  ends in. Ranges are made for those asked for: the page keeps each range there
  *  is right through every change to it, and a letter has matches by the thousand. */
@@ -70,6 +77,7 @@ class Line {
   constructor(
     private readonly needle: string,
     private readonly found: FoundMatches,
+    private readonly how: FindHow,
   ) {}
 
   space(): void {
@@ -79,7 +87,8 @@ class Line {
   add(node: Text, code: boolean): void {
     const said = node.data;
     if (!said) return;
-    const text = code ? lowered(said) : findable(said);
+    const asWritten = this.how.matchCase || this.how.pattern;
+    const text = asWritten ? (code ? said : said.replace(/\s/g, " ")) : code ? lowered(said) : findable(said);
     if (this.apart && this.text && !this.text.endsWith(" ") && !text.startsWith(" ")) this.text += " ";
     this.apart = false;
     this.nodes.push(node);
@@ -96,17 +105,32 @@ class Line {
   }
 
   private find(): void {
-    const { needle, found, nodes, starts, text } = this;
-    let at = text.indexOf(needle);
+    const { needle, text } = this;
+    const { pattern } = this.how;
     let i = 0;
+    if (pattern) {
+      for (const match of text.matchAll(pattern)) {
+        if (match[0]) i = this.put(match.index, match.index + match[0].length, i);
+      }
+      return;
+    }
+    let at = text.indexOf(needle);
     while (at !== -1) {
       const last = at + needle.length;
-      while (i + 1 < nodes.length && starts[i + 1] <= at) i++;
-      let j = i;
-      while (j + 1 < nodes.length && starts[j + 1] < last) j++;
-      found.add(nodes[i], at - starts[i], nodes[j], last - starts[j]);
+      i = this.put(at, last, i);
       at = text.indexOf(needle, last);
     }
+  }
+
+  // Keeps a match, looking for the node it starts in from number `i` on, and
+  // gives that node's number for the next.
+  private put(at: number, last: number, i: number): number {
+    const { found, nodes, starts } = this;
+    while (i + 1 < nodes.length && starts[i + 1] <= at) i++;
+    let j = i;
+    while (j + 1 < nodes.length && starts[j + 1] < last) j++;
+    found.add(nodes[i], at - starts[i], nodes[j], last - starts[j]);
+    return i;
   }
 }
 
@@ -138,9 +162,9 @@ function look(within: Element, line: Line, code: boolean): void {
 // Where `needle` (`findNeedle`) shows in what `root` says, line by line as it
 // reads, code and bold words in it included. What's marked `data-find-skip` is
 // left out.
-export function findMatches(root: HTMLElement, needle: string): FoundMatches {
+export function findMatches(root: HTMLElement, needle: string, how: FindHow = {}): FoundMatches {
   const found = new FoundMatches();
-  const line = new Line(needle, found);
+  const line = new Line(needle, found, how);
   look(root, line, false);
   line.end();
   return found;

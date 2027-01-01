@@ -97,9 +97,9 @@ final class TodosStore {
     }
 
     /// `nextOn` is the day it waits for, "" for any day.
-    func add(project: String, text: String, nextOn: String) {
+    func add(project: String, text: String, nextOn: String, pictures: [NoteAttachment] = []) {
         error = nil
-        client?.todoAdd(project: project, text: text, nextOn: nextOn)
+        client?.todoAdd(project: project, text: text, nextOn: nextOn, pictures: pictures)
     }
 
     func setProject(_ todo: TodoItem, _ project: String) {
@@ -163,10 +163,16 @@ extension AppModel {
         name.isEmpty ? TodoListing.inbox : talk.projectTitle(name)
     }
 
+    /// Keeps a note as a to-do of its project with its pictures, and says where. The note stays.
+    func keepAsTodo(_ note: NoteMessage, from project: String) -> ComposerToast {
+        keepAsTodo(note.text, from: project,
+                   pictures: (note.attachments ?? []).filter { $0.mimeType.hasPrefix("image/") })
+    }
+
     /// Keeps words of a tab's chat as a to-do of its project, and says where.
-    func keepAsTodo(_ words: String, from project: String) -> ComposerToast {
+    func keepAsTodo(_ words: String, from project: String, pictures: [NoteAttachment] = []) -> ComposerToast {
         guard demoMode || link.isReady else { return ComposerToast(text: "Couldn't save the to-do. Lost the connection to the Mac.") }
-        todos.add(project: project, text: words, nextOn: "")
+        todos.add(project: project, text: words, nextOn: "", pictures: pictures)
         Haptics.success()
         return ComposerToast(text: "Saved to \(todoProjectTitle(project))'s to-dos", action: "Open", tap: .todos)
     }

@@ -70,7 +70,7 @@ import { getSettings, saveSettings, useSettingsStore } from "../store/settings";
 import { useAppStore } from "../store/app";
 import { duplicateBeside } from "../store/sideBySide";
 import { useComposerStore } from "../store/composer";
-import { useFilesFocus, type FilesView } from "../store/filesFocus";
+import { useFilesFocus, type FilesAsk, type FilesView } from "../store/filesFocus";
 import { useFilesView } from "../store/filesView";
 import { forgetComposerDraft } from "../store/composerDrafts";
 import { useTabForks } from "../store/tabForks";
@@ -105,6 +105,7 @@ import { retainPeerSession } from "../peer/retainedSessions";
 import { useHostFollows } from "../peer/useHostFollows";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { useCommandsOpen } from "../store/commandsOpen";
+import { useMemoryOpen } from "../store/memoryOpen";
 import { tellPhoneOfDraft } from "../store/restoredDrafts";
 import { useToolkitOpen } from "../store/toolkitOpen";
 import { useTodosOpen } from "../store/todosOpen";
@@ -217,9 +218,9 @@ export interface TerminalViewHandle {
   openMemory(): void;
   // Open (or focus) the Notes tab, from the sidebar context menu or the palette.
   openNotesTab(): Promise<void>;
-  // The Pull requests tab, and every uncommitted change in the Files tab.
+  // The Pull requests tab, and the Files tab on what it's asked for.
   openPullsTab(): Promise<void>;
-  openChangesTab(): Promise<void>;
+  openFilesTab(ask: FilesAsk): Promise<void>;
   // Open (or focus) the Automations tab, for `lpm automations open`.
   openAutomationsTab(): Promise<void>;
   // A page of one of the project's servers, in the Browser tab already on it
@@ -327,7 +328,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     openTodosTab,
     openNotesTab,
     openPullsTab,
-    openChangesTab,
+    openFilesTab,
     openBrowserTab,
     openAppTab,
     closeTerminal,
@@ -800,7 +801,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const showFilesView = useCallback(
     (paneId: string, view: FilesView) => {
       openFilesInPane(paneId);
-      useFilesFocus.getState().request(paneId, view);
+      useFilesFocus.getState().request(paneId, { kind: view });
     },
     [openFilesInPane],
   );
@@ -828,6 +829,14 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     },
     [openMemory],
   );
+
+  // Open memory, from an automation's page.
+  const memoryRequest = useMemoryOpen((s) => (s.open?.project === projectName ? s.open : null));
+  useEffect(() => {
+    if (!memoryRequest || !onScreen) return;
+    useMemoryOpen.getState().clearOpen();
+    openMemorySession(memoryRequest.session);
+  }, [memoryRequest, onScreen, openMemorySession]);
 
   // Manage skills in the `/` menu, Save as skill, or the palette: bring up this
   // project's Commands tab wherever it is, else add one to the focused pane.
@@ -1053,7 +1062,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         const paneId = getFocusedPane()?.id ?? (tree ? null : nextId("pane"));
         if (!paneId) return;
         openFilesInPane(paneId);
-        useFilesFocus.getState().request(paneId, matched.key === "p" ? "filter" : "search");
+        useFilesFocus.getState().request(paneId, { kind: matched.key === "p" ? "filter" : "search" });
         return;
       }
       if (matched.key === "i") {
@@ -1349,7 +1358,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       openMemory,
       openNotesTab,
       openPullsTab,
-      openChangesTab,
+      openFilesTab,
       openAutomationsTab,
       openBrowserAt: openBrowserTab,
       openAppTab,
@@ -1390,7 +1399,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       openMemory,
       openNotesTab,
       openPullsTab,
-      openChangesTab,
+      openFilesTab,
       openAutomationsTab,
       openBrowserTab,
       openAppTab,

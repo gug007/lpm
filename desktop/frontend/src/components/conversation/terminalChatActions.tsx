@@ -33,10 +33,10 @@ export function terminalChatActions(chat: TerminalChat): TerminalChatActions {
   };
   // An agent on a connected computer names its files without that computer's marker.
   const relative = (path: string) => stripMarker(relTo(joinAbs(cwd, path), cwd));
-  const open = (path: string, diff: boolean) =>
-    openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd, overDialog, diff });
+  const open = (path: string, diff: boolean, line = 0) =>
+    openFileViewer({ absPath: joinAbs(cwd, path), line, col: 0, projectRoot: cwd, overDialog, diff });
   return {
-    openFile: (path) => open(path, false),
+    openFile: (path, line) => open(path, false, line),
     openDiff: (path) => open(path, true),
     relative,
     resolve: (path) => joinAbs(cwd, path),

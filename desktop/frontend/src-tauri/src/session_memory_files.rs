@@ -47,6 +47,9 @@ pub struct MemoryState {
 /// agents run on the other host, where this Mac's ~/.lpm/memory means nothing.
 /// The root itself is no longer used for storage, so a rootless project is fine.
 pub(crate) fn ensure_local_project(project: &str) -> Result<String, String> {
+    if project == crate::config::RESERVED_PROJECT_NAME {
+        return Ok(crate::config::global_root());
+    }
     let (root, is_remote) = crate::config::project_root(project)?;
     if is_remote {
         return Err("Session memory isn't available for SSH projects.".into());

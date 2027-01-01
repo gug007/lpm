@@ -18,7 +18,7 @@ vi.mock("../../bridge/commands", () => {
   };
   const names = [
     "OpenBrowser", "SetBrowserBounds", "SetBrowserTheme", "SetBrowserZoom", "FindInBrowser", "NavigateBrowser", "BrowserBack", "BrowserForward",
-    "BrowserReload", "InspectBrowser", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors", "CutPages",
+    "BrowserReload", "ClearSiteData", "InspectBrowser", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors", "CutPages",
   ];
   return {
     ...Object.fromEntries(names.map((n) => [n, record(n)])),

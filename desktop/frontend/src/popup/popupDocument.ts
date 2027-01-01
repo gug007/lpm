@@ -1,4 +1,5 @@
 import bootstrap from "../../../../mobile/shared/web/popup/bootstrap.js?raw";
+import { framedFindScript } from "./pageFinder";
 import { framedErrorsScript, pageOrigin, type PageOrigin } from "./pageOrigin";
 import { POPUP_FONT } from "./popupTheme";
 import type { PopupPayload } from "./popupTypes";
@@ -69,7 +70,7 @@ export function appDocument(
   payload: PopupPayload,
   { base, name, framed }: AppPageOptions,
 ): { doc: string; origin: PageOrigin } {
-  const head = headSnippet(payload, base);
+  const head = (framed ? `<script>${framedFindScript()}</script>` : "") + headSnippet(payload, base);
   const write = (errors: string) => (errors ? `<script>${errors}</script>${head}` : head);
   const at = headStart(html);
   const originOf = (snippet: string) => pageOrigin(html, at, snippet, { name, base });

@@ -1,0 +1,24 @@
+# What an automation that remembers earlier runs has saved.
+appId: cx.lpm.mobile
+name: 290-automation-memory
+tags: [demo, automations]
+---
+- runFlow: subflows/enter-demo.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Automations.*"
+      - extendedWaitUntil:
+          visible: "Release notes"
+          timeout: 5000
+- tapOn: "Release notes"
+- extendedWaitUntil:
+    visible: "Run history"
+    timeout: 5000
+- tapOn: "Does"
+- scrollUntilVisible:
+    element: "Remembers earlier runs"
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-remembers

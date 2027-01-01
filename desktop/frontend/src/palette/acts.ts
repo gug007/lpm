@@ -27,6 +27,7 @@ import type { ArchivedActs } from "./sources/archived";
 import type { AwakeActs } from "./sources/awake";
 import type { ChatActs } from "./sources/chats";
 import type { CommandActs } from "./sources/commands";
+import type { FileActs } from "./sources/files";
 import type { GitActs } from "./sources/git";
 import type { ProjectActs } from "./sources/projects";
 import type { ServiceActs } from "./sources/services";
@@ -149,6 +150,12 @@ export const awakeActs: AwakeActs = {
   set: (mode, minutes) => {
     KeepAwakeSet(mode, minutes).catch((err: unknown) => toast.error(String(err)));
   },
+};
+
+export const fileActs: FileActs = {
+  open: (project, path, line, col) =>
+    usePalette.getState().ask({ kind: "files", project, ask: { kind: "open", path, line, col } }),
+  showAll: (project, query) => usePalette.getState().ask({ kind: "files", project, ask: { kind: "filter", query } }),
 };
 
 export const chatActs: ChatActs = {

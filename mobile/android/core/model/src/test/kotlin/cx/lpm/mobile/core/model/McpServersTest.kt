@@ -61,7 +61,7 @@ class McpServersTest {
                               {"agent": "gemini", "on": true, "everywhere": true, "scope": "user"}],
                    "sources": [{"id": "claude:user:default", "agent": "claude", "scope": "user",
                                 "account": "default", "path": "~/.claude.json", "on": true, "fingerprint": "v1"}],
-                   "problem": {"kind": "approval", "text": "Refused.", "turnedDown": true}, "editable": true
+                   "problem": {"kind": "approval", "text": "Refused.", "turnedDown": true, "program": "uvx"}, "editable": true
                  }]}
                 """
             )
@@ -73,7 +73,10 @@ class McpServersTest {
         assertEquals(McpTransport.Http, row.transport)
         assertEquals(listOf(McpAgent.Claude, McpAgent.Codex), row.agents.map { it.agent })
         assertEquals(listOf(McpAgent.Codex), row.everywhereAgents.map { it.agent })
-        assertEquals(McpProblem("approval", "Refused.", turnedDown = true), row.problem)
+        assertEquals(
+            McpProblem("approval", "Refused.", turnedDown = true, program = "uvx"),
+            row.problem
+        )
         assertEquals(mapOf("claude:user:default" to "v1"), row.base)
         assertEquals(McpSwitch.OnHere, row.switch(hasProject = true))
         assertTrue(row.matches("AUTHOR"))

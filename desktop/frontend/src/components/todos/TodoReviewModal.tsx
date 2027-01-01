@@ -12,7 +12,7 @@ const PANE = "todo-review";
 // Opens it on every change rather than the file tree: the Files pane takes the
 // request when it mounts.
 export function requestTodoReview(): void {
-  useFilesFocus.getState().request(PANE, "changes");
+  useFilesFocus.getState().request(PANE, { kind: "changes" });
 }
 
 // Drafts are held per copy, so an edit made in one copy's review never opens

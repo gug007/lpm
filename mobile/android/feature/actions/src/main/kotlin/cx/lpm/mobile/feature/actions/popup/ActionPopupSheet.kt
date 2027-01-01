@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import cx.lpm.mobile.core.data.actions.ActionPopupPhase
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
+import cx.lpm.mobile.core.designsystem.component.FindBar
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
@@ -52,6 +54,7 @@ import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.core.web.ActionPopupWebView
 import cx.lpm.mobile.core.web.PageFileReader
+import cx.lpm.mobile.core.web.PageFindController
 import cx.lpm.mobile.feature.actions.R
 import kotlinx.coroutines.delay
 
@@ -166,26 +169,52 @@ internal fun ActionPopupScreen(
     onShowErrors: () -> Unit = {},
     fixRows: (@Composable (detail: Int, prompt: () -> String?) -> Unit)? = null
 ) {
+    val find = rememberPageFind()
+    val finds = view == ActionPageView.Tab && state.popup.phase is ActionPopupPhase.Shown
+    LaunchedEffect(finds) { if (!finds) find.close() }
     val errors = if (state.popup.content == null) 0 else state.popup.errors.errors.size
     SheetScaffold(
         title = state.title,
         onDone = onDone,
         beforeDone = if (errors == 0) null else ({ ErrorCount(errors, onShowErrors) }),
         leading = {
-            GlassIconButton(
-                icon = painterResource(DesignR.drawable.ic_refresh),
-                contentDescription = stringResource(R.string.popup_refresh),
-                onClick = onRefresh,
-                enabled = state.popup.canReload,
-                iconSize = 22.dp,
-                busy = state.popup.inFlight && state.popup.content != null
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassIconButton(
+                    icon = painterResource(DesignR.drawable.ic_refresh),
+                    contentDescription = stringResource(R.string.popup_refresh),
+                    onClick = onRefresh,
+                    enabled = state.popup.canReload,
+                    iconSize = 22.dp,
+                    busy = state.popup.inFlight && state.popup.content != null
+                )
+                if (finds) {
+                    GlassIconButton(
+                        icon = painterResource(DesignR.drawable.ic_search),
+                        contentDescription = stringResource(R.string.popup_find),
+                        onClick = find::toggle,
+                        iconSize = 22.dp
+                    )
+                }
+            }
         },
+        leadingWide = finds,
         titleTrailing = state.popup.content?.updatedAt?.takeIf { it > 0 }?.let { updatedAt ->
             { Age(updatedAt) }
         }
     ) {
         val fills = view == ActionPageView.Tab
+        if (find.open) {
+            FindBar(
+                query = find.query,
+                onQueryChange = find::type,
+                placeholder = stringResource(R.string.popup_find),
+                index = find.controller.index,
+                count = find.controller.count,
+                onStep = find.controller::step,
+                onDone = find::close,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
+            )
+        }
         Column(
             if (fills) {
                 Modifier
@@ -247,6 +276,7 @@ internal fun ActionPopupScreen(
                     fileReader = fileReader,
                     onPageFail = onPageFail,
                     onErrors = onErrors,
+                    find = find.controller.takeIf { fills },
                     onMessage = onMessage
                 )
             }
@@ -295,6 +325,7 @@ private fun ColumnScope.Page(
     fileReader: PageFileReader?,
     onPageFail: () -> Unit,
     onErrors: (String) -> Unit,
+    find: PageFindController?,
     onMessage: ((String, (String) -> Unit) -> Unit)?
 ) {
     val colors = LpmTheme.colors
@@ -319,6 +350,7 @@ private fun ColumnScope.Page(
             name = state.title.takeIf { fills },
             clears = state.popup.clears,
             onErrors = onErrors,
+            find = find,
             onMessage = onMessage,
             modifier = if (fills) {
                 Modifier

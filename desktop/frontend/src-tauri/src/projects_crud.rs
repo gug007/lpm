@@ -849,6 +849,7 @@ fn plan_duplicate(
     if src.root.trim().is_empty() {
         return Err("cannot duplicate an SSH project (no local root)".into());
     }
+    crate::project_folder::ensure(&src.root, false)?;
     let original = src.parent.clone().unwrap_or_else(|| name.to_string());
     let parent_dir = Path::new(&src.root)
         .parent()

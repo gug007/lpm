@@ -146,3 +146,46 @@ describe("what Stats opens on", () => {
     expect(settingsFromFile({ statsChoice: { days: 12, view: "pie", grain: "hour", mode: 3 } }).statsChoice).toBeUndefined();
   });
 });
+
+describe("hiding a tool", () => {
+  const toggle = (name: string) =>
+    [...host.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((b) => b.textContent === name)!;
+  const click = (button: HTMLElement) => act(async () => button.click());
+
+  beforeEach(() => {
+    mocks.read.mockImplementation(async (_days: number, id: string) => {
+      const stats = usage();
+      stats.daily = stats.daily.map(({ date }) =>
+        day(date, [
+          { project: "api", total: 1000 },
+          { project: "web", total: 500, provider: "codex" },
+        ]),
+      );
+      stats.totals = tokens(45_000);
+      return { machine: id, stats, machines: [machine("local")] };
+    });
+  });
+
+  it("counts for the whole page, and a chip or Escape brings it back", async () => {
+    await open();
+    expect(host.textContent).toContain("45K");
+    await click(toggle("Codex"));
+    expect(host.textContent).not.toContain("45K");
+    expect(host.textContent).toContain("30K");
+
+    await click(toggle("Claude Code"));
+    expect(toggle("Claude Code").getAttribute("aria-pressed")).toBe("true");
+
+    await click(host.querySelector<HTMLElement>('[aria-label="Show both tools"]')!);
+    expect(toggle("Codex").getAttribute("aria-pressed")).toBe("true");
+    expect(host.textContent).toContain("45K");
+
+    await click(toggle("Claude Code"));
+    expect(host.textContent).toContain("15K");
+    await act(async () => {
+      toggle("Codex").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host.querySelector('[aria-label="Show both tools"]')).toBeNull();
+    expect(host.textContent).toContain("45K");
+  });
+});

@@ -44,6 +44,8 @@ final class PromptPiecesTests: XCTestCase {
         XCTAssertEqual(shape(branch), ["text:Review", "block(diff):Changes on this branch 3 files"])
         let issue = "Look at Issue #182:\n```\n#182 Mention picker cuts paths\nhttps://github.com/acme/atlas/issues/182\n```"
         XCTAssertEqual(shape(issue), ["text:Look at ", "block(issue):#182 Mention picker cuts paths"])
+        let note = "Follow this\nProject note:\n````\nBefore the billing release: run\n```\nnpm run migrate\n```\n````\n"
+        XCTAssertEqual(shape(note), ["text:Follow this", "block(note):Before the billing… "])
         let pieces = PromptPieces.of(issue)
         guard case .block(let chip) = pieces.last else { return XCTFail() }
         XCTAssertTrue(chip.sent.hasPrefix("Issue #182:\n```"))

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { CornerDownLeft, LoaderCircle, Pause, Play, RotateCcw, SkipForward, Square } from "lucide-react";
-import { BACK_SECONDS, useElapsedSeconds, useReadAloudControls } from "../hooks/useReadAloudControls";
+import { BACK_SECONDS, STOP_HINT, useElapsedSeconds, useReadAloudControls } from "../hooks/useReadAloudControls";
 import { clock } from "../mediaTime";
 import { useTTSStore } from "../store/tts";
 import { goToReading } from "../tts/goToReading";
@@ -26,7 +26,7 @@ export function ReadAloudPopover({
   projectName: string;
   onClose: () => void;
 }) {
-  const { loading, playing, duration, toggleLabel, togglePause, seekBack, lastPart, skipPart, stop } =
+  const { loading, playing, duration, toggleLabel, toggleHint, togglePause, seekBack, lastPart, skipPart, stop } =
     useReadAloudControls();
   const elapsed = useElapsedSeconds();
   const origin = useTTSStore((s) => s.origin);
@@ -94,7 +94,7 @@ export function ReadAloudPopover({
           <button
             type="button"
             aria-label={toggleLabel}
-            title={toggleLabel}
+            title={toggleHint}
             onClick={togglePause}
             disabled={loading}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-primary)] transition-opacity hover:opacity-85 disabled:cursor-default disabled:hover:opacity-100"
@@ -120,6 +120,7 @@ export function ReadAloudPopover({
           <span className="flex-1" />
           <button
             type="button"
+            title={STOP_HINT}
             onClick={() => {
               onClose();
               stop();

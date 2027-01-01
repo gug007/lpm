@@ -33,6 +33,8 @@
     <string name="row_remove_copies">Delete with the copies its runs created</string>
     <string name="row_mark_read">Mark read</string>
     <string name="row_read">Read</string>
+    <string name="row_skip_next">Skip next run</string>
+    <string name="row_dont_skip">Don\'t skip</string>
     <string name="row_turn_off">Turn off</string>
     <string name="row_turn_on">Turn on</string>
     <string name="row_run">Run</string>
@@ -50,6 +52,7 @@
     <string name="detail_running_for">Running for %1$s</string>
     <string name="detail_schedule">Schedule</string>
     <string name="detail_enabled">Automation on</string>
+    <string name="detail_skips">Skips</string>
     <string name="detail_next_run">Next run</string>
     <string name="detail_last_check">Last check</string>
     <plurals name="detail_project_new">
@@ -59,6 +62,7 @@
     <string name="detail_last_run">Last run</string>
     <string name="detail_does">Does</string>
     <string name="detail_agent">Agent</string>
+    <string name="detail_remembers">Remembers earlier runs</string>
     <string name="detail_fresh_copy">Works in a fresh copy of the project</string>
     <string name="detail_runs_in">Runs in</string>
     <string name="detail_runs_on">Runs on</string>
@@ -169,6 +173,17 @@
     <string name="editor_action_absent_none">%1$s doesn\'t have the action “%2$s”. It has no actions yet, so pick a command or AI prompt instead.</string>
     <string name="editor_action_none">This project has no actions yet. Pick a command or AI prompt instead.</string>
     <string name="editor_action_unreadable">%1$s\'s actions can\'t be read right now.</string>
+    <string name="editor_prompt_asks">It asks for %1$s.</string>
+    <string name="editor_mail_checking">Checking the last 30 days…</string>
+    <string name="editor_mail_failed">Couldn\'t check your recent mail: %1$s</string>
+    <string name="editor_mail_none">No email from the last 30 days matches</string>
+    <plurals name="editor_mail_matches">
+        <item quantity="one">%1$d email in the last 30 days matches</item>
+        <item quantity="other">%1$d emails in the last 30 days match</item>
+    </plurals>
+    <string name="editor_mail_unchecked">%1$s · Couldn\'t check %2$s</string>
+    <string name="editor_mail_no_sender">Unknown sender</string>
+    <string name="editor_mail_no_subject">No subject</string>
     <string name="editor_prompt">What should the agent do?</string>
     <string name="editor_agent">Agent</string>
     <string name="editor_agent_default">Default</string>

@@ -4,9 +4,12 @@ import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
+import cx.lpm.mobile.core.model.MentionNote
+import cx.lpm.mobile.core.model.MentionWord
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.found
 import cx.lpm.mobile.core.model.matching
 
 // What the text at the end of the field is asking for, like the desktop's
@@ -53,7 +56,7 @@ internal fun mentionQuery(text: String): String? {
 
 /**
  * The @-mention menu's rows for a fragment: files (changes first), places on other
- * computers, the project's other agents, open issues, branches, running services.
+ * computers, the project's other agents, open issues, branches, notes, running services.
  */
 data class MentionResults(
     val changed: List<MentionEntry> = emptyList(),
@@ -62,10 +65,12 @@ data class MentionResults(
     val issues: List<RepoIssue> = emptyList(),
     val files: List<MentionEntry> = emptyList(),
     val branches: List<GitBranch> = emptyList(),
+    val notes: List<MentionNote> = emptyList(),
     val services: List<ServiceInfo> = emptyList()
 ) {
     val isEmpty: Boolean get() = changed.isEmpty() && computers.isEmpty() && agents.isEmpty() &&
-        issues.isEmpty() && files.isEmpty() && branches.isEmpty() && services.isEmpty()
+        issues.isEmpty() && files.isEmpty() && branches.isEmpty() && notes.isEmpty() &&
+        services.isEmpty()
 }
 
 private const val MENTION_FILES = 50
@@ -95,7 +100,7 @@ internal fun mentionResults(
         agents = if (query.isEmpty()) {
             agents
         } else {
-            agents.filter {
+            agents.found(query, MentionWord.Agents) {
                 it.name.contains(query, ignoreCase = true)
             }
         },
@@ -105,12 +110,14 @@ internal fun mentionResults(
         branches = if (query.isEmpty()) {
             emptyList()
         } else {
-            branches.filter { it.name.contains(query, ignoreCase = true) }.take(MENTION_BRANCHES)
+            branches
+                .found(query, MentionWord.Branches) { it.name.contains(query, ignoreCase = true) }
+                .take(MENTION_BRANCHES)
         },
         services = if (query.isEmpty()) {
             running
         } else {
-            running.filter {
+            running.found(query, MentionWord.Logs) {
                 it.name.contains(query, ignoreCase = true)
             }
         }
@@ -121,7 +128,8 @@ internal fun mentionResults(
 private fun List<MentionComputer>.matching(query: String): List<MentionComputer> {
     if (query.isEmpty()) return filter { it.places.isNotEmpty() }
     return mapNotNull { computer ->
-        val named = computer.name.contains(query, ignoreCase = true)
+        val named = MentionWord.Computers.matches(query) ||
+            computer.name.contains(query, ignoreCase = true)
         val places = computer.places.filter {
             named || it.label.contains(query, ignoreCase = true) ||
                 it.path.contains(query, ignoreCase = true)

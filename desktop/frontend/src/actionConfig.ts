@@ -1,6 +1,7 @@
 import YAML from "yaml";
 import {
   type ConfigLayer,
+  type LayerEdit,
   editFirstLayer,
   editProjectDoc,
   editProjectGlobalDoc,
@@ -9,7 +10,9 @@ import {
   projectLayer,
   queueWrite,
   repoLayer,
+  revertEdits,
 } from "./yamlQueue";
+import { restoreEntry } from "./yamlRestore";
 
 export type ActionConfigLayer = "project" | "repo" | "global";
 
@@ -32,6 +35,26 @@ export function findActionSection(doc: ReturnType<typeof YAML.parseDocument>, ke
     if (YAML.isMap(node) && node.has(key)) return { section, node };
   }
   return null;
+}
+
+// Where an action's own entry is: a top-level one, or an option in a button's
+// menu by its path (`tests:watch`).
+export function findActionNode(doc: ActionDoc, path: string) {
+  const whole = findActionSection(doc, path);
+  if (whole) return { section: whole.section, map: whole.node, key: path };
+  const [top, ...rest] = path.split(":");
+  const match = findActionSection(doc, top);
+  if (!match || rest.length === 0) return null;
+  let map = match.node;
+  let key = top;
+  for (const child of rest) {
+    const value = map.get(key, true);
+    const children = YAML.isMap(value) ? value.get("actions", true) : null;
+    if (!YAML.isMap(children) || !children.has(child)) return null;
+    map = children;
+    key = child;
+  }
+  return { section: match.section, map, key };
 }
 
 // True when the entry carries the action's body (cmd, child actions, or the
@@ -70,7 +93,7 @@ function layerNames(repoWaits: boolean): ActionConfigLayer[] {
   return repoWaits ? ["project", "global"] : ["project", "repo", "global"];
 }
 
-function actionLayers(projectName: string, repoWaits = false): readonly ConfigLayer[] {
+export function actionLayers(projectName: string, repoWaits = false): readonly ConfigLayer[] {
   return layerNames(repoWaits).map((name) => layerFor(projectName, name));
 }
 
@@ -106,9 +129,9 @@ export async function findActionSource(
     try {
       const content = await layerFor(projectName, name).read();
       const doc = YAML.parseDocument(content || "{}");
-      const match = findActionSection(doc, key);
+      const match = findActionNode(doc, key);
       if (!match) continue;
-      const entry = match.node.get(key, true);
+      const entry = match.map.get(match.key, true);
       if (hasActionBody(entry)) return name;
     } catch {
       continue;
@@ -146,9 +169,9 @@ export async function readActionPayload(
     try {
       const content = await layer.read();
       const doc = YAML.parseDocument(content || "{}");
-      const match = findActionSection(doc, key);
+      const match = findActionNode(doc, key);
       if (!match) continue;
-      const entry = match.node.get(key, true);
+      const entry = match.map.get(match.key, true);
       if (!hasActionBody(entry)) continue;
       return actionEntryToPayload(entry);
     } catch {
@@ -173,14 +196,25 @@ export function mergeActionPayload(
 
 // Acts on the topmost layer that defines the key; the lower layer remains
 // as the new fallback once the topmost copy is removed.
-export async function deleteAction(projectName: string, key: string, repoWaits = false) {
-  await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
-    const match = findActionSection(doc, key);
-    if (!match) return false;
-    match.node.delete(key);
-    if (match.node.items.length === 0) doc.delete(match.section);
-    return true;
-  });
+// Returns what puts it back.
+export async function deleteAction(projectName: string, key: string, repoWaits = false): Promise<() => Promise<void>> {
+  const edits: LayerEdit[] = [];
+  await editFirstLayer(
+    actionLayers(projectName, repoWaits),
+    (doc) => {
+      const match = findActionSection(doc, key);
+      if (!match) return false;
+      match.node.delete(key);
+      if (match.node.items.length === 0) doc.delete(match.section);
+      return true;
+    },
+    edits,
+  );
+  return () =>
+    revertEdits(edits, (doc, before) => {
+      const section = findActionSection(before, key)?.section;
+      if (section && !findActionSection(doc, key)) restoreEntry(doc, before, section, key);
+    });
 }
 
 export interface ActionPatch {
@@ -194,9 +228,9 @@ export interface ActionPatch {
 // on the canonical definition, not on top of a position-only override.
 export async function replaceAction(projectName: string, key: string, patch: ActionPatch, repoWaits = false) {
   await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
-    const match = findActionSection(doc, key);
-    if (!match || !hasActionBody(match.node.get(key, true))) return false;
-    const entry = asMap(doc, match.node, key);
+    const match = findActionNode(doc, key);
+    if (!match || !hasActionBody(match.map.get(match.key, true))) return false;
+    const entry = asMap(doc, match.map, match.key);
     for (const [k, v] of Object.entries(patch.set)) entry.set(k, v);
     for (const k of patch.remove) entry.delete(k);
     return true;
@@ -236,11 +270,11 @@ export async function replaceActionPayload(
   repoWaits = false,
 ) {
   await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
-    const match = findActionSection(doc, key);
+    const match = findActionNode(doc, key);
     if (!match) return false;
-    const entry = match.node.get(key, true);
+    const entry = match.map.get(match.key, true);
     if (!hasActionBody(entry)) return false;
-    match.node.set(key, payload);
+    match.map.set(match.key, payload);
     return true;
   });
 }

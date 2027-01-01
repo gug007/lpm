@@ -32,8 +32,17 @@ export function removeBody(row: McpServerRow, host: string | null): string {
   return `It's taken out of ${where}, with any keys written there. Agents already running keep it until they restart.`;
 }
 
-// Why a server that is set up right isn't used, for the top of its page.
-export function blockedText(problem: McpProblem, runsCommand: boolean): string {
+// The row's few words for a program that isn't there: by its own name, without its folder.
+export const notFound = (program: string) => `${program.split(/[\\/]/).pop() || program} not found`;
+
+// Why no agent uses a server, for the top of its page.
+export function blockedText(problem: McpProblem, runsCommand: boolean, host: string | null): string {
+  if (problem.program) {
+    const where = host ?? "this computer";
+    return /[\\/]/.test(problem.program)
+      ? `${problem.program} isn't on ${where}, so no agent can start this server. Check the command below.`
+      : `${problem.program} isn't installed on ${where}, so no agent can start this server. Install it, or change the command below.`;
+  }
   if (problem.kind === "trust") return "Codex doesn't use it until you trust this folder. Open Codex here and say yes when it asks.";
   if (problem.turnedDown) return "It was turned down in Claude Code, so Claude Code doesn't start it in this project.";
   const check = runsCommand ? "command" : "address";

@@ -2723,6 +2723,25 @@ pub fn services_for_profile(
     }
 }
 
+/// What a start of `requested` brings up when `left_out` stay off: what those
+/// need elsewhere is already on their ports, so their dependents start too.
+pub fn expand_without(
+    services: &BTreeMap<String, ServiceFull>,
+    requested: &[String],
+    left_out: &[String],
+) -> Result<Vec<String>, String> {
+    let kept: Vec<String> = requested
+        .iter()
+        .filter(|name| !left_out.contains(name))
+        .cloned()
+        .collect();
+    let mut trimmed = services.clone();
+    for svc in trimmed.values_mut() {
+        svc.depends_on.retain(|dep| !left_out.contains(dep));
+    }
+    expand_service_deps(&trimmed, &kept)
+}
+
 /// Expand a requested service set into its transitive-dependency closure in
 /// topological order (each service's `dependsOn` entries start before it). The
 /// incoming order is preserved among services with no dependency relation, the
@@ -2783,12 +2802,11 @@ fn running_service_names(
     profiles: &BTreeMap<String, Vec<String>>,
     state: &RunState,
 ) -> Vec<String> {
-    let base = if !state.services.is_empty() {
-        state.services.clone()
-    } else {
-        let all: Vec<String> = services.keys().cloned().collect();
-        services_for_profile(profiles, &all, &state.profile)
-    };
+    if !state.services.is_empty() {
+        return state.services.clone();
+    }
+    let all: Vec<String> = services.keys().cloned().collect();
+    let base = services_for_profile(profiles, &all, &state.profile);
     expand_service_deps(services, &base).unwrap_or(base)
 }
 
@@ -2971,6 +2989,9 @@ fn to_project_info(
     });
     if is_remote {
         info["sshHost"] = json!(ssh.host);
+    }
+    if crate::project_folder::is_gone(&root, is_remote) {
+        info["folderGone"] = json!(collapse_home(&root));
     }
     if let Some(branch) = own_worktree_branch(yaml.worktree_branch.as_ref()) {
         info["worktreeBranch"] = json!(branch);
@@ -3273,7 +3294,7 @@ pub fn get_project(name: &str, run: &HashMap<String, RunState>) -> Result<Option
 /// global.yml actions. spawn_info/get_project synthesize it rather than
 /// reading from disk (a disk read would fail and break new-terminal + the
 /// Global Actions row in the Terminals view).
-fn global_root() -> String {
+pub(crate) fn global_root() -> String {
     let home = dirs::home_dir()
         .unwrap_or_default()
         .to_string_lossy()
@@ -3486,6 +3507,36 @@ mod service_deps_tests {
         assert_eq!(
             expand_service_deps(&svcs, &req(&["web"])).unwrap(),
             req(&["db", "api", "web"]),
+        );
+    }
+
+    #[test]
+    fn leaves_services_off_and_starts_what_needs_them() {
+        let svcs = services(&[
+            ("db", &[]),
+            ("api", &["db"]),
+            ("web", &["api"]),
+            ("ads", &[]),
+        ]);
+        assert_eq!(
+            expand_without(&svcs, &req(&["db", "web"]), &req(&["db"])).unwrap(),
+            req(&["api", "web"]),
+        );
+        assert!(expand_without(&svcs, &req(&["db"]), &req(&["db"]))
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn a_service_left_off_is_not_running_when_one_that_needs_it_is() {
+        let svcs = services(&[("db", &[]), ("api", &["db"])]);
+        let state = RunState {
+            profile: String::new(),
+            services: req(&["api"]),
+        };
+        assert_eq!(
+            running_service_names(&svcs, &BTreeMap::new(), &state),
+            req(&["api"])
         );
     }
 

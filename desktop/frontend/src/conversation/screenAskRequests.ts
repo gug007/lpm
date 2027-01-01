@@ -1,7 +1,7 @@
 import { AnswerTabRequest } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { interactiveSessions } from "../components/InteractivePane";
-import { asksAside, screenAsks } from "./screenAsks";
+import { asksAside, screenAsks, screenQuestion } from "./screenAsks";
 
 interface AskedOf {
   terminalId: string;
@@ -9,11 +9,17 @@ interface AskedOf {
   aside?: boolean;
 }
 
-/** Whether `terminalId` asks something once all it has sent is drawn (screenAsks). */
-async function drawnScreenAsks({ terminalId, anew, aside }: AskedOf): Promise<boolean> {
+/** Whether this window draws `terminalId`, once all it has sent is drawn. */
+async function drawn(terminalId: string): Promise<boolean> {
   const term = interactiveSessions.get(terminalId)?.term;
   if (!term) return false;
-  await new Promise<void>((drawn) => term.write("", drawn));
+  await new Promise<void>((done) => term.write("", done));
+  return true;
+}
+
+/** Whether `terminalId` asks something (screenAsks). */
+async function drawnScreenAsks({ terminalId, anew, aside }: AskedOf): Promise<boolean> {
+  if (!(await drawn(terminalId))) return false;
   return aside ? asksAside(terminalId) : screenAsks(terminalId, anew);
 }
 
@@ -23,6 +29,16 @@ export function startScreenAskRequests(): () => void {
   return EventsOn("screen-asks-request", (asked: AskedOf & { request: number }) => {
     drawnScreenAsks(asked)
       .then((asks) => AnswerTabRequest(asked.request, asks))
+      .catch(() => {});
+  });
+}
+
+/** Gives lpm what a waiting agent asks, for its banner (remote/ask_banner.rs). Only
+ *  the window that draws the terminal answers: another's would come first. */
+export function startScreenQuestionRequests(): () => void {
+  return EventsOn("screen-question-request", ({ terminalId, request }: { terminalId: string; request: number }) => {
+    drawn(terminalId)
+      .then((here) => (here ? AnswerTabRequest(request, screenQuestion(terminalId)) : undefined))
       .catch(() => {});
   });
 }

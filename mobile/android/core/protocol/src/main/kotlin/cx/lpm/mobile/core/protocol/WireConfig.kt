@@ -1,7 +1,9 @@
 package cx.lpm.mobile.core.protocol
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /** Config editing (services, profiles, actions, raw YAML) and service logs. */
 sealed interface WireConfig {
@@ -35,18 +37,23 @@ sealed interface WireConfig {
 
     /**
      * Create or update a service. `previousKey` (when different) renames the entry
-     * and rewrites every reference to it. `payload` is the managed-fields map.
+     * and rewrites every reference to it. `payload` is the managed-fields map, and
+     * `profiles` every profile it is in afterwards; null leaves them as they are.
      */
     fun saveService(
         project: String,
         key: String,
         payload: JsonObject,
-        previousKey: String?
+        previousKey: String?,
+        profiles: List<String>? = null
     ): String = frame("saveService") {
         put("project", project)
         put("key", key)
         put("payload", payload)
         putNonEmpty("previousKey", previousKey)
+        profiles?.let { names ->
+            putJsonArray("profiles") { names.forEach { add(JsonPrimitive(it)) } }
+        }
     }
 
     fun deleteService(project: String, key: String): String = frame("deleteService") {

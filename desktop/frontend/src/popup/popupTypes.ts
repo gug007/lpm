@@ -1,3 +1,5 @@
+import type { AskPage } from "../components/browser/useFindOnPage";
+
 // Formats this build draws; another a config names asks for a newer lpm.
 export const SHOWN_FORMATS = new Set(["html"]);
 
@@ -57,6 +59,13 @@ export interface PopupPayload {
   post?: string;
 }
 
+// How a mini app's page is asked to find text.
+export interface PageFinder {
+  ask: AskPage;
+  // The page's webview, which says when Find is pressed on it.
+  label?: string;
+}
+
 // A popup page as a frame draws it.
 export interface PopupPageProps {
   html: string;
@@ -75,6 +84,10 @@ export interface PopupPageProps {
   name?: string;
   // Told the id its errors are kept under while it's open (see browser_errors.rs).
   onErrorsId?: (id: string | null) => void;
+  // Given the way to find text on an app's page while it's open.
+  onFinder?: (finder: PageFinder | null) => void;
+  // Find pressed on a framed app's page.
+  onFind?: () => void;
   onFailure: (message: string) => void;
   // The page's `lpm.refresh()`.
   onRefresh?: () => void;

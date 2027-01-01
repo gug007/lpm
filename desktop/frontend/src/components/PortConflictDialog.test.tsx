@@ -7,6 +7,13 @@ import type { ProjectInfo, ServiceInfo } from "../types";
 import { PortConflictDialog } from "./PortConflictDialog";
 
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {}, EventsEmit: () => {} }));
+const mocks = vi.hoisted(() => ({ without: vi.fn(async () => {}), resolve: vi.fn(async () => {}) }));
+vi.mock("../../bridge/commands", async (original) => ({
+  ...(await original<object>()),
+  StartWithout: mocks.without,
+  ResolvePortConflict: mocks.resolve,
+  ListProjects: async () => [],
+}));
 
 let host: HTMLDivElement;
 let root: Root;
@@ -86,5 +93,38 @@ describe("PortConflictDialog", () => {
       "peer-a1b2c3d4-blog",
     );
     expect(text).toContain("all of shop: remote.");
+  });
+
+  const startRest = () => [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Start the rest");
+  const askRest = (conflicts: Conflict[], services = ["web", "storybook", "stripe-webhooks"]) => {
+    act(() =>
+      useAppStore.setState({
+        projects: [
+          project("blog", services.map((name) => ({ name })), { running: false, services: [] }),
+          project("saas-app", [{ name: "web" }]),
+        ],
+        portConflict: { title: "", conflicts, projectName: "blog", rest: { profile: "", services: [] } } as PortConflictPrompt,
+      }),
+    );
+    show(<PortConflictDialog />);
+    return document.body.textContent!;
+  };
+
+  it("starts the services whose ports are free and leaves the holder alone", async () => {
+    const text = askRest([conflict(3000, "saas-app")]);
+    expect(text).toContain("Start without web");
+    expect(text).toContain("storybook and stripe-webhooks start, and saas-app keeps running.");
+    await act(async () => startRest()!.click());
+    expect(mocks.without).toHaveBeenCalledWith("blog", "", [], ["web"]);
+    expect(mocks.resolve).not.toHaveBeenCalled();
+    expect(useAppStore.getState().portConflict).toBeNull();
+  });
+
+  it("offers it when nothing says what holds the port, and not when every service is held", () => {
+    const unknown = { ...conflict(3000, "", "another process"), pid: 0, process: "" };
+    expect(askRest([unknown])).toContain("and what holds port 3000 keeps running.");
+    expect(startRest()!.disabled).toBe(false);
+    askRest([conflict(3000, "saas-app")], ["web"]);
+    expect(startRest()).toBeUndefined();
   });
 });

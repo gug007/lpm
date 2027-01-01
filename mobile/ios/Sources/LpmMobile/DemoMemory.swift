@@ -277,6 +277,25 @@ extension DemoServer {
                     ]),
                 ]),
         ]
+        world.memoryDocs["blog"] = [
+            memoryDoc(
+                name: "job-release-notes", title: "Release notes",
+                goal: "Draft the release notes each week from the merged pull requests, and ask before publishing.",
+                state: """
+                v2.4 is drafted and waits for a yes. Group the changes into Features and Fixes, \
+                and leave out pull requests labelled `internal`.
+                """,
+                entries: [
+                    (10_800, "claude", [
+                        "- Done: Published the notes for v2.3 with a link to each pull request",
+                        "- Learned: The link checker fails on links to private repositories",
+                    ]),
+                    (720, "claude", [
+                        "- Done: Drafted the notes for v2.4 from 9 merged pull requests",
+                        "- Next: Publish them once the answer is yes",
+                    ]),
+                ]),
+        ]
         world.memoryDocs["mobile-app"] = [
             memoryDoc(
                 name: "startup-time", title: "App startup time",

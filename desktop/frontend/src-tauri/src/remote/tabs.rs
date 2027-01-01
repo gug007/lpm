@@ -5,7 +5,8 @@
 use super::{broadcast, has_clients, project_terminals, RemoteHub, TERMINALS_CHANGED_EVENT};
 use crate::rt::AppHandle;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Listener, Manager};
 
@@ -24,19 +25,39 @@ pub(super) fn install(hub: &RemoteHub, app: &AppHandle) {
     app.listen(TERMINALS_CHANGED_EVENT, move |e| {
         let project = serde_json::from_str::<String>(e.payload()).unwrap_or_default();
         // A Mac lists another Mac's project under a marked name only it knows.
-        if project.is_empty()
-            || crate::gitbring::unmark(&project) != project
-            || !has_clients(&h)
-            || h.inner.quitting.load(std::sync::atomic::Ordering::SeqCst)
-        {
-            return;
+        if !project.is_empty() && crate::gitbring::unmark(&project) == project {
+            tell_phones(&a, &h, &project);
         }
-        // Mid-restore the list is empty on purpose; the reply waiting on the
-        // restore carries the real one.
-        if awaiting_restore(&h, &project) {
-            return;
-        }
-        broadcast(&h, terminals_frame(&a, &h, &project));
+    });
+}
+
+fn tell_phones(app: &AppHandle, hub: &RemoteHub, project: &str) {
+    let quitting = hub.inner.quitting.load(std::sync::atomic::Ordering::SeqCst);
+    // Mid-restore the list is empty on purpose; the reply waiting on the
+    // restore carries the real one.
+    if quitting || !has_clients(hub) || awaiting_restore(hub, project) {
+        return;
+    }
+    broadcast(hub, terminals_frame(app, hub, project));
+}
+
+/// How long a command runs before phones are told, so a quick `ls` is told once, done.
+const COMMAND_SETTLE: Duration = Duration::from_millis(700);
+
+/// A command started or ended in one of the project's tabs, for its row on a phone.
+pub(crate) fn command_changed(app: &AppHandle, project: &str) {
+    static SETTLING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
+    let phones = app
+        .try_state::<RemoteHub>()
+        .is_some_and(|hub| has_clients(&hub));
+    if !phones || !SETTLING.lock().unwrap().insert(project.to_string()) {
+        return;
+    }
+    let (app, project) = (app.clone(), project.to_string());
+    std::thread::spawn(move || {
+        std::thread::sleep(COMMAND_SETTLE);
+        SETTLING.lock().unwrap().remove(&project);
+        tell_phones(&app, &app.state::<RemoteHub>(), &project);
     });
 }
 

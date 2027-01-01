@@ -26,6 +26,7 @@
 <script src="snapshot.js"></script>
 <script src="submit.js"></script>
 <script src="signs.js"></script>
+<script src="commands.js"></script>
 <script>
   const post = (name, body) => window.webkit?.messageHandlers?.[name]?.postMessage(body);
 
@@ -140,6 +141,7 @@
     replaying++;
     term.write(bytes, () => { replaying--; done(); });
   };
+  const commands = LpmCommands.create(term, () => !replaying, post);
   // A program's question about colors is for the computer's terminal. An answer from
   // here comes too late, and is typed into the program's prompt.
   const isColorReport = d => /^\x1b\](?:4;\d+|1[0-2]);rgb:/.test(d);
@@ -413,6 +415,7 @@
     });
     document.documentElement.style.background = bg;
     document.body.style.background = bg;
+    commands.recolor();
   };
 
   // Return the last `n` lines of the terminal buffer (viewport + scrollback) as
@@ -430,6 +433,10 @@
     while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
     return lines.join('\n');
   };
+
+  // The last command the shell finished and all of its output still kept, for the
+  // menu's Copy Last Output; empty when there is none.
+  window.lpmLastOutput = () => commands.lastOutput();
 
   // The screen to keep for when the Mac is away, and one kept earlier, shown until
   // the Mac sends the live one: its seed starts over, so nothing of this stays. The
@@ -476,12 +483,13 @@
   window.lpmFind = (b64, mode) => {
     if (!search) return;
     const query = b64ToStr(b64);
+    commands.finding(!!query);
     if (!query) { search.clearDecorations(); term.clearSelection(); post('find', { index: -1, count: 0 }); return; }
     const opts = { incremental: mode === 'type', decorations: findDecorations };
     const found = mode === 'prev' ? search.findPrevious(query, opts) : search.findNext(query, opts);
     if (!found) post('find', { index: -1, count: 0 });
   };
-  window.lpmFindClear = () => { search?.clearDecorations(); term.clearSelection(); };
+  window.lpmFindClear = () => { commands.finding(false); search?.clearDecorations(); term.clearSelection(); };
 
   new ResizeObserver(() => refit()).observe(document.getElementById('term'));
   // Don't auto-focus on load — that would pop the keyboard open every time the

@@ -48,18 +48,20 @@ internal data class ConversationDiffFile(
 
 /**
  * The file an edit changed, over its diff: its name, the folder it's in, how many lines
- * went in and out, Wrap when a line may be too long ([wraps]), and the way to the file and
- * its path.
+ * went in and out, Wrap when a line may be too long ([wraps]), and the way to the file,
+ * where its change starts ([changedAt]), and its path.
  */
 @Composable
 internal fun ConversationDiffHeader(
     file: ConversationDiffFile,
     onOpenPath: (String) -> Unit,
     modifier: Modifier = Modifier,
-    wraps: Boolean = false
+    wraps: Boolean = false,
+    changedAt: () -> Int = { 0 }
 ) {
     val colors = LpmTheme.colors
     val open = stringResource(R.string.conversation_diff_open)
+    val onOpen = openAtChange(file.path, changedAt, onOpenPath)
     val name = file.shown.substringAfterLast('/')
     val folder = file.shown.removeSuffix(name)
     Row(
@@ -77,7 +79,7 @@ internal fun ConversationDiffHeader(
         if (wraps) ConversationWrapButton()
         Row(
             Modifier
-                .clickable(role = Role.Button) { onOpenPath(file.path) }
+                .clickable(role = Role.Button, onClick = onOpen)
                 .heightIn(min = 28.dp)
                 .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),

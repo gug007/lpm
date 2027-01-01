@@ -27,7 +27,7 @@ function statusLine(pool: ClaudePool): string {
   if (pool.unavailable) return UNAVAILABLE[pool.unavailable];
   if (!pool.enabled)
     return "Off. Projects without their own account use your main login. Turn it on to choose the order.";
-  return `New sessions start on the first account in turn order that is under ${pool.switchAt}% of its 5-hour and weekly limits. Sessions already running stay on their account.`;
+  return `New sessions start on the first account in the list that is under ${pool.switchAt}% of its 5-hour and weekly limits. Sessions already running stay on their account.`;
 }
 
 /** Settings › Accounts & usage › Claude: the switch that lets accounts take

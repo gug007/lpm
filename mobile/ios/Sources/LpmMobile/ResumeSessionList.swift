@@ -98,6 +98,7 @@ struct ResumeSessionList: View {
                 Section {
                     ForEach(group.rows) { session in
                         ResumeSessionRow(session: session) { open(session) }
+                            .resumeSessionMenu(session, project: project.name, model: model) { open(session) }
                             .compactRow()
                     }
                 } header: {

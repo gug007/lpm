@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AskSummary
+import cx.lpm.mobile.core.model.CommandRisk
 import cx.lpm.mobile.core.model.ConversationDiffRow
 import cx.lpm.mobile.core.model.amendBoxes
 import cx.lpm.mobile.core.model.asksQuestion
@@ -209,6 +210,8 @@ fun AgentAskCard(
                 }
             }
         }
+        val command = if (shown == null) summary.command else shown.command
+        remember(command) { command?.let(CommandRisk::of) }?.let { CommandRiskLine(it) }
         val composing = ask.composing
         val inComposer = onAnswerInComposer != null && ask.composer
         val amends = if (inConversation && ask.amend) {

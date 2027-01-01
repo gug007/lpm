@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.core.navigation.AutomationRunKey
+import cx.lpm.mobile.core.navigation.MemorySessionKey
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.feature.automations.AutomationsSlots
 import cx.lpm.mobile.feature.automations.editor.AutomationEditorSheet
@@ -81,6 +82,10 @@ fun AutomationDetailRoute(
             },
             takeOver = viewModel::takeOver,
             openCopy = { onNavigate(ProjectKey(it, key.session)) },
+            openMemory = {
+                val title = state.job?.displayName ?: it
+                onNavigate(MemorySessionKey(state.project, it, title, key.session))
+            },
             removeCopy = { removing = it },
             answer = viewModel::answer,
             dismissQuestion = viewModel::dismissQuestion

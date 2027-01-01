@@ -8,6 +8,12 @@ extension Project {
     /// the choice to the Mac.
     var startProfile: String { activeProfile.isEmpty ? lastProfile : activeProfile }
 
+    /// The declared profile Start runs; nil when it starts every service.
+    var runProfile: String? {
+        let name = startProfile.isEmpty ? Self.everyService : startProfile
+        return profiles.contains { $0.name == name } ? name : nil
+    }
+
     /// The name Start carries while the project is stopped: the last profile used,
     /// while it's a declared one.
     var startLabelProfile: String? {

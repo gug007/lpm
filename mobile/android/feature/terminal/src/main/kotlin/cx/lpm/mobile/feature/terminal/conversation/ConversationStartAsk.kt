@@ -34,6 +34,6 @@ internal fun ConversationStartAsk(
                 onShowTerminal = actions.onShowTerminal
             )
         },
-        file = { path, opens, wraps -> ConversationAskFile(path, opens, wraps, actions) }
+        file = { path, opens, wraps -> ConversationAskFile(path, opens, wraps, actions, { 0 }) }
     )
 }

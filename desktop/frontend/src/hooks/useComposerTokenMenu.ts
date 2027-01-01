@@ -1,5 +1,5 @@
 import { useCallback, useState, type KeyboardEvent, type RefObject } from "react";
-import { lineBeforeCaret, replaceMentionFragmentWith } from "../components/composerEditor";
+import { caretRect, lineBeforeCaret, replaceMentionFragmentWith } from "../components/composerEditor";
 import { isImeComposing } from "../imeComposing";
 import { MENTION_TRIGGER, type MentionItem } from "../mentions";
 
@@ -15,12 +15,6 @@ interface Open {
   items: MentionItem[];
   index: number;
   rect: DOMRect;
-}
-
-function caretRect(editor: HTMLElement): DOMRect {
-  const sel = window.getSelection();
-  const caret = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).getBoundingClientRect() : null;
-  return caret && caret.height > 0 ? caret : editor.getBoundingClientRect();
 }
 
 export function useComposerTokenMenu(editorRef: RefObject<HTMLDivElement | null>, menu: ComposerTokenMenu | undefined) {

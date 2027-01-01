@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
+import cx.lpm.mobile.core.model.AutomationMailAnswer
 import cx.lpm.mobile.core.model.AutomationsPause
 import cx.lpm.mobile.core.model.pauseNow
 import cx.lpm.mobile.core.model.startsByItself
@@ -30,6 +31,8 @@ data class AutomationsState(
     /** How often each history has been read, which tells a read after a run from one before. */
     val historyReads: Map<String, Int> = emptyMap(),
     val liveOutput: Map<String, AutomationLiveOutput> = emptyMap(),
+    /** What recent mail would have started each one an email starts. */
+    val mail: Map<String, AutomationMailAnswer> = emptyMap(),
     /** Run, stop, enable or a follow-up sent and not answered yet. */
     val pending: Set<String> = emptySet(),
     val followupError: Map<String, String> = emptyMap(),
@@ -51,6 +54,8 @@ data class AutomationsState(
     val removing: Boolean = false,
     /** The Mac pauses every automation at once. */
     val canPause: Boolean = false,
+    /** The Mac leaves out one run of an automation. */
+    val canSkip: Boolean = false,
     /** A pause or resume of them all is out. */
     val pausing: Boolean = false
 ) {

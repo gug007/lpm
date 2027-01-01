@@ -158,7 +158,7 @@ internal fun DemoWorld.seedJobs(nowS: Long) {
                 "label" to "Release notes",
                 "emoji" to "📝",
                 "schedule" to mapOf("at" to "17:00", "days" to listOf("fri")),
-                "run" to mapOf("prompt" to releasePrompt, "agent" to "claude")
+                "run" to mapOf("prompt" to releasePrompt, "agent" to "claude", "memory" to true)
             ),
             // Last week's run was read then; this week's waits.
             seenAt = t0 - 7 * 86400

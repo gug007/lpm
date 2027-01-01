@@ -48,6 +48,8 @@ data class ProjectConfigState(
     val mutationInFlight: Boolean = false,
     val mutationError: String? = null,
     val mutationDoneToken: Int = 0,
+    /** Deletes the Mac has yet to answer. */
+    val deletesInFlight: Int = 0,
     /** The project a raw YAML save landed under, which a `name:` edit may have renamed. */
     val savedName: String? = null
 )

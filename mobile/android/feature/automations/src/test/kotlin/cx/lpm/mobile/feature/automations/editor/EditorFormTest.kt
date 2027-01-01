@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -18,8 +19,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AutomationMail
+import cx.lpm.mobile.core.model.AutomationMailAnswer
+import cx.lpm.mobile.core.model.CommandScope
+import cx.lpm.mobile.core.model.SlashCommand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,6 +62,42 @@ class EditorFormTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun theEmailsThatWouldHaveStartedItAreListedUnderTheSchedule() {
+        val yesterday = System.currentTimeMillis() - 86_400_000L
+        val mail = AutomationMail(
+            count = 3,
+            emails = listOf(AutomationMail.Email("Stripe", "Invoice is past due", yesterday)),
+            unchecked = listOf("Support")
+        )
+        state = state.copy(
+            keptSchedule = true,
+            keptScheduleText = "When an email arrives",
+            mail = AutomationMailAnswer.Found(mail)
+        )
+        show()
+        compose.onNodeWithText("3 emails in the last 30 days match · Couldn't check Support")
+            .performScrollTo().assertExists()
+        compose.onNodeWithText("Invoice is past due").assertExists()
+        state = state.copy(mail = AutomationMailAnswer.Found(AutomationMail(count = 0)))
+        compose.onNodeWithText("No email from the last 30 days matches").assertExists()
+    }
+
+    @Test
+    fun aSlashThatStartsThePromptListsTheSkills() {
+        val skills = listOf("fix-ticket" to "<ticket>", "explain" to "").map { (name, asks) ->
+            SlashCommand(name, "", asks, SlashCommand.LPM_SOURCE, scope = CommandScope.Global)
+        }
+        state = state.copy(draft = state.draft.copy(prompt = "/"), skills = skills)
+        show()
+        compose.onNodeWithText("/explain").performScrollTo().assertExists()
+        compose.onNodeWithText("/fix-ticket", substring = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals("/fix-ticket ", state.draft.prompt)
+        compose.onNodeWithText("It asks for <ticket>.").performScrollTo().assertExists()
+        compose.onNodeWithText("/explain").assertDoesNotExist()
     }
 
     @Test

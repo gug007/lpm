@@ -129,6 +129,24 @@ private fun DemoServer.nameAfterFirstNote(
 private const val NEW_CHAT_TITLE = "New chat"
 private const val LONGEST_TITLE = 32
 
+/** Notes holding every word, newest first, each whole: for the composer's "@" list. */
+internal fun DemoServer.mentionNotes(project: String, query: String, limit: Int): List<Dict> {
+    val words = query.split(whitespace).filter { it.isNotEmpty() }
+    val titles = (world.noteChats[project] ?: emptyList()).associate { it.id to it.title }
+    return (world.noteMessages[project] ?: emptyList())
+        .filter { note -> note.text.isNotEmpty() && words.all { note.text.holds(it) } }
+        .sortedWith(compareByDescending<DemoWorld.NoteRec> { it.ts }.thenByDescending { it.seq })
+        .take(maxOf(limit, 1))
+        .map {
+            mapOf(
+                "id" to it.id,
+                "chatTitle" to (titles[it.chatId] ?: ""),
+                "ts" to it.ts,
+                "text" to it.text
+            )
+        }
+}
+
 internal fun DemoServer.noteHits(project: String, query: String, limit: Int): List<Dict> {
     val words = query.lowercase().split(whitespace).filter { it.isNotEmpty() }
     if (words.isEmpty()) return emptyList()

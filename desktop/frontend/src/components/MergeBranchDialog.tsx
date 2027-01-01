@@ -16,12 +16,14 @@ import { useOutsideClick } from "../hooks/useOutsideClick";
 import { useAIPicker } from "../hooks/useAIPicker";
 import { isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
 import { useMergeConflicts } from "../hooks/useMergeConflicts";
+import { useMergeTrial } from "../hooks/useMergeTrial";
 import { mergeTitle, needsResolving, remainingFiles } from "../mergeConflicts";
 import { aiEffectiveFast } from "../types";
 import { branchKey, branchMatches, RemoteBadge } from "./branchUtils";
 import { BranchIcon, ChevronDownIcon, CloudBranchIcon, XIcon } from "./icons";
 import { relativeTime } from "../relativeTime";
 import { MergeConflictsPanel } from "./MergeConflictsPanel";
+import { MergeTrialLine } from "./MergeTrialLine";
 
 const MERGE_CONFLICT_PROGRESS_EVENT = "merge-conflict-progress";
 const FETCH_DEBOUNCE_MS = 30_000;
@@ -166,6 +168,8 @@ export function MergeBranchDialog({
     return () => { cancelled = true; };
   }, [open, mode, source, projectPath, fetchTick]);
 
+  const trial = useMergeTrial(projectPath, source && (commitCount ?? 0) > 0 ? branchKey(source) : null, fetchTick);
+
   useEffect(() => {
     if (!aiBusy) return;
     const cancel = EventsOn(MERGE_CONFLICT_PROGRESS_EVENT, (msg: string) => {
@@ -279,7 +283,7 @@ export function MergeBranchDialog({
   };
 
   const interactive = !busy && !aiBusy && !elsewhere;
-  const canMerge = !!source && !busy && excludeCurrent(source);
+  const canMerge = !!source && !busy && excludeCurrent(source) && commitCount !== 0;
 
   const commitCountLabel = (() => {
     if (!source) return "";
@@ -409,6 +413,7 @@ export function MergeBranchDialog({
                 </span>
               )}
             </p>
+            {trial && <MergeTrialLine trial={trial} />}
           </div>
           <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] px-4 py-3">
             <button

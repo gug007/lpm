@@ -48,6 +48,7 @@ class AutomationDetailActions(
     val stopHere: () -> Unit = {},
     val takeOver: () -> Unit = {},
     val openCopy: (String) -> Unit = {},
+    val openMemory: (session: String) -> Unit = {},
     val removeCopy: (String) -> Unit = {},
     val answer: (askId: String, answers: JsonObject) -> Unit = { _, _ -> },
     val dismissQuestion: (askId: String) -> Unit = {}
@@ -131,6 +132,7 @@ fun AutomationDetailScreen(
                         if (job.valid) OnSwitch(state, actions)
                         ScheduleGroup(state, actions)
                         SetupGroup(state, actions)
+                        state.memory?.let { AutomationMemoryRow(it, actions.openMemory) }
                     }
                     if (job.running) AutomationLiveSection(state, actions, askCard = askCard)
                 } else if (state.loaded) {

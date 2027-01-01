@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.data.dictation.DictationFailure
 import cx.lpm.mobile.core.data.dictation.DictationMeter
 import cx.lpm.mobile.core.data.dictation.DictationResult
 import cx.lpm.mobile.core.data.dictation.DictationStore
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.navigation.NoteChatKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,6 +103,24 @@ class NoteChatViewModelTest {
     }
 
     @Test
+    fun `a note becomes a to-do of its project and stays`() = runTest {
+        val t = demoSession()
+        val vm = chat(t, "General")
+        t.settle()
+        assertTrue(vm.uiState.value.keepsTodos)
+        val note = vm.uiState.value.items.filterIsInstance<NoteChatItem.Note>().first().message
+        assertTrue(vm.keepAsTodo(note))
+        t.settle()
+        val added = t.store<TodosStore>().state.value.items.single { it.text == note.text }
+        assertEquals("storefront", added.project)
+        assertNotNull(vm.uiState.value.draft.savedTo)
+        assertTrue(vm.uiState.value.items.any { (it as? NoteChatItem.Note)?.message == note })
+        vm.dismissToast()
+        t.settle()
+        assertNull(vm.uiState.value.draft.savedTo)
+    }
+
+    @Test
     fun `a refused note keeps what was written`() = runTest {
         val t = demoSession()
         val vm = chat(t, "Ideas")
@@ -112,7 +132,7 @@ class NoteChatViewModelTest {
         var draft = vm.uiState.value.draft
         assertEquals(listOf("a.txt"), draft.pending.map { it.name })
         assertEquals(NotesStore.TOO_LARGE, draft.warning)
-        vm.dismissWarning()
+        vm.dismissToast()
         assertNull(vm.uiState.value.draft.warning)
 
         vm.setText("with a file")

@@ -90,3 +90,33 @@ describe("a job that runs every few minutes", () => {
     expect(agenda(hourly, at(0, 12, 30))).toHaveLength(24);
   });
 });
+
+describe("a run left out", () => {
+  const skipped = job({ schedule: daily, skips: at(0, 10), nextFireAt: at(1, 10), recentRuns: [] });
+
+  it("is marked on the board and isn't among the hours ahead", () => {
+    expect(today(skipped, at(0, 8))).toEqual([[at(0, 10), "skipped", 1]]);
+    expect(agenda(skipped, at(0, 11))).toEqual([[at(1, 10), 1]]);
+    expect(agenda(skipped, at(0, 8))).toEqual([]);
+  });
+
+  it("stays marked once its time has gone by, and a run by hand nearby is its own", () => {
+    expect(today(skipped, at(0, 20))).toEqual([[at(0, 10), "skipped", 1]]);
+    expect(today({ ...skipped, recentRuns: ran(at(0, 9, 50)) }, at(0, 20))).toEqual([
+      [at(0, 9, 50), "ran", 1],
+      [at(0, 10), "skipped", 1],
+    ]);
+  });
+
+  it("is one of the several its slot stands for", () => {
+    const thrice: JobSchedule = { ...window, times: 3 };
+    const j = job({ schedule: thrice, skips: at(0, 11), nextFireAt: at(0, 14), recentRuns: [] });
+    expect(today(j, at(0, 8))).toEqual([[at(0, 9), "due", 2]]);
+  });
+
+  it("is the nearest gap of an interval", () => {
+    const every: JobSchedule = { mode: "interval", everySecs: 6 * 3600 };
+    const j = job({ schedule: every, skips: at(0, 10), nextFireAt: at(0, 16), recentRuns: [] });
+    expect(today(j, at(0, 8)).map(([, state]) => state)).toEqual(["past", "skipped", "due", "due"]);
+  });
+});

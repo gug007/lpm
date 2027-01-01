@@ -130,3 +130,9 @@ describe("jobNext", () => {
     expect(jobNext(job({ schedule: { mode: "manual" }, nextFireAt: null, ask: ask() }))).toEqual({ kind: "manual" });
   });
 });
+
+it("names the run left out beside the one after it, until its time", () => {
+  const ahead = job({ skips: 4_102_358_400 });
+  expect(jobNext(ahead)).toMatchObject({ kind: "run", skips: expect.stringMatching(/^Skips \S/) });
+  expect(jobNext(job({ skips: 1_000 }))).not.toHaveProperty("skips");
+});

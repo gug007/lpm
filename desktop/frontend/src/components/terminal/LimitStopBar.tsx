@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { agentName, otherAgents } from "../../agentHandoff";
 import { limitStopDetail, limitStopHeadline, limitStopHolds, limitStopReset } from "../../claudeLimitStop";
+import { usePastLimitCard } from "../../conversation/limitCard";
 import { useAgentHeld } from "../../conversation/useAgentHeld";
 import { useLimitContinue } from "../../hooks/useLimitContinue";
 import { useLimitStop } from "../../hooks/useLimitStop";
@@ -26,7 +27,8 @@ interface LimitStopBarProps {
   onContinue?: (account: string, label: string) => void;
   // Moves the conversation to another agent; absent where that isn't possible.
   onContinueIn?: (agent: AICLI) => void;
-  // The tab shows its conversation, whose failed-request card offers the account.
+  // The tab shows its conversation, whose failed-request card offers every way on
+  // while it is the last entry.
   inConversation?: boolean;
   visible: boolean;
 }
@@ -43,6 +45,7 @@ export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn
   const now = useNow(!!stop, 60000);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [agentAnchor, setAgentAnchor] = useState<HTMLElement | null>(null);
+  const pastCard = usePastLimitCard(terminalId);
   const target = useTerminalTargets((s) => s.byProject[projectName]?.find((t) => t.id === terminalId));
   const continues = useLimitContinue(projectName, target?.historyKey, now);
   const waitsItself = useAgentHeld(terminalId, stop?.kind === "limit")?.kind === "limit";
@@ -52,7 +55,7 @@ export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn
   const detail = limitStopDetail(stop, now);
   const offer = stop.offer;
   const moves = !!offer && !!onContinue;
-  if (inConversation && stop.kind === "limit" && moves) return null;
+  if (inConversation && stop.kind === "limit" && !pastCard) return null;
   const atReset =
     stop.kind === "limit" && target && (continues || (stop.resetsAt > 0 && !moves && !waitsItself)) ? target : null;
   const agents = onContinueIn && !moves ? AGENTS : [];

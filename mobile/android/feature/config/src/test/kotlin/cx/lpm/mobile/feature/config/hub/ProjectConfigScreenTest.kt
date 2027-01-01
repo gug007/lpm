@@ -57,7 +57,8 @@ class ProjectConfigScreenTest {
                     onOpen = { events += it.toString() },
                     onDeleteService = { events += "delete service $it" },
                     onDeleteProfile = { events += "delete profile $it" },
-                    onDeleteAction = { events += "delete action $it" }
+                    onDeleteAction = { events += "delete action $it" },
+                    onUndoDelete = {}
                 )
             }
         }

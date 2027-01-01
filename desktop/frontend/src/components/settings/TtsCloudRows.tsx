@@ -1,6 +1,7 @@
 import { useSpeechKeys } from "../../hooks/useSpeechKeys";
 import { useSpeechModels } from "../../hooks/useSpeechModels";
 import { forgetSpeechVoices } from "../../hooks/useSpeechVoices";
+import { keyRemovalText } from "../../keyUses";
 import { MACHINE } from "../../machineWords";
 import { modelFor, modelsOf, type SpeechProvider } from "../../speech";
 import { CloudVoiceRows } from "../speech/CloudVoiceRows";
@@ -15,7 +16,8 @@ export function TtsCloudRows({ provider }: { provider: SpeechProvider }) {
   const shows = useRowReach();
   const models = useSpeechModels(commands.speech);
   const { keys, reload } = useSpeechKeys(commands.generate);
-  const where = `on ${machine.kind === "local" ? MACHINE.thisMachine : machine.name}`;
+  const name = machine.kind === "local" ? MACHINE.thisMachine : machine.name;
+  const where = `on ${name}`;
   const openai = provider === "openai";
   const model = models ? modelFor(models, provider, openai ? settings.ttsOpenAiModel : settings.ttsGoogleModel) : null;
 
@@ -59,6 +61,7 @@ export function TtsCloudRows({ provider }: { provider: SpeechProvider }) {
             scope="Shared with Images & speech"
             onSave={(key) => commands.generate.setKey(model.key, key).then(afterKey)}
             onClear={() => commands.generate.clearKey(model.key).then(afterKey)}
+            removal={keyRemovalText(model.key, name)}
           />
         )
       }

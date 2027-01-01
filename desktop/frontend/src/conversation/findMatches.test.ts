@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
-import { findMatches, findNeedle } from "./findMatches";
+import { findMatches, findNeedle, type FindHow } from "./findMatches";
 
 function found(html: string, query: string): string[] {
   const root = document.createElement("div");
@@ -46,4 +46,14 @@ it("leaves out what find skips, without joining what's around it", () => {
 
 it("keeps its place past letters that grow in lower case", () => {
   expect(found("<p>İİ then <b>here</b></p>", "then here")).toEqual(["then |here"]);
+});
+
+it("looks for a pattern or the words as they're written, when asked", () => {
+  const root = document.createElement("div");
+  root.innerHTML = "<p>Rails on <b>rails</b></p><pre>bin/rails s\nbin/dev</pre>";
+  const texts = (needle: string, how: FindHow) => findMatches(root, needle, how).ranges().map(String);
+  expect(texts("rails", { matchCase: true })).toEqual(["rails", "rails"]);
+  expect(texts("Rails", { matchCase: true })).toEqual(["Rails"]);
+  expect(texts("", { pattern: /^bin\/\w+/gm })).toEqual(["bin/rails", "bin/dev"]);
+  expect(texts("", { pattern: /x*/g })).toEqual([]);
 });

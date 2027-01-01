@@ -20,6 +20,7 @@ use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
 pub mod drafts;
+pub mod mentions;
 pub mod others;
 mod shared;
 
@@ -64,6 +65,11 @@ struct NotesStateInner {
 impl NotesState {
     fn open(&self, project: &str) -> Result<Arc<NotesBundle>, String> {
         self.open_owner(&memory_owner(project))
+    }
+
+    /// A file of one of `project`'s notes, decrypted.
+    pub(crate) fn attachment(&self, project: &str, hash: &str) -> Result<Vec<u8>, String> {
+        self.open(project)?.blobs.read(hash)
     }
 
     /// Those of a project already known not to be a copy.
@@ -286,8 +292,7 @@ pub fn notes_read_attachment(
     project: String,
     hash: String,
 ) -> Result<String, String> {
-    let data = state.open(&project)?.blobs.read(&hash)?;
-    Ok(B64.encode(data))
+    Ok(B64.encode(state.attachment(&project, &hash)?))
 }
 
 #[tauri::command]

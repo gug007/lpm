@@ -33,6 +33,7 @@ import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
+import cx.lpm.mobile.core.ui.SlashMenu
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 

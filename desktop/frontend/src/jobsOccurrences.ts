@@ -16,6 +16,8 @@ export type OccurrenceState =
   | "due"
   | "past"
   | "paused"
+  // Left out while the automation stays on.
+  | "skipped"
   // Its switch is off.
   | "off";
 
@@ -213,14 +215,35 @@ const RUN_MATCH_SECS = 30 * 60;
 // don't all start at once.
 export const MAX_HOLD_SECS = 5 * 60;
 
-// The slot the job's next run belongs to: no run before that one was its run.
-function slotOfNextRun(occurrences: JobOccurrence[], job: JobInfo): JobOccurrence | undefined {
-  const next = job.nextFireAt;
+interface Slot {
+  at: number;
+  untilAt?: number;
+}
+
+// The slot a run due at `at` belongs to, for a schedule that sets its times.
+function slotOf<T extends Slot>(occurrences: T[], job: JobInfo, at: number | null | undefined): T | undefined {
   const mode = job.schedule?.mode;
-  if (next == null || (mode !== "calendar" && mode !== "cron")) return undefined;
-  const slot = occurrences.filter((occ) => occ.at <= next).at(-1);
+  if (at == null || (mode !== "calendar" && mode !== "cron")) return undefined;
+  const slot = occurrences.filter((occ) => occ.at <= at).at(-1);
   const hold = mode === "calendar" ? MAX_HOLD_SECS : 0;
-  return slot && next <= (slot.untilAt ?? slot.at + hold) ? slot : undefined;
+  return slot && at <= (slot.untilAt ?? slot.at + hold) ? slot : undefined;
+}
+
+/** The slot of the run left out, when it's among these. */
+export function skippedSlot<T extends Slot>(slots: T[], job: JobInfo): T | undefined {
+  const { skips, schedule } = job;
+  if (skips === undefined) return undefined;
+  return schedule?.mode === "interval"
+    ? slots.find((slot) => Math.abs(slot.at - skips) <= schedule.everySecs / 2)
+    : slotOf(slots, job, skips);
+}
+
+// Marks the run left out. A slot that stands for several still has the others.
+function markSkipped(occurrences: JobOccurrence[], job: JobInfo): void {
+  const slot = skippedSlot(occurrences, job);
+  if (!slot || (slot.state !== "due" && slot.state !== "past")) return;
+  if (slot.count > 1) slot.count -= 1;
+  else slot.state = "skipped";
 }
 
 // Whether a run could have started, or will, in a slot of a job that uses some
@@ -230,7 +253,7 @@ function slotOfNextRun(occurrences: JobOccurrence[], job: JobInfo): JobOccurrenc
 function mayBeDrawn(occ: JobOccurrence, now: number, upcoming?: JobOccurrence): boolean {
   const { schedule, nextFireAt } = occ.job;
   if (occ === upcoming || schedule?.mode !== "calendar" || !schedule.pickDays) return true;
-  if (occ.state === "ran" || occ.state === "running") return true;
+  if (occ.state === "ran" || occ.state === "running" || occ.state === "skipped") return true;
   const end = occ.untilAt ?? occ.at;
   return end >= now && (nextFireAt == null || end >= nextFireAt);
 }
@@ -279,8 +302,10 @@ export function jobOccurrences(
       unread: 0,
     }));
 
-  const upcoming = slotOfNextRun(occurrences, job);
+  // No run before the next one was the run of its slot.
+  const upcoming = slotOf(occurrences, job, job.nextFireAt);
   if (upcoming?.state === "past") upcoming.state = "due";
+  markSkipped(occurrences, job);
 
   // Each run we have an outcome for takes over the slot it belongs to, so a day
   // shows what happened rather than what was planned. A machine too old to list
@@ -357,7 +382,7 @@ function nearestSlot(
   let best: JobOccurrence | undefined;
   let bestGap = Infinity;
   for (const occ of occurrences) {
-    if (occ.state === "ran" || occ.state === "running") continue;
+    if (occ.state === "ran" || occ.state === "running" || occ.state === "skipped") continue;
     if (occ === upcoming && at < (occ.job.nextFireAt ?? 0)) continue;
     // A windowed slot owns any run inside it, however wide the window is.
     const gap =

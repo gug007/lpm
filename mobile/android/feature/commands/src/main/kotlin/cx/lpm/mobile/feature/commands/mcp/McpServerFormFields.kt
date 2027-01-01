@@ -165,10 +165,10 @@ private fun NoteSection(text: String) {
     ListSection { ListRow { McpNote(text) } }
 }
 
-/** Why an agent doesn't use a server that is set up right, and Allow when that's the way out. */
+/** Why no agent uses a server, and Allow when that's the way out. */
 @Composable
 private fun BlockedSection(problem: McpProblem, draft: McpDraft, onAllow: () -> Unit) {
-    if (problem.kind != "approval" && problem.kind != "trust") return
+    if (problem.kind !in setOf("missing", "approval", "trust")) return
     val runsCommand = draft.transport == McpTransport.Stdio
     ListSection {
         ListRow {

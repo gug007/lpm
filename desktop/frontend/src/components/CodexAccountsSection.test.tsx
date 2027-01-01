@@ -88,7 +88,8 @@ it("signs in to an empty account straight away", async () => {
 });
 
 it("warns that signing in again signs the account out first", async () => {
-  await act(async () => button("Sign in again to Work").click());
+  await act(async () => button("More for Work").click());
+  await act(async () => button("Sign in again").click());
   expect(document.body.textContent).toContain("it stays signed out");
   expect(document.body.textContent).not.toContain("signing in Work");
   await act(async () => button("Sign in again").click());

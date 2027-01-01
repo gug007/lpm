@@ -4,6 +4,7 @@ import {
   cleaningPlan,
   cleaningSteps,
   groupRows,
+  sizeOrder,
   itemNote,
   keepPlace,
   leftAloneTitle,
@@ -35,6 +36,19 @@ describe("groupRows", () => {
     expect(rows.map((g) => g.id)).toEqual(["build", "caches"]);
     expect(ids(rows[0]!.items)).toEqual(["build/api", "build/web"]);
     expect(rows[0]).toMatchObject({ bytes: 4 * GB, chosen: 4 * GB, state: "all" });
+  });
+
+  it("puts the biggest groups first, and below them the ones that can't be restored", () => {
+    const sized = { "build/web": 1, "cache/npm": 8, "packages/web": 2, "simulator/a": 5, "copy/web-2": 9, "run/a": 3 };
+    const items = Object.entries(sized).map(([id, n]) => item(id, { bytes: n * GB }));
+    const order = sizeOrder(groupRows(items, NO_PICKS));
+    const rows = (over: DiskPicks) => groupRows(items, over, order).map((g) => g.id);
+    const sorted = ["caches", "runs", "build", "packages", "copies", "simulators"];
+    expect(rows(NO_PICKS)).toEqual(sorted);
+    expect(rows(picks({ "simulator/a": true, "build/web": false }))).toEqual(sorted);
+    expect(groupRows(items, NO_PICKS, ["packages", "caches"]).map((g) => g.id)).toEqual([
+      ...["caches", "build", "runs", "packages", "simulators", "copies"],
+    ]);
   });
 
   it("leaves packages, simulators and copies to the person", () => {
@@ -135,6 +149,11 @@ describe("cleaningSteps", () => {
     expect(statuses({}, false)).toEqual(["Cleaning…", "Waiting", "Waiting"]);
     expect(statuses({ "build/web": freed }, false)).toEqual(["Cleaning…", "Waiting", "Waiting"]);
     expect(statuses({ "build/web": freed, "build/api": freed }, false)).toEqual(["Freed 4 GB", "Cleaning…", "Waiting"]);
+  });
+
+  it("lists the groups in the order they are cleaned", () => {
+    const names = cleaningSteps([item("cache/npm"), item("build/web"), item("cache/go")], {}, false).map((s) => s.id);
+    expect(names).toEqual(["caches", "build"]);
   });
 
   it("says what a stopped cleanup never got to", () => {

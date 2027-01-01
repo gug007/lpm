@@ -5,12 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectInfo } from "../../types";
 
 const listed = vi.hoisted(() => ({ sessions: [] as unknown[], hasMore: false, fails: false }));
+const answers = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock("../../../bridge/commands", async (original) => ({
   ...(await original<typeof import("../../../bridge/commands")>()),
   ListAgentSessions: vi.fn(async () => {
     if (listed.fails) throw new Error("no transcripts here");
     return { sessions: listed.sessions, hasMore: listed.hasMore };
   }),
+  AgentLastAnswer: answers.read,
 }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: vi.fn(() => () => {}), EventsEmit: vi.fn() }));
 vi.mock("../../hooks/useCodexAccountsOf", () => ({ useCodexAccountsOf: () => undefined }));
@@ -115,4 +117,43 @@ it("hides a row by a button that says so, with nothing red about it", async () =
   expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Hide from this listThe conversation is kept");
   act(() => hide.click());
   expect(on.hide).toHaveBeenCalledWith(expect.objectContaining({ key: "claude:a" }));
+});
+
+it("says where the highlighted session stopped, reading one at a time", async () => {
+  const at = Date.now();
+  listed.sessions = ["a", "b", "c", "d"].map((id, i) => ({
+    provider: id === "d" ? "gemini" : "claude",
+    sessionId: id,
+    title: `Session ${id}`,
+    updatedAt: at - i * 1000,
+  }));
+  const reads = new Map<string, (text: string | null) => void>();
+  answers.read.mockImplementation((_project, _provider, id) => new Promise((done) => reads.set(id, done)));
+  await show();
+  const strip = () => [...document.querySelectorAll("div")].find((d) => !d.children.length && d.textContent === "Last answer")?.parentElement;
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const press = (key: string) =>
+    act(async () => {
+      document.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+  const answer = (id: string, text: string | null) => act(async () => reads.get(id)!(text));
+
+  await wait(250);
+  expect([...reads.keys()]).toEqual(["a"]);
+  expect(strip()?.textContent).toBe("Last answer");
+  await press("ArrowDown");
+  await press("ArrowDown");
+  await wait(250);
+  expect([...reads.keys()]).toEqual(["a"]);
+  await answer("a", "**Done.** The `cache` is in.");
+  expect([...reads.keys()]).toEqual(["a", "c"]);
+  await answer("c", null);
+  expect(strip()?.textContent).toBe("Last answerNo answer yet");
+
+  await press("Home");
+  expect(strip()?.textContent).toBe("Last answerDone. The cache is in.");
+  await press("End");
+  await wait(250);
+  expect(strip()?.textContent).toBe("Last answerIts answers can't be read here");
+  expect(answers.read).toHaveBeenCalledTimes(2);
 });

@@ -15,6 +15,9 @@ data class WorkingActivity(
     companion object {
         private val Thinking = WorkingActivity("Thinking")
 
+        /** Claude sums up the conversation, which only its screen says ([ConversationHeld]). */
+        val Compacting = WorkingActivity("Compacting", "the conversation to free up context")
+
         fun of(items: List<ConversationItem>): WorkingActivity? {
             if (items.lastOrNull()?.tool?.isThought == true) return Thinking
             val tool = ConversationAsk.waitingStep(items)?.tool ?: return null

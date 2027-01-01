@@ -55,6 +55,7 @@ function render(text: string, zoom = 1) {
         zoom={zoomAt(zoom)}
         projectRoot="/proj"
         onOpenFile={onOpenFile}
+        listening={false}
       />,
     );
   });
@@ -95,7 +96,7 @@ describe("FilesMarkdownPreview", () => {
     const show = (text: string, path: string) =>
       act(() => {
         root.render(
-          <FilesMarkdownPreview text={text} path={path} zoom={zoomAt(1)} projectRoot="/proj" onOpenFile={vi.fn()} />,
+          <FilesMarkdownPreview text={text} path={path} zoom={zoomAt(1)} projectRoot="/proj" onOpenFile={vi.fn()} listening={false} />,
         );
       });
     show("## Setup\n\n## Error codes", "docs/api.md");

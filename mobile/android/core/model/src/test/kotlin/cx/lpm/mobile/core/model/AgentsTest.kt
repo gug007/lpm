@@ -62,6 +62,8 @@ class AgentsTest {
         assertEquals(AgentPause(940_000, listOf("Run unit tests", "Run the linter")), row.pause)
         assertEquals("Paused", row.stateLabel)
         assertEquals("2 shells", row.pause?.shellsLabel)
+        assertEquals("and 1 more", row.pause?.shellsMore)
+        assertEquals("Goes on by itself when one ends", row.pause?.wakesLabel)
         // The reading counts from when the turn stopped.
         assertEquals("1m", row.elapsed(now))
         val working = rows.first { it.id == "codex_b" }
@@ -73,6 +75,8 @@ class AgentsTest {
     fun `only a running turn is ever paused`() {
         val shells = listOf("Build")
         assertEquals("1 shell", AgentPause(1, shells).shellsLabel)
+        assertNull(AgentPause(1, shells).shellsMore)
+        assertEquals("Goes on by itself when it ends", AgentPause(1, shells).wakesLabel)
         val done = entry("claude_code_a", "Done", 900_000, pane = "t1")
             .copy(pausedAt = 940_000, shells = shells)
         assertNull(projectAgentRows(project(done), now, emptyMap()).single().pause)

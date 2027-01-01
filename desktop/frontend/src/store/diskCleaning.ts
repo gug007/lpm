@@ -13,9 +13,9 @@ export const cleaning = (set: SetDisk, get: GetDisk) =>
     ask: (about) => set({ asking: about }),
 
     clean: async (emptied = false, once = []) => {
-      const { machine, items, picks, checkedAt, run } = get();
+      const { machine, items, picks, order, checkedAt, run } = get();
       if (run || checkedAt === null) return;
-      const plan = cleaningPlan(groupRows(items, picks));
+      const plan = cleaningPlan(groupRows(items, picks, order));
       // Right away: lpm may close halfway, and would go on cleaning them by itself.
       for (const id of once) get().pick(id, false);
       await get().cleanThese(machine, plan, emptied);

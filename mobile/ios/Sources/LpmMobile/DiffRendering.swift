@@ -107,6 +107,15 @@ struct ParsedDiff {
         return unchanged == 3 ? DiffGap(place: .below, count: nil, start: old + 1) : nil
     }
 
+    /// The line of the file a diff first changes: 0 for one without line numbers, and
+    /// for a file that's new. The desktop's firstChangedLine (diffRows.ts).
+    static func firstChangedLine(_ diff: String) -> Int {
+        let lines = parse(diff)
+        guard lines.first?.gap != nil, let first = lines.first(where: { $0.kind.changes }) else { return 0 }
+        let line = first.newNumber ?? first.oldNumber ?? 0
+        return line <= 1 && lines.allSatisfy { $0.kind == .added || $0.kind == .hunk } ? 0 : line
+    }
+
     /// Parses hunk by hunk so each hunk's common leading indentation is trimmed and
     /// old/new line numbers are assigned by walking from the header's start lines.
     static func parse(_ diff: String) -> [DiffLine] {

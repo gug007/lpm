@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   dark: true,
   asked: new Set<(p: unknown) => void>(),
   errors: new Set<(p: unknown) => void>(),
+  keys: new Set<(p: unknown) => void>(),
   startFix: vi.fn(),
   copied: vi.fn(async (_text: string) => true),
 }));
@@ -26,6 +27,10 @@ vi.mock("../../bridge/commands", () => {
       h.calls.push(["ActionApp", ...args]);
       return h.app;
     },
+    FindInBrowser: async (...args: unknown[]) => {
+      h.calls.push(["FindInBrowser", ...args]);
+      return { index: 0, count: 2, capped: false };
+    },
     PageErrors: async () => ({ errors: [], more: 0 }),
     ClearPageErrors: async () => {},
     ForgetPageErrors: async () => {},
@@ -38,7 +43,7 @@ vi.mock("../../bridge/commands", () => {
 });
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (name: string, fn: (p: unknown) => void) => {
-    const heard = name === "popup-view-message" ? h.asked : name === "browser-errors-changed" ? h.errors : null;
+    const heard = name === "popup-view-message" ? h.asked : name === "browser-errors-changed" ? h.errors : name === "browser-key" ? h.keys : null;
     heard?.add(fn);
     return () => heard?.delete(fn);
   },
@@ -64,6 +69,8 @@ vi.mock("../components/FixWithAgentItems", () => ({
   ),
 }));
 
+import { pressInBrowser } from "../browserKeys";
+import type { PaneLeaf } from "../paneTree";
 import { AppTabView } from "./AppTabView";
 
 let container: HTMLDivElement;
@@ -250,5 +257,68 @@ describe("the errors of a mini app's page", () => {
     const origin = called("PopupViewOpen")[0][4] as { name: string; added: number };
     expect(origin.name).toBe("sales.html");
     expect(origin.added).toBeGreaterThan(10);
+  });
+});
+
+describe("Find over a mini app", () => {
+  const pane = { activeTabIdx: 0, tabs: [{ id: "app-1", kind: "app", label: "Sales" }] } as unknown as PaneLeaf;
+  const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Find on the page"]');
+  const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+  const type = async (text: string) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), text);
+    act(() => void field()!.dispatchEvent(new Event("input", { bubbles: true })));
+    await wait(20);
+  };
+  const key = async (init: KeyboardEventInit) => {
+    act(() => void field()!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })));
+    await wait(20);
+  };
+  const open = async () => {
+    await draw(tab());
+    act(() => void expect(pressInBrowser(pane, "find")).toBe(true));
+    await wait(20);
+  };
+  const asked = () => called("FindInBrowser").map(([, ...question]) => question);
+
+  it("searches its page, and steps through the matches", async () => {
+    await open();
+    await type("churn");
+    expect(called("FindInBrowser").pop()).toEqual([`popup-${opened()[0]}`, "churn", 0, false]);
+    expect(document.body.textContent).toContain("1 of 2");
+    await key({ key: "Enter" });
+    await key({ key: "Enter", shiftKey: true });
+    expect(asked().slice(-2)).toEqual([
+      ["churn", 1, false],
+      ["churn", -1, false],
+    ]);
+    await key({ key: "Escape" });
+    expect(field()).toBeNull();
+    expect(asked().pop()).toEqual(["", 0, false]);
+  });
+
+  it("opens from the page itself", async () => {
+    await draw(tab());
+    act(() => h.keys.forEach((fn) => fn({ id: "popup-other", act: "find" })));
+    expect(field()).toBeNull();
+    act(() => h.keys.forEach((fn) => fn({ id: `popup-${opened()[0]}`, act: "find" })));
+    expect(field()).not.toBeNull();
+  });
+
+  it("counts again once the page has new data, and leaves it where it's scrolled to", async () => {
+    await open();
+    await type("churn");
+    await wait(1300);
+    h.calls.length = 0;
+    h.app = { ...h.app, data: 2, updatedAt: 2 };
+    await click("Refresh");
+    await wait(200);
+    expect(asked()).toEqual([["churn", 0, true]]);
+  });
+
+  it("leaves zooming alone, and has nothing to search without a page", async () => {
+    h.app = { refresh: 0, data: null, updatedAt: 1, error: "No page" };
+    await open();
+    expect(field()).toBeNull();
+    expect(pressInBrowser(pane, "zoomIn")).toBe(false);
   });
 });

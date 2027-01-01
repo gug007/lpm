@@ -44,6 +44,8 @@ import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.ui.DeletedUndoBar
+import cx.lpm.mobile.core.ui.FolderGoneSection
 import cx.lpm.mobile.core.ui.RepoConfigErrorSection
 import cx.lpm.mobile.core.ui.UndoBar
 import cx.lpm.mobile.feature.projects.R as ProjectsR
@@ -58,6 +60,7 @@ class ProjectDetailActions(
     val back: () -> Unit = {},
     val openTerminal: (TerminalInfo) -> Unit = {},
     val newTerminal: () -> Unit = {},
+    val undoDelete: () -> Unit = {},
     val pin: (TerminalInfo) -> Unit = {},
     val rename: (TerminalInfo) -> Unit = {},
     val close: (TerminalInfo) -> Unit = {},
@@ -175,6 +178,7 @@ fun ProjectDetailScreen(
                             .padding(top = ListDefaults.ContentTopPadding, bottom = room)
                     ) {
                         state.project?.unfinishedSync?.let { UnfinishedSyncSection(it) }
+                        state.project?.folderGone?.let { FolderGoneSection(it) }
                         copySetup()
                         state.project?.repoConfigError?.let { problem ->
                             RepoConfigErrorSection(
@@ -227,6 +231,7 @@ fun ProjectDetailScreen(
                     },
                     onUndo = actions.undoClose
                 )
+                DeletedUndoBar(state.deleted, actions.undoDelete)
                 DuplicateProgressHud(state.duplicateProgress)
             }
         }
@@ -277,7 +282,7 @@ private fun TabsSection(
             text = stringResource(ProjectsR.string.detail_new_tab),
             onClick = actions.newTerminal,
             icon = painterResource(R.drawable.ic_add),
-            enabled = !state.creating
+            enabled = !state.creating && state.project?.folderGone == null
         )
     }
 }

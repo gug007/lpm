@@ -19,10 +19,12 @@ use tauri::{LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, Webvie
 
 mod appearance;
 mod inspector;
+mod site_data;
 mod told;
 
 use appearance::apply_webview_appearance;
 use inspector::allow_inspector;
+pub use site_data::*;
 pub(crate) use told::tell_url;
 
 /// A full page navigation reverts the webview to the window (app) appearance, so
@@ -195,7 +197,7 @@ pub fn open_browser(
         .on_download(crate::browser_downloads::heard)
         .on_document_title_changed(|wv, title| told::tell_title(wv, &title))
         .initialization_script(crate::browser_errors::script(&id, None))
-        .initialization_script_for_all_frames(crate::browser_keys::script(&id));
+        .initialization_script_for_all_frames(crate::browser_keys::script(&id, true));
     // Other engines already send their own browser's UA.
     #[cfg(target_os = "macos")]
     let builder = builder.user_agent(SAFARI_UA);
@@ -297,11 +299,19 @@ pub fn browser_reload(
     app: AppHandle,
     state: State<'_, BrowserState>,
     id: String,
+    // Past the cache, which WebView2 can't clear for one site alone.
+    fresh: Option<bool>,
 ) -> Result<(), String> {
     let Some(wv) = app.get_webview(&id) else {
         return Ok(());
     };
     crate::browser_loading::sent(&app, &id);
+    #[cfg(windows)]
+    if fresh == Some(true) {
+        return site_data::windows::reload_past_cache(&wv);
+    }
+    #[cfg(not(windows))]
+    let _ = fresh;
     // A tab whose first page was stopped, or never got there, has none to load
     // again, only the address it was after.
     let blank = wv.url().map_or(true, |url| url.as_str() == "about:blank");

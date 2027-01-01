@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { VideoClearKey, VideoSetKey } from "../../../bridge/commands";
 import { useSpeechPriceUnit } from "../../hooks/useSpeechPricing";
+import { videoKeyRemovalText } from "../../keyUses";
 import { MACHINE } from "../../machineWords";
 import { pricePer, WHISPER_CENTS_PER_MINUTE } from "../../speech";
 import { KeyNote, type KeyOutcome } from "../KeyNote";
@@ -49,6 +50,7 @@ export function VideoTimingRow({
           return kept;
         }}
         onClear={() => VideoClearKey("openai").then(onChange)}
+        removal={videoKeyRemovalText("openai")}
       />
     </SettingsRow>
   );

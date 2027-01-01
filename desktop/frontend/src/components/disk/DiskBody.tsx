@@ -23,7 +23,7 @@ export function DiskBody({ onPast }: { onPast: (past: boolean) => void }) {
   // Opened for the automatic cleanup: what it's about comes first, as the rows a
   // check finds would keep pushing it down.
   const [cameForAutomatic] = useState(disk.lastOpen || disk.automaticFirst);
-  const { open, leave, machine, run, items, picks, memory, asking, ask } = disk;
+  const { open, leave, machine, run, items, picks, order, memory, asking, ask } = disk;
   const auto = useAutoCleanup(machine);
   const past = useDiskHistory(machine);
 
@@ -38,7 +38,7 @@ export function DiskBody({ onPast }: { onPast: (past: boolean) => void }) {
     return () => seen.disconnect();
   }, [onPast]);
 
-  const groups = groupRows(items, picks);
+  const groups = groupRows(items, picks, order);
   const automatic = !isCleaning(disk) && !disk.error && <DiskAutomatic key={machine} machine={machine} auto={auto} />;
   const asked = asking === null || asking === "ticked" ? groups : onlyRow(asking, picks);
   const automaticToo =

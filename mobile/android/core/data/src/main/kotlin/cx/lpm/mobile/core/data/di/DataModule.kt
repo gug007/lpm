@@ -65,6 +65,7 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.share.ShareDirectoryStore
 import cx.lpm.mobile.core.data.share.ShareInbox
 import cx.lpm.mobile.core.data.startcheck.StartCheckStore
+import cx.lpm.mobile.core.data.terminals.NoteMentionsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.usage.StatsStore
 import cx.lpm.mobile.core.data.usage.UsageStore
@@ -320,6 +321,10 @@ object DataModule {
     @Provides
     @IntoSet
     fun gitChecksStoreFactory(): SessionStore.Factory = SessionStore.Factory(::GitChecksStore)
+
+    @Provides
+    @IntoSet
+    fun noteMentionsStoreFactory(): SessionStore.Factory = SessionStore.Factory(::NoteMentionsStore)
 
     @Provides
     @IntoSet

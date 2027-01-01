@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { setTabSound, type SoundTab } from "./tabSound";
 import { useTTSStore } from "./tts";
 
 // The sound playing in a chat. There is one player for them all, so starting one
@@ -22,6 +23,7 @@ const { getState, setState } = useChatAudioStore;
 
 let element: HTMLAudioElement | null = null;
 let owner: object | null = null;
+let tab: SoundTab | null = null;
 
 const lengthOf = (el: HTMLAudioElement) => (Number.isFinite(el.duration) ? el.duration : 0);
 
@@ -68,15 +70,17 @@ export function pauseChatAudio(): void {
   element?.pause();
 }
 
-/** Plays the sound `key` from `src`, or pauses it, for the chat `of`. */
-export function toggleChatAudio(key: string, src: string, of: object): void {
+/** Plays the sound `key` from `src`, or pauses it, for the chat `of`, in the tab `from`. */
+export function toggleChatAudio(key: string, src: string, of: object, from: SoundTab | null): void {
   if (getState().current === key && element) {
     owner = of;
+    tab = from;
     if (!element.paused) return element.pause();
   } else {
     drop();
     element = load(key, src);
     owner = of;
+    tab = from;
     setState((s) => ({ current: key, failed: new Set([...s.failed].filter((k) => k !== key)) }));
   }
   const reading = useTTSStore.getState();
@@ -98,6 +102,10 @@ export function seekChatAudio(key: string, seconds: number): void {
 export function closeChatAudio(of: object): void {
   if (owner === of) drop();
 }
+
+useChatAudioStore.subscribe((s, prev) => {
+  if (s.playing !== prev.playing) setTabSound(useChatAudioStore, s.playing ? tab : null);
+});
 
 useTTSStore.subscribe((s, prev) => {
   if (s.status !== "idle" && prev.status === "idle") pauseChatAudio();

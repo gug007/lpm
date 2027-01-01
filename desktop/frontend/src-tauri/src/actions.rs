@@ -301,6 +301,7 @@ fn resolve_action_command(
     }
 
     let info = config::spawn_info(project)?;
+    crate::project_folder::ensure(&info.root, info.is_remote)?;
     let on_host = info.is_remote && a.mode != "sync";
     let place = Place::of(&info.root, on_host.then_some(&info.ssh));
     let (env, cmd) = envsecret::for_shell(action, &a.env, &a.cmd, place, envsecret::Read::Now)?;

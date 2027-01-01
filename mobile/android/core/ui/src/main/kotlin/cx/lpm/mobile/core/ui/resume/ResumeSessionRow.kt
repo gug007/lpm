@@ -45,10 +45,15 @@ data class ResumeRow(val session: AgentSession, val time: String?)
  * holds it, over the agent, account, branch, when it last ran and how it opened.
  */
 @Composable
-fun ResumeSessionRow(row: ResumeRow, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun ResumeSessionRow(
+    row: ResumeRow,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    onHold: (() -> Unit)? = null
+) {
     val session = row.session
     val colors = LpmTheme.colors
-    ListRow(modifier = modifier, onClick = onOpen, verticalPadding = 9.dp) {
+    ListRow(modifier = modifier, onClick = onOpen, onLongClick = onHold, verticalPadding = 9.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

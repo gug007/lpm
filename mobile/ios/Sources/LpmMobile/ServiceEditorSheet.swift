@@ -28,6 +28,7 @@ private struct ServiceDraft: Equatable {
     var env: [EnvRow] = []
     var dependsOn: [String] = []
     var restart = false
+    var profiles: [String] = []
 }
 
 /// Create or edit a project service. Presented as a sheet from ProjectConfigView;
@@ -94,6 +95,9 @@ struct ServiceEditorSheet: View {
         }
         return project.allServices.first { $0.name == key }?.restart
     }
+
+    /// Without profiles Start runs every service, so there is nothing to pick.
+    private var picksProfiles: Bool { model.setsServiceProfiles && !project.profiles.isEmpty }
 
     private var portValid: Bool {
         let trimmed = draft.port.trimmed
@@ -207,6 +211,9 @@ struct ServiceEditorSheet: View {
             }
 
             ServicePortSection(port: $draft.port, conflict: $draft.portConflict, claim: portClaim, runsOn: runsOn)
+            if picksProfiles {
+                StartsWithSection(project: project, picked: $draft.profiles)
+            }
             advancedSection
 
             if context.isEditing { deleteSection }
@@ -331,6 +338,10 @@ struct ServiceEditorSheet: View {
         switch context {
         case .create:
             model.serviceBody = nil
+            var fresh = ServiceDraft()
+            fresh.profiles = project.runProfile.map { [$0] } ?? []
+            draft = fresh
+            base = fresh
             seeded = true
         case .edit(let key):
             // Fetch a fresh body; a body left from a previous edit would belong
@@ -362,6 +373,7 @@ struct ServiceEditorSheet: View {
         let deps = (body["dependsOn"] as? [Any] ?? body["depends_on"] as? [Any] ?? [])
         d.dependsOn = deps.map { String(describing: $0) }
         d.restart = restartsNow ?? false
+        d.profiles = project.profiles.filter { $0.services.contains(key) }.map(\.name)
         draft = d
         base = d
         Task { await model.envSecrets.look(project.name, d.env.map(\.value)) }
@@ -403,14 +415,14 @@ struct ServiceEditorSheet: View {
             StaleService($0, savedAs: key, before: self.payload(of: base), after: payload, in: live)
         }
         model.saveService(project: project.name, key: key, payload: payload,
-                          previousKey: editingKey ?? placeholderKey)
+                          previousKey: editingKey ?? placeholderKey,
+                          profiles: picksProfiles ? draft.profiles : nil)
     }
 
     private func remove() {
         guard let key = editingKey else { return }
-        stale = nil
-        pendingToken = model.configMutationDoneToken
-        model.deleteService(project: project.name, key: key)
+        model.deleteFromConfig(.service, key, in: project)
+        dismiss()
     }
 }
 

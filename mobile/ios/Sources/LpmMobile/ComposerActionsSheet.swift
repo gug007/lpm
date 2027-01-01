@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "Rewrite with AI" sheet: the user's enabled composer actions plus a
+/// The "Refine with AI" sheet: the user's enabled composer actions plus a
 /// free-form instruction field. Each row has a 1–5 variants stepper (remembered
 /// per action for the session). Running dismisses the sheet and kicks off a
 /// `transform` on the store; the composer shows the in-progress lock and, for N>1,
@@ -70,7 +70,7 @@ struct ComposerActionsSheet: View {
                     }
                 }
             }
-            .navigationTitle("Rewrite with AI")
+            .navigationTitle("Refine with AI")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

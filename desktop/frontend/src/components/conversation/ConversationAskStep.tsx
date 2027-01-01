@@ -6,6 +6,8 @@ import { partText } from "../../conversation/cutPart";
 import type { ConversationPart as Part, ToolItem } from "../../conversation/types";
 import { useAskSummary } from "../../hooks/useAskSummary";
 import { diffOffersWrap, hasLongLine } from "../codeWrap";
+import { CommandRiskLine } from "../CommandRiskLine";
+import { firstChangedLine, parseDiffRows } from "../diffRows";
 import { LineCounts } from "../LineCounts";
 import { ConversationAskCode } from "./ConversationAskCode";
 import { ConversationAskFile } from "./ConversationAskFile";
@@ -24,7 +26,7 @@ const offersWrap = (part: Part) => (part.style === "diff" ? diffOffersWrap : has
 // folder, and the step it waits on, its command or the diff of its edit in its
 // file's colours, or without a step to read, what the dialog shows. What Claude
 // says about it under its last rule (a warning, an MCP tool's description) shows
-// under the step. `end` closes its first line.
+// under the step, then what a command can't undo. `end` closes its first line.
 export function ConversationAskStep({
   agent,
   step,
@@ -48,6 +50,13 @@ export function ConversationAskStep({
     () => (said ? said.some(offersWrap) : !!read.code && hasLongLine(dialogCodeText(read.code))),
     [said, read],
   );
+  const asksCommand = (part: Part) => part.style === "code" && step?.what === "run";
+  const command = said ? shown.find(({ part }) => asksCommand(part))?.part.text : read.command;
+  const changedAt = () => {
+    const diff = said?.find((part) => part.style === "diff");
+    if (diff) return firstChangedLine(parseDiffRows(partText(diff)));
+    return said || !read.code || read.code.whole ? 0 : firstChangedLine(read.code.rows);
+  };
   const remarks = said ? dialog.remarks : read.remarks;
   return (
     <>
@@ -62,7 +71,7 @@ export function ConversationAskStep({
           {read.purpose}
         </p>
       )}
-      {path && <ConversationAskFile path={path} opens={fileAsked(dialog.question) !== "create"} wraps={wraps} />}
+      {path && <ConversationAskFile path={path} opens={fileAsked(dialog.question) !== "create"} wraps={wraps} changedAt={changedAt} />}
       {said ? (
         <ConversationAskScroll text={shown.map(({ part }) => part.text).join("\n")}>
           {shown.map(({ part, i }) => (
@@ -73,6 +82,7 @@ export function ConversationAskStep({
               foldLines={FOLD_LINES}
               rest={rest(i)}
               titled={!!wants && shown.length === 1}
+              command={asksCommand(part)}
             />
           ))}
         </ConversationAskScroll>
@@ -88,6 +98,7 @@ export function ConversationAskStep({
           ))}
         </div>
       )}
+      <CommandRiskLine command={command} />
     </>
   );
 }

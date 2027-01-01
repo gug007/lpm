@@ -77,6 +77,7 @@ struct TerminalComposer: View {
     @State private var cachedComputers: [MentionComputer] = []
     @State private var cachedAgents: [MentionAgent] = []
     @State private var cachedIssues: [RepoIssue] = []
+    @State private var cachedNotes: [MentionNote] = []
     // Pill wrap-detection and field sizing: measured pill width plus the probe's
     // text heights at both layout widths and the single-line reference.
     @State private var containerWidth: CGFloat = 0
@@ -224,7 +225,7 @@ struct TerminalComposer: View {
     private var changedMentions: [MentionEntry] { cachedMentionFiles.filter { $0.changed } }
     private var fileMentions: [MentionEntry] { cachedMentionFiles.filter { !$0.changed } }
     private var hasMentionContent: Bool {
-        !cachedMentionFiles.isEmpty || !cachedComputers.isEmpty || !cachedIssues.isEmpty || !cachedBranches.isEmpty
+        !cachedMentionFiles.isEmpty || !cachedComputers.isEmpty || !cachedIssues.isEmpty || !cachedBranches.isEmpty || !cachedNotes.isEmpty
             || !cachedServices.isEmpty || !cachedAgents.isEmpty
             || (terminalTools && mentionActive)
     }
@@ -234,7 +235,7 @@ struct TerminalComposer: View {
     private func recomputeMentions() {
         guard let q = mentionQuery else {
             cachedMentionFiles = []; cachedComputers = []; cachedIssues = []; cachedBranches = []; cachedServices = []
-            cachedAgents = []
+            cachedAgents = []; cachedNotes = []
             return
         }
         let all = model.mentions[project] ?? []
@@ -243,15 +244,18 @@ struct TerminalComposer: View {
         cachedComputers = mentionComputers.matching(q)
         cachedAgents = mentionAgents.matching(q)
         cachedIssues = repoIssues.matching(q)
+        cachedNotes = model.notes.mentions.notes(project, matching: q)
         // Branches only surface once a fragment is typed (desktop behavior).
         if q.isEmpty {
             cachedBranches = []
         } else {
             let allBranches = model.git.branches[project] ?? []
-            cachedBranches = Array(allBranches.filter { $0.name.localizedCaseInsensitiveContains(q) }.prefix(20))
+            cachedBranches = Array(allBranches.found(by: q, word: .branches) {
+                $0.name.localizedCaseInsensitiveContains(q)
+            }.prefix(20))
         }
         let running = (model.services[project] ?? []).filter { $0.running && $0.paneIndex != nil }
-        cachedServices = q.isEmpty ? running : running.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        cachedServices = q.isEmpty ? running : running.found(by: q, word: .logs) { $0.name.localizedCaseInsensitiveContains(q) }
     }
 
     private var sendState: ComposerStore.SendState { store.sendState() }
@@ -416,11 +420,15 @@ struct TerminalComposer: View {
                 toast = ComposerToast(text: refused.error)
             }
             // Recompute memoized mentions on fragment change or a source load.
-            .onChange(of: mentionQuery) { _, _ in recomputeMentions() }
+            .onChange(of: mentionQuery) { _, fragment in
+                recomputeMentions()
+                if let fragment { Task { await model.notes.mentions.read(project, fragment: fragment) } }
+            }
             .onChange(of: agentWorking) { _, working in if !working { model.stopping.remove(termId) } }
             .onChange(of: mentionsCount) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: mentionComputers) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: repoIssues) { _, _ in if mentionActive { recomputeMentions() } }
+            .onChange(of: noteMentions) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: branchesCount) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: servicesCount) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: mentionAgents) { _, _ in if mentionActive { recomputeMentions() } }
@@ -520,8 +528,8 @@ struct TerminalComposer: View {
                 ComposerMentionMenu(
                     project: project,
                     changed: changedMentions, computers: cachedComputers, agents: cachedAgents, issues: cachedIssues,
-                    files: fileMentions, branches: cachedBranches, services: cachedServices,
-                    pickPath: pickPath, pickPlace: pickPlace, pickAgent: pickAgent, pickIssue: pickIssue, pickBranch: pickBranch,
+                    files: fileMentions, branches: cachedBranches, notes: cachedNotes, services: cachedServices,
+                    pickPath: pickPath, pickPlace: pickPlace, pickAgent: pickAgent, pickIssue: pickIssue, pickBranch: pickBranch, pickNote: pickNote,
                     includeTerminalOutput: terminalTools,
                     pickTerminalOutput: pickTerminalOutput, pickServiceLog: pickServiceLog,
                     previewColorScheme: systemColorScheme)
@@ -606,6 +614,7 @@ struct TerminalComposer: View {
     private var mentionsCount: Int { model.mentions[project]?.count ?? 0 }
     private var mentionComputers: [MentionComputer] { model.mentionComputers[project] ?? [] }
     private var repoIssues: [RepoIssue] { model.gitExtras.issues[project] ?? [] }
+    private var noteMentions: [[MentionNote]?] { [model.notes.mentions.latest[project], model.notes.mentions.found[project]] }
     private var branchesCount: Int { model.git.branches[project]?.count ?? 0 }
     private var servicesCount: Int { model.services[project]?.count ?? 0 }
     // The project's other agents, for this tab's agent to wait on or ask about.
@@ -888,7 +897,7 @@ struct TerminalComposer: View {
             Divider()
             Button {
                 if canRewrite { showActions = true } else { showRewriteHint = true }
-            } label: { Label("Rewrite with AI", systemImage: "sparkles") }
+            } label: { Label("Refine with AI", systemImage: "sparkles") }
             let offers = answerOffers
             let picked = answerKind
             ForEach(AnswerKind.allCases.filter { offers[$0] != nil }, id: \.self) { kind in
@@ -1455,6 +1464,11 @@ struct TerminalComposer: View {
                 toast = ComposerToast(text: error.localizedDescription)
             }
         }
+    }
+    private func pickNote(_ note: MentionNote) {
+        stripMentionFragment()
+        store.appendText(note.block)
+        focused = true
     }
     private func pickTerminalOutput() {
         stripMentionFragment()

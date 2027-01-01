@@ -1,6 +1,7 @@
 import { VideoClearKey, VideoSetKey } from "../../../bridge/commands";
 import type { GenerateKeys } from "../../generate";
 import { forgetSpeechVoices } from "../../hooks/useSpeechVoices";
+import { videoKeyRemovalText } from "../../keyUses";
 import { modelsOf, type SpeechModel, type SpeechProvider } from "../../speech";
 import { platform, type Platform } from "../../platform";
 import { saveSettings } from "../../store/settings";
@@ -71,6 +72,7 @@ export function VideoCloudRows({
             autoFocus={saved === false}
             onSave={(key) => VideoSetKey(model.key, key).then(afterKey)}
             onClear={() => VideoClearKey(model.key).then(afterKey)}
+            removal={videoKeyRemovalText(model.key)}
           />
         }
       />

@@ -35,6 +35,7 @@ import type { AskApart } from "./askApart";
 import { MORE_BELOW, PINNED, SCROLLING_CARD } from "./askPinned";
 import { useAskHighlight } from "./useAskHighlight";
 import { useAskKeys } from "./useAskKeys";
+import { useCancelGuard } from "./useCancelGuard";
 import { useUncoverQuestion } from "./useUncoverQuestion";
 import { useNoteAskedStep } from "./useNoteAskedStep";
 
@@ -202,8 +203,9 @@ export function ConversationAsk({
     return true;
   };
 
+  const guard = useCancelGuard(dialog);
   const act = async (action: FormAction) => {
-    if (!dialog) return;
+    if (!dialog || (action.kind === "cancel" && !guard.confirm())) return;
     try {
       const result = await actOnAgentDialog(terminalId, dialog, action);
       if (result === "changed") return setChanged(true);
@@ -382,7 +384,17 @@ export function ConversationAsk({
         <div className="-my-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           {chat && <ConversationAskChat option={chat} onPick={(e) => counts(e, chat) && pick(chat, dialog)} />}
           {(dialog.tabs || dialog.preview) && (
-            <ConversationAskKeys dialog={dialog} onAct={act} onNote={() => setNoting(true)} onClose={apart?.onClose} />
+            <ConversationAskKeys
+              dialog={dialog}
+              warning={guard.warning}
+              onAct={(action) => {
+                // Its key goes once clicked, and the next Esc is the card's.
+                if (action.kind === "cancel") refocus();
+                void act(action);
+              }}
+              onNote={() => setNoting(true)}
+              onClose={apart?.onClose}
+            />
           )}
         </div>
       )}

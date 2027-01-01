@@ -69,7 +69,8 @@ class ProjectActionsSheetTest {
                         edit = { events += "edit ${it.name}" }
                     ),
                     onShowLayer = { zone, layer -> events += "layer $zone/$layer" },
-                    onNew = { events += "new" }
+                    onNew = { events += "new" },
+                    onUndoDelete = {}
                 )
             }
         }

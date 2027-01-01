@@ -21,7 +21,6 @@ struct NoServicesSection: View {
     let project: Project
     let placeholder: Service
     @Binding var adding: Bool
-    @Binding var removing: Bool
 
     var body: some View {
         Section {
@@ -38,11 +37,10 @@ struct NoServicesSection: View {
                     Button("Add Service") { adding = true }
                         .buttonStyle(.borderedProminent)
                     Button("Just Terminals") {
-                        removing = true
                         model.deleteService(project: project.name, key: placeholder.name)
                     }
                     .buttonStyle(.bordered)
-                    .disabled(model.configMutationInFlight)
+                    .disabled(model.configDeletesInFlight > 0)
                 }
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
@@ -53,10 +51,9 @@ struct NoServicesSection: View {
 }
 
 extension View {
-    /// The Add Service sheet the no-services section opens, and what to say when
-    /// its Just Terminals couldn't remove the placeholder.
-    func noServicesSheets(project: Project, adding: Binding<Bool>, removing: Binding<Bool>) -> some View {
-        modifier(NoServicesSheets(project: project, adding: adding, removing: removing))
+    /// The Add Service sheet the no-services section opens.
+    func noServicesSheets(project: Project, adding: Binding<Bool>) -> some View {
+        modifier(NoServicesSheets(project: project, adding: adding))
     }
 }
 
@@ -64,21 +61,11 @@ private struct NoServicesSheets: ViewModifier {
     @Environment(AppModel.self) private var model
     let project: Project
     @Binding var adding: Bool
-    @Binding var removing: Bool
 
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $adding) {
                 ServiceEditorSheet(project: project, context: .create).environment(model)
             }
-            .alert("Couldn't remove the placeholder service", isPresented: Binding(
-                get: { removing && model.configMutationError != nil },
-                set: { if !$0 { removing = false; model.configMutationError = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(model.configMutationError ?? "")
-            }
-            .onChange(of: model.configMutationDoneToken) { _, _ in removing = false }
     }
 }

@@ -106,7 +106,10 @@ internal class DemoWorld(val clock: Clock) {
         val name: String,
         val startedAt: Long,
         // How it went, once it's over.
-        var over: String? = null
+        var over: String? = null,
+        val line: String = "",
+        // Its exit code and when it ended.
+        var end: Pair<Int, Long>? = null
     )
 
     data class BgRunLine(val at: Double, val text: String)
@@ -471,6 +474,7 @@ internal class DemoWorld(val clock: Clock) {
         var lastRunAt: Long? = null,
         var lastResult: String = "",
         var nextFireAt: Long? = null,
+        var skips: Long? = null,
         var running: Boolean = false,
         var runningSince: Long? = null,
         // The entry the run is a reply to, with its message unless that's an answer.

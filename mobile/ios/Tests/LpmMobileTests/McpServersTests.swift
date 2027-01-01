@@ -73,6 +73,15 @@ final class McpServersTests: XCTestCase {
         XCTAssertEqual(project, "")
     }
 
+    func testAProgramThatIsntThereIsNamedOnTheRowAndTheForm() {
+        let row = McpServerRow(["key": "global:db", "name": "db", "group": "global", "transport": "stdio", "problem": [
+            "kind": "missing", "text": "uvx isn't installed.", "program": "uvx",
+        ]])
+        XCTAssertEqual(row.problem?.short, "uvx not found")
+        XCTAssertEqual(row.problem.map { McpWords.blocked($0, runsCommand: true) }, "uvx isn't installed.")
+        XCTAssertEqual(McpProblem(kind: "missing", text: "", program: "/opt/tools/mcp-db").short, "mcp-db not found")
+    }
+
     func testTheRequestsReadAsTheMacTakesThem() throws {
         func frame(_ s: String) throws -> [String: Any] {
             try XCTUnwrap(JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any])

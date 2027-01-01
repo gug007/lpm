@@ -5,11 +5,11 @@ import { trashGalleryItem } from "../../gallery/galleryTrash";
 import { revealLabel } from "../../machineWords";
 import { trashName } from "../../platform";
 import { copyAbsolutePath, copyText, revealInFinder } from "../files/fileActions";
-import { mentionTarget } from "../files/mentionInAgent";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
-import { copyPicture, mentionHint, mentionInPrompt } from "./galleryActions";
+import { copyPicture } from "./galleryActions";
+import { usePromptWay } from "./usePromptWay";
 
 interface GalleryTileMenuProps {
   x: number;
@@ -29,15 +29,15 @@ export function GalleryTileMenu({ x, y, item, image, project, projectName, onClo
     fn();
     onClose();
   };
-  const canMention = project !== null && mentionTarget(project) !== null;
+  const prompt = usePromptWay([item], project, projectName);
   return createPortal(
     <ContextMenuShell x={x} y={y} minWidth={190} onClose={onClose}>
       <ContextMenuItem
-        label="Use in prompt"
+        label={prompt.label}
         icon={<AtSign size={12} />}
-        disabled={!canMention}
-        title={mentionHint(item, project, canMention, projectName)}
-        onClick={close(() => project && mentionInPrompt(item, project))}
+        disabled={!prompt.ready}
+        title={prompt.hint}
+        onClick={close(() => prompt.use())}
       />
       <ContextMenuSeparator />
       {image && <ContextMenuItem label="Copy image" icon={<Image size={12} />} onClick={close(() => void copyPicture(image))} />}

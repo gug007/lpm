@@ -123,6 +123,8 @@ export interface PeerClient {
   supportsHostFolderFolds?: boolean;
   // ...and takes its shared automations (several projects, all, or none) from here.
   supportsHostJobs?: boolean;
+  // ...and fills skills into their prompts.
+  supportsJobSkills?: boolean;
   // ...and take a Claude session handed to it, and give one back.
   supportsHandoff?: boolean;
   // ...a Codex or OpenCode one too, as its session memory.

@@ -79,6 +79,7 @@ fun AutomationsRoute(
                 viewModel.selectFilter(it)
             },
             toggleEnabled = viewModel::toggleEnabled,
+            skipNext = viewModel::skipNext,
             run = viewModel::run,
             stop = viewModel::stop,
             duplicate = { editor = AutomationEditorTarget.Duplicate(it) },

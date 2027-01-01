@@ -104,6 +104,37 @@ describe("ConversationWorking", () => {
     expect(watched.mock.lastCall).toEqual(["t", false]);
   });
 
+  it("says Claude is compacting, and goes back to what it's at", () => {
+    const draw = (now: AgentHeld | null) => {
+      held.current = now;
+      act(() =>
+        root.render(
+          <ConversationWorking
+            status={{ state: "working", since: null }}
+            agent="claude"
+            activity={{ verb: "Thinking" }}
+            terminalId="t"
+          />,
+        ),
+      );
+      return [container.querySelector(".sr-only")?.textContent, container.querySelector(".truncate")?.textContent];
+    };
+    expect(draw({ kind: "compact" })).toEqual(["Compacting", "the conversation to free up context"]);
+    expect(draw(null)).toEqual(["Thinking", undefined]);
+  });
+
+  it("names what a paused turn waits on, and that it goes on by itself", () => {
+    const draw = (...shells: string[]) => {
+      const pause = { since: 1, shells, key: "k" };
+      act(() =>
+        root.render(<ConversationWorking status={{ state: "working", since: 1, pause }} agent="claude" activity={null} />),
+      );
+      return container.textContent;
+    };
+    expect(draw("npm run build:images")).toBe("Pausednpm run build:images· goes on by itself when it ends");
+    expect(draw("npm run dev", "make", "sleep 9")).toBe("Pausednpm run devand 2 more· goes on by itself when one ends");
+  });
+
   it("says what the turn has written so far, as the terminal does, once there's a count", () => {
     const draw = (tokens?: number) =>
       act(() =>

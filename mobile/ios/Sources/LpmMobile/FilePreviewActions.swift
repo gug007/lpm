@@ -1,19 +1,32 @@
 import SwiftUI
 import UIKit
+import WebKit
 
-/// The code view a preview shows, for the bar's Find. Set while the view is up.
+/// The text a preview or a mini app shows, as code or as a page, for the bar's Find.
+/// Set while that view is up.
 @Observable @MainActor
-final class CodeViewHandle {
-    @ObservationIgnored weak var textView: UITextView?
+final class PreviewTextHandle {
+    @ObservationIgnored private weak var view: UIView?
     private(set) var attached = false
 
-    func attach(_ view: UITextView?) {
-        textView = view
-        attached = view != nil
+    func attach(_ view: UIView) {
+        self.view = view
+        attached = true
+    }
+
+    /// The view that takes over can be up before the one it replaces goes.
+    func detach(_ view: UIView) {
+        guard self.view === view || self.view == nil else { return }
+        self.view = nil
+        attached = false
+    }
+
+    var findInteraction: UIFindInteraction? {
+        (view as? UITextView)?.findInteraction ?? (view as? WKWebView)?.findInteraction
     }
 
     func find() {
-        textView?.findInteraction?.presentFindNavigator(showingReplace: false)
+        findInteraction?.presentFindNavigator(showingReplace: false)
     }
 }
 

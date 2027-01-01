@@ -29,7 +29,7 @@ import { useAgentSessionTitles } from "./terminals/useAgentSessionTitles";
 import { useAgentSessionEvents } from "./terminals/useAgentSessionEvents";
 import { useAgentReports } from "./terminals/useAgentReports";
 import { useTerminalMemory } from "./terminals/useTerminalMemory";
-import { useOpenChangesTab } from "./terminals/useOpenChangesTab";
+import { useOpenFilesTab } from "./terminals/useOpenFilesTab";
 import { useOpenUtilityTab } from "./terminals/useOpenUtilityTab";
 import { useOpenBrowserTab } from "./terminals/useOpenBrowserTab";
 import { useOpenAppTab } from "./terminals/useOpenAppTab";
@@ -268,7 +268,7 @@ export function useTerminals(
     () => openUtilityTab("pulls", addPullsToPane),
     [openUtilityTab, addPullsToPane],
   );
-  const openChangesTab = useOpenChangesTab(treeRef, openUtilityTab, addFilesToPane);
+  const openFilesTab = useOpenFilesTab(treeRef, openUtilityTab, addFilesToPane);
   const openBrowserTab = useOpenBrowserTab(
     projectName,
     treeRef,
@@ -510,7 +510,7 @@ export function useTerminals(
     openTodosTab,
     openNotesTab,
     openPullsTab,
-    openChangesTab,
+    openFilesTab,
     openBrowserTab,
     openAppTab,
     openPullTab,

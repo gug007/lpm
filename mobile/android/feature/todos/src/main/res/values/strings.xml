@@ -7,6 +7,11 @@
     <string name="todos_back">Back</string>
     <string name="todos_all">All</string>
     <string name="todos_done_week">Done this week (%1$d)</string>
+    <string name="todos_done_earlier">Done earlier (%1$d)</string>
+    <plurals name="todos_show_earlier">
+        <item quantity="one">Show %1$d from earlier</item>
+        <item quantity="other">Show %1$d from earlier</item>
+    </plurals>
     <string name="todos_empty_all">Nothing to do yet</string>
     <string name="todos_empty_here">Nothing to do here yet</string>
     <string name="todos_empty_body">Write down work for later, then run it with an agent when you\'re ready.</string>

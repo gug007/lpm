@@ -7,6 +7,7 @@ import { isDarkTheme } from "../theme";
 import { isLinux } from "../platform";
 import { useInterfaceZoom } from "../interfaceZoom";
 import { serverName } from "../localServer";
+import { openPageOutside } from "../peer/projectPorts";
 import type { BrowserService } from "../browserServices";
 import { ExternalBrowserPane } from "./ExternalBrowserPane";
 import { serviceAddress } from "./BrowserServiceList";
@@ -18,6 +19,7 @@ import { PageFindBar } from "./browser/PageFindBar";
 import { PageWidthHandle } from "./browser/PageWidthHandle";
 import { DARK_PAGE, LIGHT_PAGE } from "./browser/pageTones";
 import { ParkedPage } from "./browser/ParkedPage";
+import { SiteButton } from "./browser/SiteButton";
 import { StalePageLine } from "./browser/StalePageLine";
 import { useBrowserKeys } from "./browser/useBrowserKeys";
 import { useBrowserPage } from "./browser/useBrowserPage";
@@ -134,6 +136,9 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
           onLeave={() => (typing.current = false)}
           onGo={go}
           onOpen={page.openAddress}
+          site={
+            onPage && own && <SiteButton projectName={projectName} url={own} onClear={() => void page.clearSite()} />
+          }
         />
       </BrowserToolbar>
       {wait?.stale && (
@@ -172,6 +177,8 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
               site={serverName(projectName, failure.url)}
               tones={tones}
               onRetry={() => void page.reload()}
+              onOutside={() => void openPageOutside(projectName, failure.url)}
+              onOpen={page.openAddress}
             />
           ) : !opened ? (
             <BrowserStartPage

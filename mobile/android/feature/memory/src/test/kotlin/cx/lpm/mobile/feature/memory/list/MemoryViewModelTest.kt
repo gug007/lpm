@@ -51,7 +51,7 @@ class MemoryViewModelTest {
     @Test
     fun `a project with no memory yet shows the empty state`() = runTest {
         val t = demoSession()
-        val vm = list(t, project = "blog")
+        val vm = list(t, project = "design-system")
         t.settle()
         val state = vm.uiState.value
         assertTrue(state.rows.isEmpty())

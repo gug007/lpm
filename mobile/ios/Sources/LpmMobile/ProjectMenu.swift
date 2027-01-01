@@ -40,6 +40,8 @@ struct ProjectRunControl: View {
     var terminal: TerminalInfo? = nil
     /// Find in the terminal this menu sits over; nil leaves the row out.
     let onFind: (() -> Void)?
+    /// The last command's output in that terminal, to copy; nil leaves the row out.
+    var lastOutput: TerminalLastOutput? = nil
     /// Mark that terminal's paused agent finished; nil leaves the row out.
     let onFinishPaused: (() -> Void)?
     /// Undo one of that terminal's agent's turns, where it shows no chat; nil leaves the row out.
@@ -87,7 +89,7 @@ struct ProjectRunControl: View {
                 TerminalViewMenu(mode: viewMode)
                 Divider()
             }
-            if modeMenu != nil || modelMenu != nil || onFind != nil || onFinishPaused != nil || onUndoTurns != nil || onMarkRead != nil
+            if modeMenu != nil || modelMenu != nil || onFind != nil || lastOutput != nil || onFinishPaused != nil || onUndoTurns != nil || onMarkRead != nil
                 || onMarkUnread != nil {
                 if let modeMenu { modeMenu }
                 if let modelMenu { modelMenu }
@@ -99,6 +101,13 @@ struct ProjectRunControl: View {
                 }
                 if let onFind {
                     Button(action: onFind) { Label("Find in Terminal", systemImage: "magnifyingglass") }
+                }
+                if let lastOutput {
+                    Button(action: lastOutput.copy) {
+                        Text("Copy Last Output")
+                        Text(lastOutput.command)
+                        Image(systemName: "doc.on.doc")
+                    }
                 }
                 if let onFinishPaused {
                     Button(action: onFinishPaused) { Label("Mark as finished", systemImage: "checkmark.circle") }

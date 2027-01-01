@@ -85,7 +85,7 @@ class ProjectDetailViewModel @AssistedInject constructor(
     /** What the tabs' waiting agents ask, to answer under their rows. */
     val questions = TabQuestions(key, sessions, uiState.map { it.tabs }, viewModelScope)
 
-    /** The config writes this screen starts (Just Terminals), and why one failed. */
+    /** The config writes this screen starts (Just Terminals). */
     val configWrites: StateFlow<ProjectConfigState> = sessions.session(key.session)
         .flatMapLatest { s ->
             s?.store<ProjectConfigStore>()?.state ?: flowOf(ProjectConfigState())
@@ -95,10 +95,6 @@ class ProjectDetailViewModel @AssistedInject constructor(
     /** Just Terminals: the placeholder goes, and the project keeps only its tabs. */
     fun removeService(name: String) {
         session?.store<ProjectConfigStore>()?.deleteService(key.project, name)
-    }
-
-    fun dismissConfigError() {
-        session?.store<ProjectConfigStore>()?.dismissMutationError()
     }
 
     /** A project the app icon's New Tab asked to open with its New Tab sheet up. */
@@ -231,6 +227,10 @@ class ProjectDetailViewModel @AssistedInject constructor(
     }
 
     fun closeTip(tip: AppTip) = tips.close(tip)
+
+    fun undoDelete() {
+        session?.store<ProjectConfigStore>()?.undoDelete()
+    }
 
     fun newTerminal() {
         terminals?.newTerminal(key.project)

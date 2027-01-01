@@ -73,6 +73,9 @@ fun ServiceForm(
         )
     }
     ServicePortSection(draft, state.portClaim, state.runsOn, onEdit)
+    if (state.profiles.isNotEmpty()) {
+        StartsWithSection(draft, state.profiles, state.runProfile, onEdit)
+    }
     ListSection(
         header = stringResource(ProjectsR.string.service_advanced),
         headerStyle = ListHeaderStyle.Title

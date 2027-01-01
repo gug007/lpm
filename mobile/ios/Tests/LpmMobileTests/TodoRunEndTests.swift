@@ -57,4 +57,26 @@ final class TodoRunEndTests: XCTestCase {
         }
         XCTAssertEqual(model.todos.items.first { $0.text == "Refund the double charge" }?.project, "storefront")
     }
+
+    @MainActor
+    func testANoteIsKeptAsATodoWithItsPictures() async throws {
+        let note = NoteMessage(["id": "n", "text": "Ship gift notes", "attachments": [
+            ["hash": "a", "name": "mock.png", "size": 1, "mimeType": "image/png"],
+            ["hash": "b", "name": "spec.pdf", "size": 1, "mimeType": "application/pdf"],
+        ]])
+        let frame = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(Wire.todoAdd(project: "storefront", text: note.text, nextOn: "",
+                                    pictures: [note.attachments![0]]).utf8)) as? [String: Any])
+        XCTAssertEqual(frame["pictures"] as? [[String: String]], [["hash": "a", "mimeType": "image/png"]])
+        XCTAssertFalse(Wire.todoAdd(project: "", text: "x", nextOn: "").contains("pictures"))
+
+        let model = AppModel()
+        model.enterDemo()
+        for _ in 0 ..< 100 where !model.todos.available { try? await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(model.keepAsTodo(note, from: "storefront").tap, .todos)
+        for _ in 0 ..< 100 where !model.todos.items.contains(where: { $0.text == "Ship gift notes" }) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(model.todos.items.first { $0.text == "Ship gift notes" }?.project, "storefront")
+    }
 }

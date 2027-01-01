@@ -20,6 +20,7 @@ import { panelAgent } from "../../conversation/useCommandPanel";
 import { isCommand } from "../../conversation/pending";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useLateAsk } from "../../conversation/useLateAsk";
+import { useTellLimitCard } from "../../conversation/limitCard";
 import { useScreenAsk } from "../../conversation/useScreenAsk";
 import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
@@ -298,6 +299,7 @@ export function ConversationView({
     [scroll.atEnd, newestShown],
   );
   const newest = last?.id;
+  useTellLimitCard(terminalId, list.loaded && !feed.live, last);
   const offersSteps =
     !feed.live && !ahead && pending.length === 0 && last?.kind === "text" && !(asked && asked.options.length > 0);
   const nextSteps = offersSteps ? newest : undefined;

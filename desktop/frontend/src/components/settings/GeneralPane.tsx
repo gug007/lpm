@@ -64,6 +64,15 @@ export function GeneralPane() {
             />
           </SettingsRow>
         )}
+        {shows("general.stopServicesOnQuit") && (
+          <SettingsRow {...rowProps("general.stopServicesOnQuit")}>
+            <Toggle
+              aria-label="Stop services when lpm quits"
+              enabled={!!settings.stopServicesOnQuit}
+              onChange={(v) => void update({ stopServicesOnQuit: v })}
+            />
+          </SettingsRow>
+        )}
         {machine.kind === "local" && shows("general.sidebarRows") && (
           <SettingsRow {...rowProps("general.sidebarRows")}>
             <button type="button" className={BTN_SECONDARY_SM} onClick={openRowLayoutDialog}>

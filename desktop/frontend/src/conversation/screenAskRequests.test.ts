@@ -4,7 +4,7 @@ const bridge = vi.hoisted(() => ({
   AnswerTabRequest: vi.fn(async (..._args: unknown[]) => {}),
   heard: (_asked: { request: number; terminalId: string; aside?: boolean }) => {},
 }));
-const screen = vi.hoisted(() => ({ sessions: new Map<string, unknown>(), asks: false, aside: false }));
+const screen = vi.hoisted(() => ({ sessions: new Map<string, unknown>(), asks: false, aside: false, question: null as unknown }));
 vi.mock("../../bridge/commands", () => ({ AnswerTabRequest: bridge.AnswerTabRequest }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (_event: string, heard: typeof bridge.heard) => {
@@ -13,9 +13,9 @@ vi.mock("../../bridge/runtime", () => ({
   },
 }));
 vi.mock("../components/InteractivePane", () => ({ interactiveSessions: screen.sessions }));
-vi.mock("./screenAsks", () => ({ screenAsks: () => screen.asks, asksAside: () => screen.aside }));
+vi.mock("./screenAsks", () => ({ screenAsks: () => screen.asks, asksAside: () => screen.aside, screenQuestion: () => screen.question }));
 
-import { startScreenAskRequests } from "./screenAskRequests";
+import { startScreenAskRequests, startScreenQuestionRequests } from "./screenAskRequests";
 
 beforeEach(() => {
   bridge.AnswerTabRequest.mockClear();
@@ -50,4 +50,14 @@ it("answers for a question asked beside the message box when that is what lpm wa
   await vi.waitFor(() => expect(bridge.AnswerTabRequest).toHaveBeenCalledWith(9, false));
   bridge.heard({ request: 10, terminalId: "t1", aside: true });
   await vi.waitFor(() => expect(bridge.AnswerTabRequest).toHaveBeenCalledWith(10, true));
+});
+
+it("gives the question itself, and only from the window that draws it", async () => {
+  startScreenQuestionRequests();
+  screen.question = { question: "Which color?", details: [], options: [] };
+  bridge.heard({ request: 11, terminalId: "elsewhere" });
+  screen.sessions.set("t1", { term: { write: (_data: string, done: () => void) => done() } });
+  bridge.heard({ request: 12, terminalId: "t1" });
+  await vi.waitFor(() => expect(bridge.AnswerTabRequest).toHaveBeenCalledWith(12, screen.question));
+  expect(bridge.AnswerTabRequest).toHaveBeenCalledOnce();
 });

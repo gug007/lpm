@@ -18,6 +18,8 @@ class AutomationNextRun private constructor(
     val slot: AutomationSlot,
     /** The runner's zone, once its clock and this phone's read differently then. */
     val zone: ZoneId?,
+    /** The run before it, left out just this once. */
+    val skips: Long?,
     private val clock: AutomationClock
 ) {
     private val here = clock.zone
@@ -52,6 +54,18 @@ class AutomationNextRun private constructor(
         } else {
             "$said (${hereDay(zone)}${hours { time(it, here) }} here)"
         }
+    }
+
+    /** "Tomorrow 02:00", under the menu's choice: the run it leaves out or puts back. */
+    fun skipTime(): String = moment(skips ?: slot.at).replaceFirstChar(Char::titlecase)
+
+    /** "Skips tomorrow 02:00", or null when the next run isn't left out. */
+    fun skipsText(): String? = skips?.let { "Skips ${moment(it)}" }
+
+    private fun moment(seconds: Long): String = if (seconds <= clock.now.epochSecond) {
+        "in a moment"
+    } else {
+        "${clock.dayWord(seconds)} ${automationClock24(seconds, here)}"
     }
 
     private fun hours(text: (Long) -> String): String =
@@ -93,17 +107,27 @@ class AutomationNextRun private constructor(
             val next = job.nextFireAt?.takeIf { job.valid && job.enabled } ?: return null
             val host = AutomationHostClock.of(job.machines.map { it.id }, known)
             val times = AutomationTimes.of(job)
-            val slot = if (host == null || host.macsOwn || !times.readsClock) {
-                AutomationSlot(next)
+            val now = clock.now.epochSecond
+            val left = job.skips?.takeIf { it > now }
+            val slot: AutomationSlot
+            val skips: Long?
+            if (host == null || host.macsOwn || !times.readsClock) {
+                slot = AutomationSlot(next)
+                skips = left
             } else {
-                val now = clock.now.epochSecond
-                times.takeUnless { it.needsRunner }?.firstSlot(now, host.zone.zone)
+                val first = times.takeUnless { it.needsRunner }?.firstSlot(now, host.zone.zone)
                     ?.takeIf { it.at > now } ?: return null
+                skips = left?.let { first.at }
+                slot = if (left == null) {
+                    first
+                } else {
+                    times.firstSlot(first.untilAt ?: first.at, host.zone.zone) ?: return null
+                }
             }
             val there = host?.zone?.zone?.takeIf {
                 times.readsClock && AutomationHostClock.differ(slot.at, it, clock.zone)
             }
-            return AutomationNextRun(slot, there, clock)
+            return AutomationNextRun(slot, there, skips, clock)
         }
     }
 }

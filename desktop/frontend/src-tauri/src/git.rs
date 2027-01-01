@@ -118,7 +118,7 @@ fn branch_exists(cwd: &str, ref_: &str) -> bool {
 
 /// A branch's name as a revision. A tag of the same name would win, so the
 /// branch is then spelled out.
-fn branch_rev(cwd: &str, name: &str) -> String {
+pub(crate) fn branch_rev(cwd: &str, name: &str) -> String {
     let named = |kind: &str| branch_exists(cwd, &format!("refs/{kind}/{name}"));
     if named("tags") && named("heads") {
         return format!("heads/{name}");

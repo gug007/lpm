@@ -26,6 +26,7 @@ import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.navigation.NoteChatKey
 import cx.lpm.mobile.core.ui.dictation.FieldDictation
 import cx.lpm.mobile.core.ui.dictation.rememberDictationStart
+import cx.lpm.mobile.feature.notes.NoteTodosSheet
 import cx.lpm.mobile.feature.notes.attachment.NoteAttachmentActions
 import cx.lpm.mobile.feature.notes.attachment.NoteImageViewer
 import cx.lpm.mobile.feature.notes.attachment.shareNoteAttachment
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
 fun NoteChatRoute(
     key: NoteChatKey,
     onBack: () -> Unit,
+    todosSheet: NoteTodosSheet,
     modifier: Modifier = Modifier,
     viewModel: NoteChatViewModel = hiltViewModel<NoteChatViewModel, NoteChatViewModel.Factory>(
         creationCallback = { it.create(key) }
@@ -47,6 +49,7 @@ fun NoteChatRoute(
     val take by viewModel.dictationState.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<NoteMessage?>(null) }
     var viewing by remember { mutableStateOf<NoteAttachment?>(null) }
+    var showTodos by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -107,6 +110,11 @@ fun NoteChatRoute(
                     }
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 },
+                todo = { note: NoteMessage ->
+                    if (viewModel.keepAsTodo(note)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                }.takeIf { state.keepsTodos },
                 delete = {
                     haptics.performHapticFeedback(HapticFeedbackType.Reject)
                     viewModel.delete(it)
@@ -134,7 +142,8 @@ fun NoteChatRoute(
             takePhoto = camera,
             chooseFiles = { files.launch(arrayOf("*/*")) },
             remove = viewModel::drop,
-            dismissWarning = viewModel::dismissWarning
+            dismissToast = viewModel::dismissToast,
+            openTodos = { showTodos = true }
         ),
         dictation = FieldDictation(
             state = take,
@@ -154,6 +163,7 @@ fun NoteChatRoute(
             onDismiss = { editing = null }
         )
     }
+    if (showTodos) todosSheet(key.project, key.session) { showTodos = false }
     viewing?.let { attachment ->
         val bytes = viewModel.attachmentBytes(attachment.hash)
         NoteImageViewer(

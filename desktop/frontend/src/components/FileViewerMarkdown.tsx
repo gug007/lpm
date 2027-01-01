@@ -38,6 +38,7 @@ export function FileViewerMarkdown({ text, absPath, projectRoot, onHost = false,
       projectRoot={root}
       onOpenFile={onOpenFile}
       hostRoot={onHost ? projectRoot : undefined}
+      listening
     />
   );
 }

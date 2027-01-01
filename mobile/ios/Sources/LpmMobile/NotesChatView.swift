@@ -125,6 +125,9 @@ struct NotesChatView: View {
                 UIPasteboard.general.string = message.text
                 Haptics.tap()
             },
+            onTodo: model.todos.available ? {
+                notes.draft(project, chatId: chatId).toast = model.keepAsTodo(message, from: project)
+            } : nil,
             onDelete: {
                 Haptics.warning()
                 withAnimation { notes.remove(project, message) }

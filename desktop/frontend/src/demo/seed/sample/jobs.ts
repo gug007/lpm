@@ -87,6 +87,8 @@ interface JobSpec {
   runs: Run[];
   // A shared job's runs in its other projects; `runs` are its first one's.
   elsewhere?: Record<string, Run[]>;
+  // Its runs build on what earlier ones wrote down.
+  remembers?: boolean;
   // A project's own job, or a shared one in ~/.lpm/global.yml.
   scope: { project: string } | { targets: string[] };
 }
@@ -141,6 +143,7 @@ function row(job: JobSpec) {
     model: "",
     effort: "",
     standalone: false,
+    ...(job.remembers ? { memory: { session: `job-${job.id}`, saved: [] } } : {}),
     ...(waiting ? { ask: { ...waiting, project: where, at: runAt(last) } } : {}),
     ...scope,
   };
@@ -299,6 +302,7 @@ const JOBS: JobSpec[] = [
     prompt: "Make the failing checks pass, then push the fix to the same branch.",
     schedule: { mode: "event", on: "ciFailed", atMost: "commit" },
     enabled: true,
+    remembers: true,
     next: null,
     scope: { project: "saas-app" },
     runs: [
@@ -336,6 +340,7 @@ const JOBS: JobSpec[] = [
     prompt: "Turn the week's merged PRs into a changelog entry.",
     schedule: calendar(["fri"], 17 * 60),
     enabled: false,
+    remembers: true,
     next: null,
     scope: { project: "docs-site" },
     runs: [

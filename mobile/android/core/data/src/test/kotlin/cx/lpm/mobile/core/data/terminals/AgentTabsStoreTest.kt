@@ -4,6 +4,8 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.data.testing.settleAlive
+import cx.lpm.mobile.core.model.AgentSession
+import cx.lpm.mobile.core.model.PastAnswer
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
 import java.time.Instant
@@ -11,6 +13,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,6 +53,29 @@ class AgentTabsStoreTest {
 
     private fun done(pane: String, ts: Long, key: String = "claude_code_$pane") =
         """{"key":"$key","value":"Done","timestamp":$ts,"paneID":"$pane"}"""
+
+    @Test
+    fun `a past session's last answer is asked for by its session`() = runTest {
+        val f = ready(listOf(LpmClient.SESSION_ANSWERS_FEATURE))
+        val past = AgentSession.parse(
+            Json.parseToJsonElement("""{"provider":"codex","sessionId":"s1"}""").jsonObject
+        )
+        suspend fun told(reply: String): PastAnswer {
+            val answer = async { f.store.pastAnswer(past, "api") }
+            testScheduler.runCurrent()
+            val asked = f.socket.sentOf("answers").last()
+            assertEquals("s1", asked["session"]!!.jsonObject.string("sessionId"))
+            assertNull(asked.string("id"))
+            f.receive("""{"t":"answers","id":"","reqId":"${asked.string("reqId")}",$reply}""")
+            return answer.await()
+        }
+        assertEquals(
+            PastAnswer.Said("Moved the cart. Tests pass."),
+            told(""""ok":true,"answers":[{"text":"**Moved** the `cart`.\n\nTests pass."}]""")
+        )
+        assertEquals(PastAnswer.None, told(""""ok":true,"answers":[]"""))
+        assertEquals(PastAnswer.Unreadable, told(""""ok":false,"error":"unsupported""""))
+    }
 
     @Test
     fun `a finished turn's answer is asked for once and kept`() = runTest {

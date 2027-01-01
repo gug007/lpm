@@ -12,11 +12,12 @@ export function ReadingTransport({
   playClassName: string;
   buttonClassName: string;
 }) {
-  const { loading, playing, duration, toggleLabel, togglePause, seekBack, lastPart, skipPart } = useReadAloudControls();
+  const { loading, playing, duration, toggleLabel, toggleHint, togglePause, seekBack, lastPart, skipPart } =
+    useReadAloudControls();
   const back = `Back ${BACK_SECONDS} seconds`;
   return (
     <>
-      <Tooltip content={toggleLabel}>
+      <Tooltip content={toggleHint}>
         <button
           type="button"
           aria-label={toggleLabel}

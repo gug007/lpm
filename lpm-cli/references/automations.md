@@ -133,7 +133,7 @@ Exactly one of these:
 
 - `--cmd COMMAND`: a shell command, run in the project root, or in the copy when `--duplicate` is set. Put anything longer than a line in a script: in the repo when it belongs to the project (`--cmd ./scripts/nightly.sh`), otherwise in `~/.lpm/scripts/` (`--cmd ~/.lpm/scripts/disk-cleanup.sh`), the folder lpm syncs between paired Macs. A script saved anywhere else is missing when the automation runs on another Mac.
 - `--action NAME`: an action from the project's config. Add `--prompt` only when the action opens an agent terminal; the agent gets the prompt once it is ready.
-- `--prompt TEXT`: a headless AI agent run, with these options:
+- `--prompt TEXT`: a headless AI agent run. `--prompt "/name args"` runs that lpm skill (`lpm skills list`), the project's own before a global one; a standalone automation has only the global ones. Every run reads the skill again, with any agent, so an edited skill needs no change here. A skill that was deleted, or a value it asks for that the prompt leaves out, fails the run with a message naming the skill. It takes these options:
   - `--agent claude|codex|gemini|opencode`. Leave it out to use the app's default agent.
   - `--model` and `--effort`: passed to the agent as written.
   - `--access full|read`. `full` (the default) lets the agent edit files and run commands. `read` makes it read and report only. OpenCode always runs with full access, so lpm refuses `read` with it, also when OpenCode is the app's default agent and `--agent` is left out.
@@ -181,6 +181,8 @@ Run `show` first to see the current definition. `edit` changes only the fields y
 
 Pause and resume with `lpm automations disable|enable` instead of editing; the app keeps that choice separately, except for an automation that lists its computers, whose pause is written into its definition so every computer sees it.
 
+To sit out one run, `lpm automations skip <id>` leaves out the next one and the schedule carries on after it; `list` says so beside the next run (`in 1d, skips in 9h`), and `unskip` takes it back until its time. Automations that start on an event, or only by hand, have no run to skip.
+
 `lpm automations pause-all` pauses every automation on this computer without touching those switches, until `resume-all` or for `--for 4h`. While it lasts, `list` shows them as `paused` and says when they resume, and `run` still starts one by hand. An automation that lists its computers isn't handed to the next one while this one is paused: its runs are skipped, as when it is switched off.
 
 ## Remove
@@ -204,4 +206,4 @@ lpm automations test-check <id> [-p proj | --global] [--check CMD]
 - `history` lists each run newest first, with its output, and what set it off when it wasn't the clock: `Run by hand`, `CI failed on main`, `PR #212 opened`. A run of an automation with `--verify` also says `checks passed`, or `checks failed` with the command, its exit code and what it printed; with `--json`, that's `verified`, `verifyCommand`, `verifyExitCode` and `verifyOutput`. There is no exit code when the check ran too long, couldn't start or was ended from outside; what it printed then opens with the reason.
 - `remove-run` deletes the conversation the run at `--at` belongs to: the run and the replies that continued it. `--message` deletes only that one message. `--delete-copies` also removes the copy the run worked in. Only when the user asks.
 - `list` shows how many runs the user hasn't read under `NEW`. `mark-read` marks them read, the same as opening them in the app; `--at` stops at that run, so newer ones stay new.
-- `test-check` runs the automation's check in the project (with `--global`, in the first project it runs in) and says whether a scheduled run would go ahead, with the check's output. `--check CMD` tries a command before you save it with `edit`. It runs nothing but the check, which times out after a minute.
+- `test-check` runs the automation's check in the project (with `--global`, in the first project it runs in) and says whether a scheduled run would go ahead, with the check's output. For an automation started by an email, it first says how many emails of the last 30 days its `--search` finds and names the newest three, which is what would have started it; with no check, that is all it does. Use it after writing the search. `--check CMD` tries a command before you save it with `edit`. It runs nothing but the check, which times out after a minute.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AudioLines, Folder, Inbox } from "lucide-react";
 import type { ComposerTokenMenu } from "../../hooks/useComposerTokenMenu";
 import { rankMentions, type MentionItem } from "../../mentions";
@@ -16,6 +16,7 @@ import { AnchoredSelect } from "../ui/AnchoredSelect";
 import { BTN_PRIMARY, ICON_ACTION } from "../ui/buttons";
 import { Tooltip } from "../ui/Tooltip";
 import { TodoDayPicker } from "./TodoDayPicker";
+import { dropTodoDraft, keepTodoDraft, keptTodoDraft } from "./todoDraft";
 import { PLAIN_PICKER_CLASS } from "./todoPickerClass";
 import type { TodoProjectOption } from "./useTodoProjects";
 
@@ -28,6 +29,8 @@ interface TodoAddRowProps {
   placeholder: string;
   // Bumped to move the keyboard into the field.
   focusRequest?: number;
+  // What's typed is still there after leaving the page and coming back.
+  keepsDraft?: boolean;
 }
 
 const MATCHES = 8;
@@ -42,16 +45,27 @@ function openCounts(items: Todo[]): Map<string, number> {
 // first line is its title; ⇧Return starts a new line for the rest of the
 // prompt, "@" or the folder picks the project it's for, and the calendar the day
 // it waits for. Talk takes one by voice instead.
-export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoAddRowProps) {
-  const [value, setValue] = useState<ComposerValue>(EMPTY_COMPOSER);
+export function TodoAddRow({ project, picker, placeholder, focusRequest, keepsDraft = false }: TodoAddRowProps) {
+  const [kept] = useState(() => (keepsDraft ? keptTodoDraft() : null));
+  const [value, setValue] = useState<ComposerValue>(kept?.value ?? EMPTY_COMPOSER);
   const [cleared, setCleared] = useState(0);
-  const [picked, setPicked] = useState(project);
-  const [nextOn, setNextOn] = useState("");
+  const [picked, setPicked] = useState(kept?.project ?? project);
+  const [follows, setFollows] = useState(project);
+  const [nextOn, setNextOn] = useState(kept?.nextOn ?? "");
   const [dayPicks, setDayPicks] = useState(0);
   const [saving, setSaving] = useState(false);
   const items = useTodos((s) => s.items);
   const target = picker ? picked : project;
   const root = useAppStore((s) => s.projects.find((p) => p.name === target)?.root);
+
+  if (follows !== project) {
+    setFollows(project);
+    setPicked(project);
+  }
+
+  useEffect(() => {
+    if (keepsDraft) keepTodoDraft({ value, project: picked, nextOn });
+  }, [keepsDraft, value, picked, nextOn]);
 
   const tokenMenu = useMemo<ComposerTokenMenu | undefined>(() => {
     if (!picker) return undefined;
@@ -74,6 +88,7 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
     setSaving(true);
     try {
       await addTodo(target, text, nextOn);
+      if (keepsDraft) dropTodoDraft();
       setNextOn("");
       setValue(EMPTY_COMPOSER);
       setCleared((n) => n + 1);
@@ -87,6 +102,7 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
   return (
     <InputComposer
       key={cleared}
+      defaultValue={cleared === 0 ? kept?.value : undefined}
       tone="terminal"
       autoFocus={cleared > 0}
       focusRequest={(focusRequest ?? 0) + dayPicks}

@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentOption
+import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.IssueStartPlace
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.feature.git.R
@@ -55,6 +56,7 @@ class IssueStartActions(
     val setPlace: (IssueStartPlace) -> Unit = {},
     val setClosesIssue: (Boolean) -> Unit = {},
     val openStartFrom: () -> Unit = {},
+    val startFrom: (GitBranch) -> Unit = {},
     val setPrompt: (String) -> Unit = {}
 )
 
@@ -211,7 +213,10 @@ private fun AgentPickers(
 private fun PlaceSection(issue: RepoIssue, state: IssueStartUiState, actions: IssueStartActions) {
     val worktree = stringResource(R.string.issue_start_worktree)
     val here = stringResource(R.string.issue_start_here)
-    ListSection(footer = state.start?.takeIf { state.picksStart }?.note(state.form.from)) {
+    val line = state.start?.takeIf { state.picksStart }?.line(state.form.from)
+    ListSection(
+        footerContent = line?.let { { StartLineFooter(it, actions.startFrom) } }
+    ) {
         PickerRow(
             title = stringResource(R.string.issue_start_where),
             options = IssueStartPlace.entries,

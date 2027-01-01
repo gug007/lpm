@@ -34,7 +34,8 @@ fun automationStatusText(
     if (automationLastRunTrouble(job) != null) return automationFailureText(job)
     if (job.isPaused(now)) return "${automationScheduleText(job)} · Paused"
     val next = AutomationNextRun.of(job, machines, now) ?: return automationScheduleText(job)
-    return "${automationScheduleText(job)} · ${next.inList()}"
+    return listOfNotNull(automationScheduleText(job), next.skipsText(), next.inList())
+        .joinToString(" · ")
 }
 
 fun automationStatusTone(job: AutomationJob): AutomationTone = when {

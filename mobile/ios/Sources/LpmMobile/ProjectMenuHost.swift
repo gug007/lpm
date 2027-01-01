@@ -12,6 +12,8 @@ struct ProjectMenuHost: ViewModifier {
     let sharedGit: ProjectGitScreens?
     // Find in that terminal, while it's live here.
     let onFind: (() -> Void)?
+    // The last command's output in that terminal, to copy.
+    var lastOutput: TerminalLastOutput? = nil
     // Undo one of that terminal's agent's turns, where it shows no chat.
     var onUndoTurns: (() -> Void)? = nil
     // What an agent tab's screen shows; nil when there's only its terminal.
@@ -231,6 +233,7 @@ struct ProjectMenuHost: ViewModifier {
                                       onUpdateBranch: ownPr.map { key in { updateBranch(key) } },
                                       terminal: terminal,
                                       onFind: onFind,
+                                      lastOutput: lastOutput.flatMap { $0.command.isEmpty ? nil : $0 },
                                       onFinishPaused: finishPaused,
                                       onUndoTurns: onUndoTurns,
                                       onMarkRead: markRead,
@@ -310,12 +313,13 @@ struct ProjectMenuHost: ViewModifier {
 
 extension View {
     func projectMenuToolbar(project: Project, terminal: TerminalInfo? = nil, git: ProjectGitScreens? = nil,
-                            onFind: (() -> Void)? = nil, onUndoTurns: (() -> Void)? = nil,
+                            onFind: (() -> Void)? = nil, lastOutput: TerminalLastOutput? = nil,
+                            onUndoTurns: (() -> Void)? = nil,
                             viewMode: Binding<TerminalViewMode>? = nil,
                             modeMenu: ConversationModeMenu? = nil,
                             modelMenu: ConversationModelMenu? = nil,
                             onSpawnedTerminal: ((TerminalInfo) -> Void)? = nil) -> some View {
-        modifier(ProjectMenuHost(project: project, terminal: terminal, sharedGit: git, onFind: onFind,
+        modifier(ProjectMenuHost(project: project, terminal: terminal, sharedGit: git, onFind: onFind, lastOutput: lastOutput,
                                  onUndoTurns: onUndoTurns, viewMode: viewMode, modeMenu: modeMenu, modelMenu: modelMenu,
                                  onSpawnedTerminal: onSpawnedTerminal))
     }

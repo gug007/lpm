@@ -8,6 +8,13 @@ import { indexEntry, type IndexEntry } from "./filesFilter";
 // few hundred milliseconds, and the walk is the expensive part.
 const REFRESH_DELAY_MS = 1500;
 
+export async function readFileIndex(root: string): Promise<IndexEntry[]> {
+  const raw = (await ListDirFiles(root)) as { path: string; isDir: boolean }[];
+  if (!Array.isArray(raw)) return [];
+  const slash = windowsRules(root);
+  return raw.map((e) => indexEntry(slash ? toSlash(e.path, true) : e.path, !!e.isDir));
+}
+
 // The flat project index behind "Filter files": the same walk the composer's
 // @-mention picker uses, fetched the first time a filter is typed and refetched
 // (debounced) as the project changes while a filter is live. null until then.
@@ -24,13 +31,7 @@ export function useFileIndex(root: string, wanted: boolean, active: boolean): In
     inflightRef.current = true;
     staleRef.current = false;
     try {
-      const raw = (await ListDirFiles(root)) as { path: string; isDir: boolean }[];
-      const slash = windowsRules(root);
-      setIndex(
-        Array.isArray(raw)
-          ? raw.map((e) => indexEntry(slash ? toSlash(e.path, true) : e.path, !!e.isDir))
-          : [],
-      );
+      setIndex(await readFileIndex(root));
     } catch {
       staleRef.current = true;
       setIndex([]);

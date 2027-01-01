@@ -39,6 +39,15 @@ export class StackLayout {
     return this.heights[i];
   }
 
+  // How far down the first row starts, below what the stack begins with; the
+  // change in it.
+  setLead(height: number): number {
+    const delta = height - this.offsets[0];
+    this.offsets[0] = height;
+    if (delta !== 0) this.staleFrom = 0;
+    return delta;
+  }
+
   // Records a measured height; the change in it, which is what rows below
   // shift by.
   setHeight(path: string, height: number): number {

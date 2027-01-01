@@ -33,6 +33,18 @@ pub fn dir(project: &str) -> Option<PathBuf> {
     crate::session_memory_scope::memory_dir(owner).ok()
 }
 
+/// When a run in `project` last saved the session, unix seconds.
+pub fn saved_at(project: &str, job_id: &str) -> Option<u64> {
+    saved_in(&dir(project)?, job_id)
+}
+
+fn saved_in(dir: &Path, job_id: &str) -> Option<u64> {
+    let file = dir.join(format!("{}.md", session(job_id)));
+    let at = std::fs::metadata(file).ok()?.modified().ok()?;
+    let secs = at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    Some(secs)
+}
+
 /// What a run is told on top of its prompt. The file's path rides along so the
 /// agent finds the session even where the skill isn't installed.
 pub fn instruction(dir: &Path, job_id: &str) -> String {
@@ -60,6 +72,14 @@ mod tests {
         let long = session(&"a-".repeat(80));
         assert!(long.len() <= MAX_SESSION_LEN);
         assert!(!long.ends_with('-'));
+    }
+
+    #[test]
+    fn a_session_is_saved_once_its_file_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(saved_in(dir.path(), "Fix CI"), None);
+        std::fs::write(dir.path().join("job-fix-ci.md"), "# Fix CI").unwrap();
+        assert!(saved_in(dir.path(), "Fix CI").is_some_and(|at| at > 1_700_000_000));
     }
 
     #[test]

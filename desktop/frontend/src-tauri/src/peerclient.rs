@@ -135,7 +135,7 @@ struct Pending {
 }
 
 /// The features a host advertised, each under its key in the peers row.
-const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 24] = [
+const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 25] = [
     ("supportsSync", |c| &c.supports_sync),
     ("supportsSync2", |c| &c.supports_sync2),
     ("supportsGitBring", |c| &c.supports_git_bring),
@@ -151,6 +151,7 @@ const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 24] = [
     ("supportsHostFolders", |c| &c.supports_host_folders),
     ("supportsHostFolderFolds", |c| &c.supports_host_folder_folds),
     ("supportsHostJobs", |c| &c.supports_host_jobs),
+    ("supportsJobSkills", |c| &c.supports_job_skills),
     ("supportsPortTunnel", |c| &c.supports_port_tunnel),
     ("supportsHandoff", |c| &c.supports_handoff),
     ("supportsHandoffMemory", |c| &c.supports_handoff_memory),
@@ -202,6 +203,7 @@ struct PeerConn {
     supports_host_folders: AtomicBool, // host shares its sidebar folders (hostfolders.rs)
     supports_host_folder_folds: AtomicBool, // ...and which of them are folded
     supports_host_jobs: AtomicBool, // host takes its shared automations from here (hostjobs.rs)
+    supports_job_skills: AtomicBool, // ...and fills skills into their prompts (jobs/skill.rs)
     supports_port_tunnel: AtomicBool, // host opens its web servers here (porttunnel.rs)
     supports_phone_relay: AtomicBool, // host runs phones this Mac relays to it (peerclient/phone.rs)
     supports_limits: AtomicBool,      // host trades Claude usage limits (agent_limits_share.rs)
@@ -296,6 +298,7 @@ impl PeerConn {
             supports_host_folders: AtomicBool::new(false),
             supports_host_folder_folds: AtomicBool::new(false),
             supports_host_jobs: AtomicBool::new(false),
+            supports_job_skills: AtomicBool::new(false),
             supports_port_tunnel: AtomicBool::new(false),
             supports_phone_relay: AtomicBool::new(false),
             supports_limits: AtomicBool::new(false),
@@ -2652,6 +2655,8 @@ fn connect_session(
         has_feature(crate::hostfolders::HOST_FOLDER_FOLDS_FEATURE),
         Ordering::Relaxed,
     );
+    conn.supports_job_skills
+        .store(has_feature(crate::jobs::skill::FEATURE), Ordering::Relaxed);
     conn.supports_host_jobs.store(
         has_feature(crate::hostjobs::HOST_JOBS_FEATURE),
         Ordering::Relaxed,
@@ -2974,6 +2979,12 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
         "selfUpdateProgress" => {
             if let Some(app) = app {
                 crate::peermacupdate::relay_progress(app, slug, &v);
+            }
+        }
+        crate::tell_when::desktop::DONE_FRAME => {
+            if let Some(app) = app {
+                let alias = app.state::<PeerClientHub>().peer_alias(slug);
+                crate::tell_when::desktop::from_peer(app, slug, &alias, &v);
             }
         }
         "phoneOut" | "phoneClose" => phone::route(conn, &v),

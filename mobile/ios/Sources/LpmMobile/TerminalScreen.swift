@@ -28,6 +28,7 @@ struct TerminalScreen: View {
     // The bar's middle, which the title keeps to whatever buttons flank it.
     @State private var barAxis: CGFloat?
     @State private var find = TerminalFind()
+    @State private var lastOutput = TerminalLastOutput()
     @State private var bannerHeight: CGFloat = 0
     // Something live has been on screen, and what the phone kept for when it hasn't.
     @State private var live = false
@@ -101,7 +102,7 @@ struct TerminalScreen: View {
                         }
                     }, hiddenInsets: hidden, textExtent: textExtent, fontSize: fontSize, theme: theme, onOpenPath: { paths, line in
                         openPaths(paths, line: line, in: term)
-                    }, find: find, onAddToPrompt: controlled && ended == nil ? { text in
+                    }, find: find, lastOutput: lastOutput, onAddToPrompt: controlled && ended == nil ? { text in
                         model.composerStore(for: term.id, project: term.project, label: term.label).appendQuoted(text)
                         Haptics.tap()
                     } : nil, savedScreen: model.macAway ? saved?.screen?.text : nil, onSavedShown: { savedShown = true },
@@ -123,6 +124,7 @@ struct TerminalScreen: View {
                     }
                 }
                 if let conversation {
+                    let openFile = OpenConversationFile(terminal: term.id) { openPaths([$0], line: $1, in: term) }
                     AgentConversationView(source: conversation, background: theme.backgroundColor,
                                           onOpenPath: { openPaths([$0], in: term) },
                                           onCompose: {
@@ -155,6 +157,7 @@ struct TerminalScreen: View {
                                           onRunCommand: model.canTypeInNewTerminal
                                               ? { model.typeInNewTerminal(term.project, $0, onSpawn: openSpawned) } : nil,
                                           onOpenTerminal: openSpawned)
+                        .environment(\.openConversationFile, openFile)
                         .id(term.id)
                 }
                 if let keptAnswer {
@@ -238,6 +241,7 @@ struct TerminalScreen: View {
             .followsChatModel(chatting)
             .projectMenuToolbar(project: liveProject, terminal: term,
                                 onFind: controlled && ended == nil && conversation == nil ? { find.open() } : nil,
+                                lastOutput: controlled && conversation == nil ? lastOutput : nil,
                                 onUndoTurns: model.canUndoTurn && !term.cli.isEmpty && conversation == nil
                                     ? { pickingTurn = true } : nil,
                                 viewMode: views,

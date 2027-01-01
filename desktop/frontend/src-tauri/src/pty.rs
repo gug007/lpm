@@ -732,6 +732,7 @@ fn start_internal(
     let id = format!("{}-{n}", event_safe(project_name));
     let root = target.root.as_str();
     let ssh = target.ssh.as_ref();
+    crate::project_folder::ensure(root, ssh.is_some())?;
     let env = crate::envsecret::for_terminal(extra_env, crate::envhand::Place::of(root, ssh))?;
 
     let mut builder;
@@ -1304,7 +1305,12 @@ pub fn write_terminal(
 ) -> Result<(), String> {
     match again {
         Some(again) => crate::remote::press_message_enter(&app, &id, &data, again)?,
-        None => write_input(&app, &lookup(&state, &id)?, &data, copy == Some(true))?,
+        None => {
+            if copy != Some(true) {
+                crate::tell_when::desktop::typed_here(&id, &data);
+            }
+            write_input(&app, &lookup(&state, &id)?, &data, copy == Some(true))?
+        }
     }
     crate::dailyping::typed(&data);
     Ok(())

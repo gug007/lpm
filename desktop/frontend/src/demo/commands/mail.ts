@@ -1,6 +1,7 @@
 import type { CommandMap } from "../backend";
 import { wait } from "../wait";
 import { mailJobs } from "./jobs";
+import { searchInbox } from "./mailInbox";
 
 interface DemoAccount {
   id: string;
@@ -30,6 +31,10 @@ export const mailCommands: CommandMap = {
     accounts: Object.fromEntries(accounts.map((a) => [a.id, usesOf(a)])),
     unreadable: 0,
   }),
+  mail_search_preview: async ({ search }) => {
+    await wait(500);
+    return searchInbox(String(search ?? ""), Date.now());
+  },
   mail_account_add: async ({ name, address }) => {
     await wait(900);
     const mail = String(address ?? "").trim().toLowerCase();

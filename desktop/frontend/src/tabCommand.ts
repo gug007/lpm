@@ -77,6 +77,26 @@ export function tabCommandMark(t: TerminalInstance, state?: TerminalCommandState
   return last.code === 0 ? "passed" : "failed";
 }
 
+/** What a row listing a shell's tab says of its command. */
+export interface ListedCommand {
+  // Empty for a tab named after it already.
+  line: string;
+  mark: TabCommandMark | null;
+  // When it started, while it runs, else when it ended.
+  since: number;
+}
+
+/** The command a shell runs, or the last one it ran. Null for an agent. */
+export function listedCommand(label: string, state?: TerminalCommandState): ListedCommand | null {
+  const run = state?.running?.named ? state.running : undefined;
+  const command = (run ?? state?.last)?.command.trim();
+  if (!state || !command || isAgentLine(command)) return null;
+  const line = label === commandName(command) ? "" : command;
+  if (run) return { line, mark: "running", since: run.since };
+  const { code, at } = state.last!;
+  return { line, mark: code === 0 ? "passed" : code === INTERRUPTED ? null : "failed", since: at };
+}
+
 /** What the tab's hover card says about its command: the one running, or the
  *  last one when it left a mark. */
 export function tabCommandDetails(

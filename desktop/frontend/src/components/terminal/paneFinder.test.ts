@@ -17,6 +17,7 @@ function column(lines: string[]) {
     lines.flatMap((line, y) => (query && line.includes(query) ? [{ x: line.indexOf(query), y, length: query.length }] : []));
   const term = {
     buffer: { active },
+    options: {},
     clearSelection: () => void (at = null),
     getSelection: () => (at ? lines[at.y].slice(at.x, at.x + at.length) : ""),
     getSelectionPosition: () => (at ? { start: { x: at.x, y: at.y }, end: { x: at.x + at.length, y: at.y } } : undefined),

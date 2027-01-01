@@ -4,8 +4,9 @@ import { useAppStore } from "./store/app";
 import type { ProfileInfo } from "./types";
 
 /** Deletes a service from the config, stopping it first: once the config no
- *  longer has it, nothing in lpm can. One that ended still has its tab. */
-export async function removeService(projectName: string, service: string): Promise<void> {
+ *  longer has it, nothing in lpm can. One that ended still has its tab. Returns
+ *  what puts it back in the config. */
+export async function removeService(projectName: string, service: string): Promise<() => Promise<void>> {
   const project = useAppStore.getState().projects.find((p) => p.name === projectName);
   if (project?.running && project.services.some((s) => s.name === service)) {
     try {
@@ -14,7 +15,7 @@ export async function removeService(projectName: string, service: string): Promi
       throw new Error(`Couldn't stop ${service}, so it wasn't deleted: ${err}`);
     }
   }
-  await deleteService(projectName, service);
+  return deleteService(projectName, service);
 }
 
 /** What a service's removal does to the profiles that list it. */

@@ -103,6 +103,7 @@ export function SitesPage({
             onePassword={data.onePassword}
             myChrome={data.browser.mode === "my-chrome"}
             onServer={!!machine}
+            noScreen={data.browser.noScreen}
           />
           <SitesActivity name={nameOf(owner)} activity={data.activity} />
           <StopEverythingBox />

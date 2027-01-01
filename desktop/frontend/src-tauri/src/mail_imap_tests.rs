@@ -2,7 +2,7 @@ use super::*;
 use std::io::Cursor;
 
 /// A server that says `script` whatever it's sent, keeping what it was sent.
-struct Script {
+pub(super) struct Script {
     said: Cursor<Vec<u8>>,
     sent: Vec<u8>,
 }
@@ -27,14 +27,14 @@ impl Write for Script {
     }
 }
 
-fn imap(script: &str) -> Imap<Script> {
+pub(super) fn imap(script: &str) -> Imap<Script> {
     Imap::new(Script {
         said: Cursor::new(script.as_bytes().to_vec()),
         sent: Vec::new(),
     })
 }
 
-fn sent(imap: &Imap<Script>) -> String {
+pub(super) fn sent(imap: &Imap<Script>) -> String {
     String::from_utf8_lossy(&imap.io.get_ref().sent).into_owned()
 }
 

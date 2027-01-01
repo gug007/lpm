@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { DailyUsage } from "../../types";
 import { providerMeta } from "./statsDerive";
-import { type ProviderFilter, visibleDaily } from "./chartScale";
 import { bucketDays, bucketHours, defaultGrain, grainChoices } from "./chartBuckets";
 import type { DayRange } from "./statsScope";
+import type { StatsTool } from "./usageFold";
 import { useStatsChoice } from "./useStatsChoice";
 import { ChartBars } from "./ChartBars";
 import { ActivityCalendar } from "./ActivityCalendar";
@@ -32,40 +32,40 @@ const MODES = [
 const CALENDAR_MIN_DAYS = 28;
 
 interface TokenActivityChartProps {
-  /** Every day of the period up to today, the ones without usage as zeros. */
+  /** Every day of the period up to today, the ones without usage as zeros. A
+   *  hidden agent is already left out. */
   daily: DailyUsage[];
   /** Today by the hour, when today is the whole period. */
   hours?: DailyUsage[];
   pinned: DayRange | null;
+  /** The one agent the page counts, or null for both. */
+  tool: StatsTool | null;
+  onTool: (tool: StatsTool | null) => void;
   onPin: (range: DayRange, extend: boolean) => void;
 }
 
-export function TokenActivityChart({ daily, hours, pinned, onPin }: TokenActivityChartProps) {
-  const [filter, setFilter] = useState<ProviderFilter>({ claude: true, codex: true });
+export function TokenActivityChart({ daily, hours, pinned, tool, onTool, onPin }: TokenActivityChartProps) {
+  const filter = { claude: tool !== "codex", codex: tool !== "claude" };
   const [choice, pick] = useStatsChoice();
   const mode = choice.mode ?? "volume";
   const view = choice.view ?? "bars";
   const { grain } = choice;
 
-  const shown = hours ?? daily;
-  const visible = useMemo(() => visibleDaily(shown, filter).days, [shown, filter]);
   const grains = grainChoices(daily.length);
   const usualGrain = defaultGrain(daily.length);
   const dayGrain = grain && grains.includes(grain) ? grain : usualGrain;
   const activeGrain = hours ? "hour" : dayGrain;
   const buckets = useMemo(
-    () => (hours ? bucketHours(visible) : bucketDays(visible, dayGrain)),
-    [hours, visible, dayGrain],
+    () => (hours ? bucketHours(hours) : bucketDays(daily, dayGrain)),
+    [hours, daily, dayGrain],
   );
   const calendarOffered = daily.length >= CALENDAR_MIN_DAYS;
   const calendar = calendarOffered && view === "calendar";
 
-  const toggleProvider = (key: "claude" | "codex") => {
-    setFilter((current) => {
-      const next = { ...current, [key]: !current[key] };
-      if (!next.claude && !next.codex) return current;
-      return next;
-    });
+  // One of them always stays on.
+  const toggleProvider = (key: StatsTool) => {
+    if (tool === null) onTool(key === "claude" ? "codex" : "claude");
+    else if (tool !== key) onTool(null);
   };
 
   return (
@@ -131,7 +131,7 @@ export function TokenActivityChart({ daily, hours, pinned, onPin }: TokenActivit
       </div>
 
       {calendar ? (
-        <ActivityCalendar days={visible} pinned={pinned} onPin={onPin} />
+        <ActivityCalendar days={hours ?? daily} pinned={pinned} onPin={onPin} />
       ) : (
         <ChartBars
           buckets={buckets}

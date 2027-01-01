@@ -3,7 +3,8 @@ import { partText } from "../../conversation/cutPart";
 import type { ConversationPart as Part } from "../../conversation/types";
 import { diffOffersWrap, hasLongLine } from "../codeWrap";
 import { CodeWrapButton } from "../CodeWrapButton";
-import { fileRows } from "../diffRows";
+import { CommandText } from "../CommandText";
+import { fileRows, firstChangedLine, parseDiffRows } from "../diffRows";
 import { CODE_FILL, PILL_BUTTON } from "./conversationScope";
 import { ConversationDiff } from "./ConversationDiff";
 import { ConversationDiffHeader, type DiffFile } from "./ConversationDiffHeader";
@@ -39,6 +40,7 @@ export function ConversationPart({
   foldLines = FOLD_LINES,
   rest,
   titled = false,
+  command = false,
 }: {
   id?: string;
   part: Part;
@@ -50,6 +52,8 @@ export function ConversationPart({
   foldLines?: number;
   rest?: PartRest;
   titled?: boolean;
+  /** A command the agent asks to run. */
+  command?: boolean;
 }) {
   const [whole, setWhole] = useKept(id && `part:${id}`);
   const held = partText(part);
@@ -93,7 +97,13 @@ export function ConversationPart({
         </>
       ) : (
         <div className={`overflow-hidden rounded-md ${CODE_FILL}`}>
-          {file && <ConversationDiffHeader file={file} wraps={wraps} />}
+          {file && (
+            <ConversationDiffHeader
+              file={file}
+              wraps={wraps}
+              changedAt={part.style === "diff" ? () => firstChangedLine(parseDiffRows(held)) : undefined}
+            />
+          )}
           {part.earlier && cut}
           <div className={bare && copy ? "relative pr-8" : "relative"}>
             {bare && copy && <span className="absolute right-1 top-[9px] z-10">{copy}</span>}
@@ -103,7 +113,7 @@ export function ConversationPart({
               <ConversationDiff rows={rows} path={path} whole edit={edit} />
             ) : (
               <pre className="m-0 select-text overflow-x-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-[12px] leading-[1.55] text-[var(--text-primary)]">
-                {text}
+                {command ? <CommandText text={text} /> : text}
               </pre>
             )}
             {folds && (

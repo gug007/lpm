@@ -68,6 +68,14 @@ class AutomationDetailViewModelTest {
     }
 
     @Test
+    fun `one that remembers its runs says when they last saved it`() = runTest {
+        val t = demoSession()
+        val memory = page(t, "blog", "release-notes").uiState.value.memory
+        assertEquals(MemoryUi("Saved 12h ago", "job-release-notes"), memory)
+        assertNull(page(t).uiState.value.memory)
+    }
+
+    @Test
     fun `the run bar starts a run, which streams and then lands in the history`() = runTest {
         val t = demoSession()
         val vm = page(t)

@@ -132,7 +132,8 @@ data class TodoSection(val id: String, val label: String, val items: List<Todo>)
 object TodoListing {
     const val UP_NEXT = 3
     const val INBOX = "Inbox"
-    private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+    private const val WEEK_MS = 7 * DAY_MS
 
     private val byPlace = compareBy<Todo> { it.rank }.thenByDescending { it.createdAt }
 
@@ -160,10 +161,14 @@ object TodoListing {
         ).filter { it.items.isNotEmpty() }
     }
 
-    /** Done in the last week, most recent first. */
-    fun recentlyDone(todos: List<Todo>, scope: TodoScope, nowMs: Long): List<Todo> = todos
-        .filter { it.status == Todo.Status.Done && scope.holds(it) && nowMs - it.doneAt < WEEK_MS }
+    /**
+     * Every done one the Mac still has (it keeps them 30 days), most recent first: the
+     * last week's, and those from before it.
+     */
+    fun done(todos: List<Todo>, scope: TodoScope, nowMs: Long): Pair<List<Todo>, List<Todo>> = todos
+        .filter { it.status == Todo.Status.Done && scope.holds(it) }
         .sortedByDescending { it.doneAt }
+        .partition { nowMs - it.doneAt < WEEK_MS }
 
     fun openCount(todos: List<Todo>, scope: TodoScope = TodoScope.All): Int =
         todos.count { it.status != Todo.Status.Done && scope.holds(it) }
@@ -177,6 +182,13 @@ object TodoListing {
     }
 
     fun age(millis: Long, nowMs: Long): String = todoAge(millis, nowMs)
+
+    /**
+     * How long ago one was done. Past a week the days themselves, as "1w" hides which
+     * of two weeks it was.
+     */
+    fun doneAge(millis: Long, nowMs: Long): String =
+        if (nowMs - millis < WEEK_MS) age(millis, nowMs) else "${(nowMs - millis) / DAY_MS}d"
 }
 
 /** "now", "5m", "3h", "2d", "1w", as the desktop's to-do list says it (iOS `todoAge`). */

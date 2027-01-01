@@ -1,12 +1,15 @@
 import YAML from "yaml";
 import {
   type ConfigLayer,
+  type LayerEdit,
   editAllLayers,
   editFirstLayer,
   editProjectDoc,
   projectLayer,
   repoLayer,
+  revertEdits,
 } from "./yamlQueue";
+import { restoreEntry, restoreListed } from "./yamlRestore";
 import { renameEntry } from "./yamlSync";
 
 export interface ServicePatch {
@@ -63,6 +66,18 @@ function forEachDependsOnRef(
     forEachSeqRef(entry.get("dependsOn", true), update);
     forEachSeqRef(entry.get("depends_on", true), update);
   }
+}
+
+// The same lists by where they are: a profile, or a service's dependencies.
+function serviceRefLists(doc: ReturnType<typeof YAML.parseDocument>): Map<string, unknown> {
+  const lists = new Map<string, unknown>();
+  const profiles = doc.get("profiles", true);
+  if (YAML.isMap(profiles)) for (const { key, value } of profiles.items) lists.set(`profiles/${String(key)}`, value);
+  for (const { key, value } of getServicesMap(doc)?.items ?? []) {
+    if (!YAML.isMap(value)) continue;
+    for (const field of ["dependsOn", "depends_on"]) lists.set(`${String(key)}/${field}`, value.get(field, true));
+  }
+  return lists;
 }
 
 // Rewrites every reference to a service name — in profile lists and in other
@@ -160,21 +175,32 @@ export async function renameService(projectName: string, oldKey: string, newKey:
 }
 
 // Strips profile and dependency refs across all layers so the resulting YAML
-// stays valid after the service is gone.
-export async function deleteService(projectName: string, key: string) {
+// stays valid after the service is gone. Returns what puts it all back.
+export async function deleteService(projectName: string, key: string): Promise<() => Promise<void>> {
   let removed = false;
-  await editAllLayers(serviceLayers(projectName), (doc) => {
-    let changed = false;
-    if (!removed) {
-      const services = getServicesMap(doc);
-      if (services?.has(key)) {
-        services.delete(key);
-        if (services.items.length === 0) doc.delete("services");
-        removed = true;
-        changed = true;
+  const edits: LayerEdit[] = [];
+  await editAllLayers(
+    serviceLayers(projectName),
+    (doc) => {
+      let changed = false;
+      if (!removed) {
+        const services = getServicesMap(doc);
+        if (services?.has(key)) {
+          services.delete(key);
+          if (services.items.length === 0) doc.delete("services");
+          removed = true;
+          changed = true;
+        }
       }
-    }
-    if (stripServiceRefs(doc, key)) changed = true;
-    return changed;
-  });
+      if (stripServiceRefs(doc, key)) changed = true;
+      return changed;
+    },
+    edits,
+  );
+  return () =>
+    revertEdits(edits, (doc, before) => {
+      restoreEntry(doc, before, "services", key);
+      const lists = serviceRefLists(before);
+      for (const [path, list] of serviceRefLists(doc)) restoreListed(list, lists.get(path), key);
+    });
 }

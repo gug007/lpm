@@ -4,6 +4,7 @@ import { peerLacks } from "./peer/lacks";
 import { isPeerName } from "./peer/markers";
 import type { ChecksSummary } from "./prChecks";
 import { nestPulls, type NestedPull, type PullStack } from "./pullStacks";
+import type { PrReview } from "./types";
 
 // What keeps a site's CLI from asking it anything on a computer.
 export type CliProblem = "noCli" | "signedOut";
@@ -32,6 +33,9 @@ export interface ProjectPull {
   /** Its place among the ones built on one another. Absent when it stands alone,
    *  and from a paired computer whose lpm is older. */
   stack?: PullStack;
+  /** Where its review stands. Absent when nobody was asked or has reviewed, and
+   *  from a paired computer whose lpm is older. */
+  review?: PrReview;
 }
 
 export interface ProjectPulls {
@@ -51,6 +55,16 @@ export interface PullChanges {
    *  changes. Absent from a paired computer whose lpm is older, as is `mine`. */
   files: { path: string; status: string; oldPath?: string; contents?: string }[];
   mine?: boolean;
+}
+
+/** Who opened a pull request, from where to where, and its description. */
+export interface PullAbout {
+  author: string;
+  /** Unix seconds; 0 when it can't be told. */
+  createdAt: number;
+  head: string;
+  base: string;
+  body: string;
 }
 
 /** `error`, or on a paired computer whose lpm is too old for `command`, that. */

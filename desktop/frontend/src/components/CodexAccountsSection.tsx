@@ -19,7 +19,7 @@ import { SameLoginNotice } from "./SameLoginNotice";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { ShellProfileNote } from "./ShellProfileNote";
-import { BTN_SECONDARY, BTN_SECONDARY_SM, BTN_SIGN_IN } from "./ui/buttons";
+import { BTN_SECONDARY, BTN_SIGN_IN } from "./ui/buttons";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 interface CodexAccountsSectionProps {
@@ -79,20 +79,18 @@ export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProp
             : undefined
         }
         actions={
-          <button
-            type="button"
-            className={again ? BTN_SECONDARY_SM : BTN_SIGN_IN}
-            aria-label={again ? `Sign in again to ${target.label}` : undefined}
-            onClick={() => (again ? setReplacing : setSigningIn)(target)}
-          >
-            {again ? "Sign in again" : "Sign in"}
-          </button>
+          !again && (
+            <button type="button" className={BTN_SIGN_IN} onClick={() => setSigningIn(target)}>
+              Sign in
+            </button>
+          )
         }
         menu={
-          canRename ? (
+          again || canRename ? (
             <AccountRowMenu
               account={target}
-              onRename={() => setRenaming(id)}
+              onSignInAgain={again ? () => setReplacing(target) : undefined}
+              onRename={canRename ? () => setRenaming(id) : undefined}
               onRemove={account && (() => setRemoving(account))}
             />
           ) : undefined

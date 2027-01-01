@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Bot, Brain, CircleDot, Copy, File, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitCompare, GitPullRequest, Monitor, Plus, ScrollText, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Bot, Brain, CircleDot, Copy, File, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitCompare, GitPullRequest, Monitor, Plus, ScrollText, SquareTerminal, StickyNote, type LucideIcon } from "lucide-react";
 import type { MentionItem, MentionKind } from "../mentions";
 import { MentionAgentName } from "./MentionAgentName";
 import { MentionPathName } from "./MentionPathName";
@@ -30,6 +30,7 @@ const KIND_LABEL: Record<MentionKind, string> = {
   pr: "pull request",
   issue: "issue",
   computer: "computer",
+  note: "note",
 };
 
 const KIND_ICON: Record<MentionKind, LucideIcon> = {
@@ -50,9 +51,14 @@ const KIND_ICON: Record<MentionKind, LucideIcon> = {
   pr: GitPullRequest,
   issue: CircleDot,
   computer: Monitor,
+  note: StickyNote,
 };
 
 const PATH_KINDS: ReadonlySet<MentionKind> = new Set(["file", "dir", "changed"]);
+
+// A note's words would leave its chat no room.
+const detailLayout = (item: MentionItem) =>
+  item.kind === "note" && !item.children ? "mr-auto max-w-[35%] shrink-0" : "min-w-0 flex-1";
 
 interface MentionMenuProps {
   items: MentionItem[];
@@ -98,6 +104,9 @@ export function MentionMenu({
       return <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--accent-purple)]">{item.label}</span>;
     }
     if (PATH_KINDS.has(item.kind) && !item.detail) return <MentionPathName path={item.label} />;
+    if (item.kind === "note" && !item.children) {
+      return <span className="min-w-0 truncate text-[13px] text-[var(--text-primary)]">{item.label}</span>;
+    }
     const layout = `min-w-0 truncate font-mono text-[13px] ${item.detail ? "" : "flex-1"}`;
     return item.kind === "agent" && item.terminalId && projectName ? (
       <MentionAgentName projectName={projectName} terminalId={item.terminalId} className={layout}>
@@ -186,7 +195,7 @@ export function MentionMenu({
             </span>
             {name(item)}
             {item.detail && (
-              <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--text-muted)]">
+              <span className={`${detailLayout(item)} truncate text-[12px] text-[var(--text-muted)]`}>
                 {item.detail}
               </span>
             )}
@@ -251,7 +260,7 @@ export function MentionMenu({
                   </span>
                   {name(child)}
                   {child.detail && (
-                    <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--text-muted)]">
+                    <span className={`${detailLayout(child)} truncate text-[12px] text-[var(--text-muted)]`}>
                       {child.detail}
                     </span>
                   )}

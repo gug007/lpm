@@ -29,6 +29,8 @@ interface TerminalPaneProps {
   // The name the user sees for the project (its label), for copy only.
   projectLabel: string;
   projectRoot: string;
+  // The project's folder is gone, so nothing opens here.
+  off?: boolean;
   services: ServiceInfo[];
   terminalTheme: TerminalThemeName;
   fontSize: number;
@@ -63,6 +65,7 @@ export function TerminalPane({
   projectName,
   projectLabel,
   projectRoot,
+  off,
   services,
   terminalTheme,
   fontSize,
@@ -111,6 +114,7 @@ export function TerminalPane({
       </div>
       {showEmptyState && (
         <EmptyTerminalState
+          off={off}
           projectName={projectName}
           projectLabel={projectLabel}
           projectRoot={projectRoot}
@@ -133,6 +137,7 @@ export function TerminalPane({
         active={active && visible}
         projectName={projectName}
         projectPath={projectRoot}
+        off={off}
         items={footerItems}
         layout={layout}
         onRunAction={onRunAction}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ACCOUNT_TOOLS, type AccountTool } from "../accountTools";
 import { providerMeta } from "./stats/limitsFormat";
 import { UsageEmptyPanel } from "./UsageEmptyPanel";
@@ -7,6 +8,7 @@ interface UsageAccountWaitingProps {
   name: string;
   signedIn: boolean;
   projects: string[];
+  action?: ReactNode;
 }
 
 function projectList(projects: string[]): string {
@@ -30,7 +32,7 @@ function waitingText({ tool, signedIn, projects }: UsageAccountWaitingProps): st
 
 export function UsageAccountWaiting(props: UsageAccountWaitingProps) {
   return (
-    <UsageEmptyPanel dot={providerMeta(props.tool).dot} dim name={props.name}>
+    <UsageEmptyPanel dot={providerMeta(props.tool).dot} dim name={props.name} action={props.action}>
       <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
         {waitingText(props)}
       </p>

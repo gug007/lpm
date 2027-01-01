@@ -1,7 +1,10 @@
 import { useTTSStore } from "../store/tts";
+import { chordLabel } from "../keys";
+import { PAUSE_CHORD, STOP_CHORD } from "../tts/readChord";
 import { nextPart } from "../tts/speechParts";
 
 export const BACK_SECONDS = 5;
+export const STOP_HINT = `Stop reading  ·  ${chordLabel(STOP_CHORD)}`;
 
 /** How far into the reading the voice is, in whole seconds. */
 export const useElapsedSeconds = (): number =>
@@ -18,11 +21,13 @@ export function useReadAloudControls() {
   const stop = useTTSStore((s) => s.stopReading);
   const loading = status === "loading";
   const playing = status === "playing";
+  const toggleLabel = loading ? "Preparing voice" : playing ? "Pause" : "Resume";
   return {
     loading,
     playing,
     duration,
-    toggleLabel: loading ? "Preparing voice" : playing ? "Pause" : "Play",
+    toggleLabel,
+    toggleHint: loading ? toggleLabel : `${toggleLabel}  ·  ${chordLabel(PAUSE_CHORD)}`,
     togglePause,
     seekBack: () => seekBack(BACK_SECONDS),
     lastPart,

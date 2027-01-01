@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PullChanges } from "../../pulls";
 import { useSettingsStore } from "../../store/settings";
 import { FilesAllChanges } from "../files/FilesAllChanges";
@@ -21,6 +21,8 @@ interface PullChangesViewProps {
   changedSinceViewed: ReadonlySet<string>;
   onToggleViewed: (path: string) => void;
   onSplitFitsChange: (fits: boolean) => void;
+  // What the stack starts with, above its first file.
+  lead?: ReactNode;
 }
 
 const NO_PATHS: ReadonlySet<string> = new Set();
@@ -40,6 +42,7 @@ export function PullChangesView({
   changedSinceViewed,
   onToggleViewed,
   onSplitFitsChange,
+  lead,
 }: PullChangesViewProps) {
   const { base, head, files } = changes;
   const side = useSettingsStore((s) => s.filesTreeSide ?? "right");
@@ -112,6 +115,7 @@ export function PullChangesView({
           changedSinceViewed={changedSinceViewed}
           onToggleViewed={onToggleViewed}
           onSplitFitsChange={onSplitFitsChange}
+          lead={lead}
         />
       </div>
       {side === "right" && rail}

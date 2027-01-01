@@ -19,7 +19,7 @@ import type { IssueStart } from "../issues";
 import { pullError, type ProjectPull } from "../pulls";
 import { randomId6 } from "../copyDrafts";
 import { isSetupFailure } from "../copyScripts";
-import { heldBySetup, startsAfterSetup } from "../copySetup";
+import { startHeld, startsAfterSetup } from "../copySetup";
 import {
   askedEarlier,
   CANCELED_TOAST_MS,
@@ -63,6 +63,7 @@ import {
   StartDuplicateWorktreeProject,
   StartProject,
   StartProjectWithServices,
+  StartWithout,
   GetProject,
   StopProject,
   ToggleProjectService,
@@ -129,6 +130,7 @@ import { applyMove } from "../components/actionsDndLayout";
 import type { StructuralOp } from "../actionsGesture";
 import type { ActionLevel } from "../actionLevels";
 import { projectStartProfile } from "../projectStartProfile";
+import { neededButOff, type StartRest } from "../startWithout";
 import { liveServices } from "../serviceExit";
 import { holdStart, missingBeforeStart } from "../startCheck";
 import { useStartCheck } from "./startCheck";
@@ -141,6 +143,7 @@ import { LostPeerError, watchPeerLoss } from "../peer/peerLoss";
 import { runsOnClick } from "../popup/appTab";
 
 export type ProjectDetailTarget =
+  | "terminal"
   | "config"
   | "notes"
   | "ai"
@@ -228,6 +231,8 @@ export interface PortConflictPrompt {
   // Checks the ports again, for a start that can go another way (a copy moved
   // onto ports of its own).
   recheck?: () => Promise<main.PortConflictInfo[]>;
+  // Set on a start of services, which can leave these off and start the others.
+  rest?: StartRest;
 }
 
 interface AppState {
@@ -350,12 +355,14 @@ interface AppState {
     conflicts: main.PortConflictInfo[],
     projectName: string,
     recheck?: PortConflictPrompt["recheck"],
+    rest?: StartRest,
   ) => Promise<boolean>;
   resolvePortConflicts: (
     title: string,
     conflicts: main.PortConflictInfo[],
     projectName: string,
     recheck?: PortConflictPrompt["recheck"],
+    rest?: StartRest,
   ) => Promise<boolean>;
   // The open prompt's ports, checked again: none left lets the start go on.
   settlePortConflict: (conflicts: main.PortConflictInfo[]) => void;
@@ -1089,7 +1096,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   startProject: async (name, profile, unchecked = false) => {
     const label = displayNameForProjectName(name, get().projects);
     const project = get().projects.find((p) => p.name === name);
-    if (heldBySetup(project, label)) return;
+    if (startHeld(project, label)) return;
     if (!unchecked && project && !project.running && !project.isRemote) {
       const items = await missingBeforeStart(name, profile);
       if (items?.length) {
@@ -1108,6 +1115,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           conflicts,
           name,
           async () => (await CheckPortConflicts(name, profile)) || [],
+          { profile, services: [] },
         );
         if (!ok) return;
       }
@@ -1129,14 +1137,17 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   // Without a profile, the services that were started come back up as they were.
   restartProject: async (name, profile) => {
-    const started = (get().projects.find((p) => p.name === name)?.services ?? []).map((s) => s.name);
+    const before = get().projects.find((p) => p.name === name);
+    const started = (before?.services ?? []).map((s) => s.name);
+    const off = before ? neededButOff(before) : [];
     try {
       await StopProject(name);
       if (profile || started.length === 0) {
         await get().startProject(name, profile, true);
         return;
       }
-      await StartProjectWithServices(name, started);
+      if (off.length > 0) await StartWithout(name, "", started, off);
+      else await StartProjectWithServices(name, started);
       await get().refreshProjects();
     } catch (err) {
       toast.error(`Failed to restart ${displayNameForProjectName(name, get().projects)}: ${err}`);
@@ -1174,11 +1185,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  triggerPortConflictPrompt: (title, conflicts, projectName, recheck) =>
+  triggerPortConflictPrompt: (title, conflicts, projectName, recheck, rest) =>
     new Promise<boolean>((resolve) => {
       resolvePortConflictPromise?.(false);
       resolvePortConflictPromise = resolve;
-      set({ portConflict: { title, conflicts, projectName, recheck } });
+      set({ portConflict: { title, conflicts, projectName, recheck, rest } });
     }),
 
   settlePortConflict: (conflicts) => {
@@ -1193,7 +1204,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     resolvePortConflictPromise = null;
   },
 
-  resolvePortConflicts: async (title, conflicts, projectName, recheck) => {
+  resolvePortConflicts: async (title, conflicts, projectName, recheck, rest) => {
     const policyOf = (c: main.PortConflictInfo) => c.portConflict || "ask";
     const noun = (cs: main.PortConflictInfo[]) => (cs.length > 1 ? "ports" : "port");
     const list = (cs: main.PortConflictInfo[]) => cs.map((c) => c.port).join(", ");
@@ -1215,7 +1226,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     const asks = conflicts.filter((c) => policyOf(c) === "ask");
     if (asks.length > 0) {
-      return await get().triggerPortConflictPrompt(title, asks, projectName, recheck);
+      return await get().triggerPortConflictPrompt(title, asks, projectName, recheck, rest);
     }
     return true;
   },
@@ -1223,13 +1234,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   toggleService: async (name, service) => {
     const project = get().projects.find((p) => p.name === name);
     const stopping = !!project && liveServices(project).some((s) => s.name === service);
-    if (!stopping && heldBySetup(project, displayNameForProjectName(name, get().projects))) return;
+    if (!stopping && startHeld(project, displayNameForProjectName(name, get().projects))) return;
     try {
       if (!stopping) {
         const check = async () => (await CheckPortConflictsForServices(name, [service])) || [];
         const conflicts = await check();
         if (conflicts.length > 0) {
-          const ok = await get().resolvePortConflicts(`Cannot start "${service}"`, conflicts, name, check);
+          const rest = { profile: "", services: [service] };
+          const ok = await get().resolvePortConflicts(`Cannot start "${service}"`, conflicts, name, check, rest);
           if (!ok) return;
         }
       }

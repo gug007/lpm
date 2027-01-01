@@ -6,6 +6,10 @@ extension DemoServer {
     func registerAnswersHandlers() {
         register("answers") { [weak self] o in
             guard let self else { return }
+            if let past = o["session"] as? [String: Any] {
+                self.answerPastSession(past, project: o["project"] as? String ?? "", reqId: o["reqId"] ?? "")
+                return
+            }
             let id = o["id"] as? String ?? ""
             let limit = max(1, min(o["limit"] as? Int ?? 1, 20))
             let answers: [[String: Any]] = (self.world.agentAnswers[id] ?? [])
@@ -21,6 +25,19 @@ extension DemoServer {
                 ["t": "answers", "id": id, "reqId": reqId, "ok": true, "answers": answers]
             }
         }
+    }
+
+    private func answerPastSession(_ past: [String: Any], project: String, reqId: Any) {
+        var reply: [String: Any] = ["t": "answers", "id": "", "reqId": reqId]
+        if ["claude", "codex", "opencode"].contains(past["provider"] as? String ?? "") {
+            let answer = Self.demoSessions(project).first { $0.sessionId == past["sessionId"] as? String }?.answer
+            reply["ok"] = true
+            reply["answers"] = answer.map { [["text": $0]] } ?? []
+        } else {
+            reply["ok"] = false
+            reply["error"] = "unsupported agent provider"
+        }
+        pushAfter(0.25, reply)
     }
 
     /// Keep an answer the demo agent just printed, its terminal styling turned

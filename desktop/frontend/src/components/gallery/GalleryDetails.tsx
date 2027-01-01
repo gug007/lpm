@@ -1,4 +1,4 @@
-import { AtSign, Copy, FolderOpen, Image, Trash2 } from "lucide-react";
+import { Copy, FolderOpen, Image, Trash2 } from "lucide-react";
 import { agentName } from "../../agentHandoff";
 import { trashHint, type GalleryItem } from "../../gallery/galleryModel";
 import { costLabel } from "../../generate";
@@ -10,9 +10,10 @@ import { fullStamp } from "../../relativeTime";
 import { formatBytes } from "../../syncApi";
 import { copyText, revealInFinder } from "../files/fileActions";
 import { formatDuration } from "../mediaPreview";
-import { BTN_PRIMARY_TONE } from "../ui/buttons";
 import { DETAILS_HEADING } from "./galleryStyles";
 import { GalleryVideoParts } from "./GalleryVideoParts";
+import { UseInPromptButton } from "./UseInPromptButton";
+import type { PromptWay } from "./usePromptWay";
 
 const ACTION =
   "inline-flex items-center gap-1.5 rounded-md px-1.5 py-[3px] text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
@@ -28,10 +29,9 @@ interface GalleryDetailsProps {
   captions: string | null;
   // Absent on a video, and until the picture can be read.
   onCopyImage: (() => void) | null;
-  canMention: boolean;
-  // What Use in prompt does, or why it can't yet.
-  mentionHint: string;
-  onMention: () => void;
+  prompt: PromptWay;
+  // The file is on its way into a message box.
+  onPrompted: () => void;
   onTrash: () => void;
 }
 
@@ -44,9 +44,8 @@ export function GalleryDetails({
   video,
   captions,
   onCopyImage,
-  canMention,
-  mentionHint,
-  onMention,
+  prompt,
+  onPrompted,
   onTrash,
 }: GalleryDetailsProps) {
   const own: [string, string][] =
@@ -136,18 +135,7 @@ export function GalleryDetails({
           </div>
         </section>
       </div>
-      <div className="flex flex-col gap-2 border-t border-[var(--border)] px-[18px] pb-4 pt-3.5">
-        <button
-          type="button"
-          onClick={onMention}
-          disabled={!canMention}
-          className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-[12px] font-medium ${BTN_PRIMARY_TONE} disabled:cursor-default disabled:opacity-40`}
-        >
-          <AtSign size={13} strokeWidth={2.2} />
-          Use in prompt
-        </button>
-        <p className="text-center text-[11px] leading-[1.45] text-[var(--text-muted)]">{mentionHint}</p>
-      </div>
+      <UseInPromptButton way={prompt} onUsed={onPrompted} />
     </aside>
   );
 }

@@ -4,8 +4,10 @@ import { toast } from "./notifications/toast";
 import { plural } from "./projectArchive";
 import { answerLabel, askingAgents, askingText, openAsking, type AskingAgent } from "./quitAsking";
 import { longCommands, type LongCommand } from "./quitCommands";
+import { runningServices, type ServicesPlace } from "./quitServices";
 import { useAppStore } from "./store/app";
 import { useGlobalAgentStatus } from "./store/globalAgentStatus";
+import { useSettingsStore } from "./store/settings";
 import {
   busyAgentPlaces,
   busyTotal,
@@ -35,6 +37,8 @@ interface QuitGuardState {
   waiting: boolean;
   /** Their terminals can keep running with lpm closed (the terminal host). */
   canKeep: boolean;
+  /** The services running as of the question. */
+  services: ServicesPlace[];
 }
 
 export const useQuitGuard = create<QuitGuardState>(() => ({
@@ -43,6 +47,7 @@ export const useQuitGuard = create<QuitGuardState>(() => ({
   commands: [],
   waiting: false,
   canKeep: false,
+  services: [],
 }));
 
 export function busyPlacesNow(): BusyAgentPlace[] {
@@ -73,8 +78,22 @@ function commandText(places: BusyAgentPlace[], commands: LongCommand[]): string 
   return `${line} in ${place} is still running.`;
 }
 
+/** The choice about services on its way to the settings, which quitting reads. */
+let choosing: Promise<void> | null = null;
+
+/** Whether quitting stops the services too, from now on. */
+export function stopServicesOnQuit(stop: boolean): void {
+  const save = () => useSettingsStore.getState().update({ stopServicesOnQuit: stop });
+  const mine = (choosing ?? Promise.resolve()).then(save).catch((err: unknown) => void toast.error(String(err)));
+  choosing = mine;
+  void mine.then(() => {
+    if (choosing === mine) choosing = null;
+  });
+}
+
 /** `keep` leaves the terminals the terminal host runs going after lpm quits. */
 function quit(keep: boolean): void {
+  if (choosing) return void choosing.then(() => quit(keep));
   QuitApp(keep).catch((err: unknown) => toast.error(String(err)));
 }
 
@@ -91,7 +110,8 @@ async function askOrQuit(): Promise<void> {
   const [commands, canKeep] = await Promise.all([longCommands(), terminalsSurviveQuit()]);
   const places = busyPlacesNow();
   if (places.length + commands.length === 0) return quit(false);
-  useQuitGuard.setState({ asking: places, questions: questionsNow(), commands, canKeep });
+  const services = runningServices(useAppStore.getState().projects);
+  useQuitGuard.setState({ asking: places, questions: questionsNow(), commands, canKeep, services });
 }
 
 /** Quit at once, leaving agents running where they can be. */

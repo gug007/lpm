@@ -1,6 +1,6 @@
 import { AudioLines, LocateFixed, X } from "lucide-react";
 import { canHighlight } from "../conversation/findHighlights";
-import { useReadAloudControls } from "../hooks/useReadAloudControls";
+import { STOP_HINT, useReadAloudControls } from "../hooks/useReadAloudControls";
 import { useTTSStore } from "../store/tts";
 import { goToReading } from "../tts/goToReading";
 import { showHeardWord } from "../tts/heardWord";
@@ -68,7 +68,7 @@ export function ComposerReading({ terminalId, projectName }: { terminalId: strin
             </button>
           </Tooltip>
         )}
-        <Tooltip content="Stop reading">
+        <Tooltip content={STOP_HINT}>
           <button type="button" aria-label="Stop reading" onClick={stop} className={QUIET}>
             <X size={13} aria-hidden="true" />
           </button>

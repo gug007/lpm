@@ -52,6 +52,8 @@ class TodoRunEndTest {
     )
 
     private fun show(vararg todos: Todo) = compose.setContent {
+        val (done, earlier) =
+            TodoListing.done(todos.toList(), TodoScope.All, System.currentTimeMillis())
         LpmTheme {
             TodosScreen(
                 state = TodosUiState(
@@ -59,7 +61,8 @@ class TodoRunEndTest {
                     loaded = true,
                     ready = true,
                     sections = TodoListing.sections(todos.toList(), TodoScope.All),
-                    done = todos.filter { it.status == Todo.Status.Done },
+                    done = done,
+                    doneEarlier = earlier,
                     projectTitles = mapOf("shop" to "Shop", "blog" to "Blog"),
                     agents = listOf(agent("claude", "Claude Code"), agent("codex", "Codex")),
                     lastRun = TodoRunChoice(agent = "codex", place = "worktree"),
@@ -103,6 +106,19 @@ class TodoRunEndTest {
         compose.onNodeWithText("Done this week (1)").performClick()
         compose.onNodeWithText("Fix the cart").performClick()
         compose.onNodeWithText("Claude did it", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the week's done ones end with the way to those from before it`() {
+        val old = todo("Fix the double charge", Todo.Status.Done)
+            .copy(doneAt = System.currentTimeMillis() - 12 * 86_400_000L - 1_000)
+        show(todo("Fix the cart", Todo.Status.Done), old)
+        compose.onNodeWithText("Done this week (1)").performClick()
+        compose.onNodeWithText("Fix the double charge").assertDoesNotExist()
+        compose.onNodeWithText("Show 1 from earlier").performClick()
+        compose.onNodeWithText("Done earlier (1)").assertExists()
+        compose.onNodeWithText("Fix the double charge").performScrollTo().assertExists()
+        compose.onNodeWithText("12d", useUnmergedTree = true).assertExists()
     }
 
     @Test

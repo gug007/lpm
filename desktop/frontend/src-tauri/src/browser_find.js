@@ -1,7 +1,7 @@
 // Finds text in a browser tab's page for lpm's Find bar (browser_find.rs) and
 // marks it with the engine's own highlights, which add nothing to the page. Run
 // again for every question; what it keeps is under a name of its own.
-((KEY, query, step) => {
+((KEY, query, step, stay) => {
   const MAX = 1000;
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TEXTAREA", "SELECT", "IFRAME", "OBJECT", "CANVAS", "SVG"]);
   // A line of its own, which no space in the query matches.
@@ -140,6 +140,9 @@
     selection?.addRange(range);
   }
 
+  const answer = JSON.stringify([on + 1, found.length, more]);
+  if (stay) return answer;
+
   // Every box it's in that scrolls by itself, then the page.
   const middle = (at, size, from, room) => (at < from || at + size > from + room ? at + size / 2 - from - room / 2 : 0);
   const reveal = (view, scroller) => {
@@ -154,5 +157,5 @@
     if (/auto|scroll/.test(`${overflowX} ${overflowY}`)) reveal(el.getBoundingClientRect(), el);
   }
   reveal({ left: 0, top: 0, width: innerWidth, height: innerHeight }, window);
-  return JSON.stringify([on + 1, found.length, more]);
+  return answer;
 })

@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.model.DuplicateRun
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TerminalOutputChoices
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.ui.media.VideoPlayback
 import java.time.Instant
@@ -25,8 +26,7 @@ class TerminalSlots(
      * The project's ⚡ actions and "…" menu at the bar's trailing edge, its Rename naming
      * `terminal`. `view` is what an agent tab shows, null when there's only its
      * terminal. `agent` is the mode and model its chat's agent is in, each null while the
-     * chat doesn't show or the Mac can't tell. `onFind` finds in the terminal, null while it
-     * isn't live here.
+     * chat doesn't show or the Mac can't tell. `output` finds in the terminal and copies from it.
      * `onUndoTurns` lists the agent's turns to undo, null where a chat offers it.
      * `onSpawnedTerminal` opens a terminal an action started, claimed for this phone.
      */
@@ -36,7 +36,7 @@ class TerminalSlots(
         session: SessionKey,
         view: TerminalViewChoice?,
         agent: ChatAgentChoices,
-        onFind: (() -> Unit)?,
+        output: TerminalOutputChoices,
         onUndoTurns: (() -> Unit)?,
         onSpawnedTerminal: (TerminalInfo) -> Unit
     ) -> Unit = { _, _, _, _, _, _, _, _ -> },

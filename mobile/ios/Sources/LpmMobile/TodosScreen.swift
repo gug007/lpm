@@ -9,6 +9,7 @@ struct TodosScreen: View {
     @State private var adding = false
     @State private var opened: TodoItem?
     @State private var showDone = false
+    @State private var showEarlier = false
     @State private var openTerminal: TerminalTarget?
 
     private var store: TodosStore { model.todos }
@@ -19,7 +20,7 @@ struct TodosScreen: View {
 
     var body: some View {
         let sections = TodoListing.sections(store.items, scope, asks: model.todoNeedsYou)
-        let done = TodoListing.recentlyDone(store.items, scope)
+        let done = TodoListing.done(store.items, scope)
         List {
             Section {
                 chips
@@ -31,18 +32,31 @@ struct TodosScreen: View {
                     ForEach(section.items) { row($0) }
                 }
             }
-            if !done.isEmpty {
+            if !done.week.isEmpty || !done.earlier.isEmpty {
+                // Past the week, the earlier ones wait behind a line at its end.
+                let listed = done.week.isEmpty || (showDone && showEarlier)
                 Section {
-                    DisclosureGroup(isExpanded: $showDone) {
-                        ForEach(done) { row($0) }
-                    } label: {
-                        Text("Done this week (\(done.count))")
+                    if !done.week.isEmpty {
+                        DisclosureGroup("Done this week (\(done.week.count))", isExpanded: $showDone) {
+                            ForEach(done.week) { row($0) }
+                            if !listed, !done.earlier.isEmpty {
+                                Button("Show \(done.earlier.count) from earlier") {
+                                    withAnimation { showEarlier = true }
+                                }
+                                .font(.subheadline)
+                            }
+                        }
+                    }
+                    if listed, !done.earlier.isEmpty {
+                        DisclosureGroup("Done earlier (\(done.earlier.count))", isExpanded: $showEarlier) {
+                            ForEach(done.earlier) { row($0) }
+                        }
                     }
                 }
             }
         }
         .overlay {
-            if store.loaded && sections.isEmpty && done.isEmpty {
+            if store.loaded && sections.isEmpty && done.week.isEmpty && done.earlier.isEmpty {
                 ContentUnavailableView {
                     Label(scope == .all ? "Nothing to do yet" : "Nothing to do here yet", systemImage: "checklist")
                 } description: {

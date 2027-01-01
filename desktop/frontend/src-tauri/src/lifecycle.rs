@@ -21,9 +21,22 @@ static QUIT_HEARD: AtomicU64 = AtomicU64::new(0);
 /// a hung or still-loading window can never keep ⌘Q from working.
 const QUIT_HEARD_WITHIN: Duration = Duration::from_secs(2);
 
+/// Settings key that has quitting stop the services too.
+const STOP_SERVICES_KEY: &str = "stopServicesOnQuit";
+
+/// Whether this exit ends the services: a quit, with the owner having asked for
+/// that. An update's restart never does, as lpm is back in a moment.
+fn stops_services(farewell: bool, settings: &serde_json::Value) -> bool {
+    farewell
+        && settings
+            .get(STOP_SERVICES_KEY)
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+}
+
 /// Everything quitting ends, run on RunEvent::Exit. Services live in the session
-/// daemon and keep running. `farewell` tells phones lpm is closing; an update
-/// leaves it out, since they expect lpm back.
+/// daemon and keep running unless the owner had quitting stop them. `farewell`
+/// tells phones lpm is closing; an update leaves it out, since they expect lpm back.
 pub fn teardown(app: &AppHandle, farewell: bool) {
     use crate::{
         agentexit, autosync, gitfollow, ignoredkeep, keepawake, mainwindow, peer, peerclient,
@@ -38,7 +51,10 @@ pub fn teardown(app: &AppHandle, farewell: bool) {
     if farewell {
         remote::farewell(&app.state::<remote::RemoteHub>(), "quit"); // before the terminals end
     }
-    crate::termkeep::end_terminals(app, keep); // services stay up
+    crate::termkeep::end_terminals(app, keep);
+    if stops_services(farewell, &crate::config::load_settings()) {
+        crate::services::stop_for_quit(app);
+    }
     tts::stop_on_exit(app); // kill any suspended python TTS child
     portforward::stop_on_exit(app); // kill ssh -L tunnels + pollers
     statusfwd::stop_all(app); // kill ssh -R status forwards
@@ -164,6 +180,17 @@ pub fn explain_hidden_once(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn services_stop_only_on_a_quit_that_was_asked_to_stop_them() {
+        let on = json!({ "stopServicesOnQuit": true });
+        assert!(stops_services(true, &on));
+        assert!(!stops_services(false, &on), "an update's restart");
+        let off = json!({ "stopServicesOnQuit": false });
+        assert!(!stops_services(true, &off));
+        assert!(!stops_services(true, &json!({})));
+    }
 
     #[test]
     fn only_the_shared_desktop_instance_hands_off() {

@@ -15,7 +15,7 @@ struct CopySetup: Equatable {
 }
 
 extension Project {
-    /// Its services wait: half its packages may be missing. Ones it already runs can
-    /// be stopped.
-    var startWaits: Bool { setup != nil && !running }
+    /// Its services wait: half a copy's packages may be missing, or its whole folder.
+    /// Ones it already runs can be stopped.
+    var startWaits: Bool { (setup != nil || folderGone != nil) && !running }
 }

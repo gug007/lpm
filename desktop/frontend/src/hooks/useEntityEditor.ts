@@ -1,4 +1,5 @@
 import { useCallback, useState, type MouseEvent } from "react";
+import { deletedNotice } from "../deletedNotice";
 import { toast } from "../notifications/toast";
 
 interface NamedEntity {
@@ -26,7 +27,8 @@ export interface EntityEditor<T extends NamedEntity> {
 interface Options {
   projectName: string;
   entityLabel: "service" | "profile";
-  deleteFn: (projectName: string, name: string) => Promise<unknown>;
+  // Deletes it and returns what puts it back.
+  deleteFn: (projectName: string, name: string) => Promise<() => Promise<void>>;
   onChanged: () => void;
 }
 
@@ -85,8 +87,7 @@ export function useEntityEditor<T extends NamedEntity>({
     if (!toDelete) return;
     setDeleting(true);
     try {
-      await deleteFn(projectName, toDelete.name);
-      toast.success(`Deleted ${toDelete.name}`);
+      deletedNotice(toDelete.name, await deleteFn(projectName, toDelete.name));
       setToDelete(null);
       // Close any open editor form for this entity — the entity no longer
       // exists, so leaving the form open with stale state would be wrong.

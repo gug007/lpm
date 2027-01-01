@@ -5,6 +5,7 @@ import { SearchIcon } from "../icons";
 import { ResumeSessionRow } from "./ResumeSessionRow";
 import { ResumeSessionEmpty } from "./ResumeSessionEmpty";
 import { ResumeSessionFooter } from "./ResumeSessionFooter";
+import { ResumeSessionLastAnswer } from "./ResumeSessionLastAnswer";
 import { ResumeSessionSkeleton } from "./ResumeSessionSkeleton";
 import { isHideSessionChord } from "./resumeSessionKeys";
 import {
@@ -383,6 +384,8 @@ export function ResumeSessionModal({
             </div>
           )}
         </div>
+
+        {!empty && <ResumeSessionLastAnswer projectName={projectName} row={activeRow} />}
 
         <ResumeSessionFooter
           picksOpenTab={activeRow?.openInTerminalId !== undefined}

@@ -240,6 +240,7 @@ export function McpServersView({ projectName, projectLabel, visible }: McpServer
               draft={draft}
               list={list}
               projectLabel={projectLabel}
+              host={host}
               saving={guard.saving}
               onChange={setDraft}
               onSave={guard.save}

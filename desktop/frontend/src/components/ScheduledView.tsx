@@ -72,7 +72,7 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
   // The job editor has its own text surfaces, so it takes ⌘+/⌘− back while open.
   const zoom = useContentZoom(visible && focused && editing === null, ZOOM_KEY);
 
-  const { runNow, toggleEnabled } = useJobCommands(refetch);
+  const { runNow, toggleEnabled, skipNext } = useJobCommands(refetch);
   const { stop: stopRun, mark: markStops } = useJobStops();
 
   // In a project's tab a shared job opens on this project's own runs.
@@ -200,6 +200,7 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
     runNow: runNowJob,
     stop: (job) => stopRun(job),
     toggleEnabled: toggleEnabledJob,
+    skipNext,
     open: openJobPage,
     edit: editJob,
     duplicate: (job) => void duplicateJob(job),

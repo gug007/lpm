@@ -1,7 +1,9 @@
 package cx.lpm.mobile
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.Navigator
@@ -170,7 +172,7 @@ private fun reviewChanges(navigator: Navigator): ReviewChangesSlot =
     }
 
 internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = TerminalSlots(
-    projectMenu = { project, terminal, session, view, agent, onFind, onUndoTurns, onSpawned ->
+    projectMenu = { project, terminal, session, view, agent, output, onUndoTurns, onSpawned ->
         ProjectMenuToolbar(
             project = project.name,
             session = session,
@@ -179,7 +181,8 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
             view = view,
             mode = agent.mode,
             model = agent.model,
-            onFind = onFind,
+            onFind = output.onFind,
+            lastOutput = output.last,
             onUndoTurns = onUndoTurns,
             onSpawnedTerminal = onSpawned,
             slots = projects
@@ -197,20 +200,7 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
             onDismiss = onDismiss
         )
     },
-    todosSheet = { project, session, onDismiss ->
-        ProjectTodosSheet(
-            project = project,
-            session = session,
-            onOpenTab = { tabProject, terminal ->
-                navigator.navigate(TerminalKey(tabProject, terminal, session))
-            },
-            onOpenFile = { path ->
-                navigator.navigate(FilePreviewKey("", listOf(path), session = session))
-            },
-            onOpenChanges = { ran -> navigator.navigate(GitReviewKey(ran, session)) },
-            onDismiss = onDismiss
-        )
-    },
+    todosSheet = projectTodosSheet(navigator),
     duplicateSheet = { project, run, onDuplicated, onDismiss ->
         DuplicateProjectSheet(
             project = project,
@@ -353,3 +343,22 @@ internal val configSlots = ConfigSlots(
         ActionEditorSheet(project, key, session, onDismiss)
     }
 )
+
+/** A project's to-dos over the screen that opens them. */
+internal fun projectTodosSheet(
+    navigator: Navigator
+): @Composable (project: String, session: SessionKey, onDismiss: () -> Unit) -> Unit =
+    { project, session, onDismiss ->
+        ProjectTodosSheet(
+            project = project,
+            session = session,
+            onOpenTab = { tabProject, terminal ->
+                navigator.navigate(TerminalKey(tabProject, terminal, session))
+            },
+            onOpenFile = { path ->
+                navigator.navigate(FilePreviewKey("", listOf(path), session = session))
+            },
+            onOpenChanges = { ran -> navigator.navigate(GitReviewKey(ran, session)) },
+            onDismiss = onDismiss
+        )
+    }

@@ -5,6 +5,7 @@ import type {
   McpEntryInput,
   McpFormEntry,
   McpGroup,
+  McpProblem,
   McpServerForm,
   McpServerInput,
   McpServerList,
@@ -121,6 +122,18 @@ function sources(p: string, s: Server, on: (a: McpAgent) => boolean) {
   });
 }
 
+// The programs the sample computer has.
+const INSTALLED = ["npx", "node", "npm", "bunx", "docker", "python3"];
+
+function problem(s: Server, on: boolean): McpProblem | null {
+  const program = s.command.trim().split(/\s+/)[0];
+  if (on && s.transport === "stdio" && program && !INSTALLED.includes(program)) {
+    return { kind: "missing", text: `${program} isn't installed, so no agent can start this server. Install it, or change the command.`, program };
+  }
+  const literal = [...s.env, ...s.headers].find(([k, v]) => isLiteral(v) && /key|token|secret|pass|auth/i.test(k));
+  return literal ? { kind: "secret", text: `${literal[0]} is written in the file as plain text.` } : null;
+}
+
 function row(p: string, s: Server): McpServerRow {
   const hasProject = projectServers(p) !== null;
   const claudeHere = (agent: McpAgent) => agent === "claude" && hasProject;
@@ -128,7 +141,6 @@ function row(p: string, s: Server): McpServerRow {
   const switched = s.agents.filter((a) => claudeHere(a) || a === "codex");
   const here = switched.filter((a) => claudeHere(a) || s.group === "project");
   const targets = here.length ? here : switched;
-  const literal = [...s.env, ...s.headers].find(([k, v]) => isLiteral(v) && /key|token|secret|pass|auth/i.test(k));
   return {
     key: `${s.group}:${s.name}`,
     name: s.name,
@@ -147,7 +159,7 @@ function row(p: string, s: Server): McpServerRow {
       scope: s.group === "global" ? "user" : s.private ? "local" : "project",
     })),
     sources: sources(p, s, on),
-    problem: literal ? { kind: "secret", text: `${literal[0]} is written in the file as plain text.` } : null,
+    problem: problem(s, s.agents.some(on)),
     editable: true,
   };
 }

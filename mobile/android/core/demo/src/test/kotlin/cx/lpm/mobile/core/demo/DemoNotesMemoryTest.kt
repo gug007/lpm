@@ -131,7 +131,7 @@ class DemoNotesMemoryTest {
             listOf(1705L, 741L, 544L, 581L),
             memory.dictList("sessions").map { it.long("size") }
         )
-        assertEquals(false, demo.sessions("blog").bool("exists"))
+        assertEquals(false, demo.sessions("design-system").bool("exists"))
     }
 
     @Test

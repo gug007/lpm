@@ -44,6 +44,18 @@ class WireAutomationsGitTest {
         )
         assertFrame("""{ "t": "pauseJobs", "until": 1700 }""", Wire.pauseJobs(until = 1700))
         assertFrame("""{ "t": "pauseJobs" }""", Wire.pauseJobs(until = null))
+        assertFrame(
+            """{ "t": "skipJobRun", "project": "a", "jobId": "j", "skip": true, "seen": 1700 }""",
+            Wire.skipJobRun("a", "j", skip = true, seen = 1700)
+        )
+        assertFrame(
+            """{ "t": "skipJobRun", "project": "a", "jobId": "j", "skip": false }""",
+            Wire.skipJobRun("a", "j", skip = false, seen = null)
+        )
+        assertFrame(
+            """{ "t": "mailPreview", "project": "a", "jobId": "j" }""",
+            Wire.mailPreview("a", "j")
+        )
         assertFrame("""{ "t": "resumeJobs" }""", Wire.resumeJobs())
         assertFrame(
             """{ "t": "setJobEnabled", "project": "a", "jobId": "j", "enabled": false }""",

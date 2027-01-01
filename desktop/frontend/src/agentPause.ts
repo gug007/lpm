@@ -31,6 +31,16 @@ export function shellsLabel(pause: AgentPause): string {
   return count === 1 ? "1 shell" : `${count} shells`;
 }
 
+/** "and 2 more": the shells beside the one a chat names. */
+export function shellsMore(pause: AgentPause): string | undefined {
+  return pause.shells.length > 1 ? `and ${pause.shells.length - 1} more` : undefined;
+}
+
+/** That nobody has to start it again. */
+export function wakesLabel(pause: AgentPause): string {
+  return `goes on by itself when ${pause.shells.length === 1 ? "it" : "one"} ends`;
+}
+
 /** What a paused row's tooltip says: how long the turn worked, what it left
  *  running, and that nobody has to restart it. */
 export function pauseTooltip(pause: AgentPause, turnStart: number | null, who: string, agent: string): string {

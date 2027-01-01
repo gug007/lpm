@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// The branches a new worktree can start from, and what comes along with the one
 /// picked, in the words of the desktop's Start from (`worktreeStart.ts`).
@@ -37,18 +37,44 @@ struct WorktreeStart {
         from.map { $0.id == b.id } ?? isOn(b)
     }
 
-    func note(from: GitBranch?) -> String {
-        if choices.isEmpty { return "Nothing is committed here yet, and a worktree needs a commit to start from." }
+    /// What comes along with the start picked. When origin's branch is ahead, `behind`
+    /// says how far and `rest` ends the line, with origin's in `latest` to start from instead.
+    struct Line: Equatable {
+        var text: String
+        var behind = ""
+        var rest = ""
+        var latest: GitBranch?
+
+        var shown: Text { Text(text) + Text(behind).foregroundStyle(.orange) + Text(rest) }
+    }
+
+    private func latest(of b: GitBranch?) -> GitBranch? {
+        guard let b, !b.isRemote, b.behind > 0 else { return nil }
+        return GitBranch(name: b.name, remote: "origin")
+    }
+
+    func line(from: GitBranch?) -> Line {
+        if choices.isEmpty {
+            return Line(text: "Nothing is committed here yet, and a worktree needs a commit to start from.")
+        }
         let here = detached ? "the commit you're on" : branch
         if let from {
-            if from.isRemote { return "Starts from the last commit fetched from \(from.remote), not from \(here)." }
+            if from.isRemote {
+                return Line(text: "Starts from the last commit fetched from \(from.remote), not from \(here).")
+            }
             return from.behind > 0
-                ? "Starts from \(from.name)'s last commit here, \(from.behind) behind origin/\(from.name)."
-                : "Starts from \(from.name)'s last commit, not from \(here)."
+                ? Line(text: "Starts from \(from.name)'s last commit here, ",
+                       behind: "\(from.behind) behind origin/\(from.name)", rest: ".", latest: latest(of: from))
+                : Line(text: "Starts from \(from.name)'s last commit, not from \(here).")
         }
         let separate = choices.first { $0.name == defaultBranch }.map { " Pick \($0.id) for separate work." } ?? ""
-        if detached { return "The commit you're on, which is on no branch.\(separate)" }
-        if branch != defaultBranch { return "The branch you're on, so its commits come along.\(separate)" }
-        return behind > 0 ? "The branch you're on, \(behind) behind origin." : "The branch you're on."
+        if detached { return Line(text: "The commit you're on, which is on no branch.\(separate)") }
+        let along = branch == defaultBranch ? "." : ", so its commits come along.\(separate)"
+        let on = choices.first(where: isOn)
+        // A branch can also follow another one's on origin, which it may be behind.
+        let missing = on.flatMap { $0.behind > 0 ? $0.behind : nil } ?? (branch == defaultBranch ? behind : 0)
+        return missing > 0
+            ? Line(text: "The branch you're on, ", behind: "\(missing) behind origin", rest: along, latest: latest(of: on))
+            : Line(text: "The branch you're on\(along)")
     }
 }

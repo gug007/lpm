@@ -92,6 +92,7 @@ extension DemoServer {
             if let i = self.jobIndex(project, jobId) {
                 let enabled = o["enabled"] as? Bool ?? false
                 self.world.jobs[i].enabled = enabled
+                self.world.jobs[i].skips = nil
                 self.world.jobs[i].nextFireAt = enabled ? self.nextFire(self.world.jobs[i]) : nil
             }
             self.push(["t": "setJobEnabled", "project": project, "jobId": jobId, "ok": true])
@@ -421,9 +422,9 @@ extension DemoServer {
 
     /// The first run by the schedule, once a pause is over; none while nobody knows
     /// when that is.
-    private func nextFire(_ j: DemoWorld.Job) -> Int? {
+    func nextFire(_ j: DemoWorld.Job) -> Int? {
         if world.jobsPause != nil, world.jobsPause?.until == nil { return nil }
-        let now = max(Date(), Date(timeIntervalSince1970: TimeInterval(world.jobsPause?.until ?? 0)))
+        let now = max(Date(), Date(timeIntervalSince1970: TimeInterval(max(world.jobsPause?.until ?? 0, j.skips ?? 0))))
         switch j.scheduleMode {
         case "manual":
             return nil
@@ -594,7 +595,7 @@ extension DemoServer {
 
     // MARK: helpers
 
-    private func jobIndex(_ project: String, _ jobId: String) -> Int? {
+    func jobIndex(_ project: String, _ jobId: String) -> Int? {
         world.jobs.firstIndex { $0.id == jobId && self.runsIn($0, project) }
     }
 

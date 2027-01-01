@@ -185,3 +185,36 @@ fn tells_a_signed_out_cli_from_any_other_failure() {
         assert!(!signed_out(other), "{other}");
     }
 }
+
+#[test]
+fn says_who_approved_or_asked_for_changes() {
+    let reviewed = |decision: Value, state: &str| {
+        json!({
+            "reviewDecision": decision,
+            "latestReviews": { "nodes": [{ "state": state, "author": { "login": "sam" } }] },
+            "reviewRequests": { "nodes": [{ "requestedReviewer": { "slug": "mobile" } }] },
+        })
+    };
+    let list = parse(&reply(
+        vec![],
+        vec![node(
+            42,
+            reviewed(json!("CHANGES_REQUESTED"), "CHANGES_REQUESTED"),
+        )],
+        vec![
+            node(64, reviewed(Value::Null, "APPROVED")),
+            node(61, reviewed(Value::Null, "COMMENTED")),
+            node(33, json!({})),
+        ],
+        4,
+    ))
+    .unwrap();
+    let reviews: Vec<_> = list.pulls.iter().map(|p| p.review.clone()).collect();
+    let told = |i: usize| reviews[i].as_ref().map(|r| r.state);
+    assert_eq!(told(0), Some("approved"));
+    assert_eq!(reviews[0].as_ref().unwrap().approved_by, ["sam"]);
+    assert_eq!(reviews[0].as_ref().unwrap().waiting_on, ["mobile"]);
+    assert_eq!(told(1), Some("waiting"));
+    assert_eq!(told(2), Some("changes"));
+    assert_eq!(told(3), None);
+}

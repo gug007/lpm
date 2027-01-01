@@ -40,6 +40,11 @@ define_class!(
             center.removeDeliveredNotification(banner);
             super::opened(self.ivars(), place_of(banner));
         }
+
+        #[unsafe(method(userNotificationCenter:shouldPresentNotification:))]
+        fn should_present(&self, _: &NSUserNotificationCenter, banner: &NSUserNotification) -> bool {
+            was_asked(banner)
+        }
     }
 
     // Not in the public protocol: a banner closed by hand leaves the list too.
@@ -69,20 +74,31 @@ fn listen(app: AppHandle) {
     std::mem::forget(clicks);
 }
 
-pub(super) fn show(app: &AppHandle, title: &str, body: &str, place: Option<Place>) -> bool {
+pub(super) fn show(
+    app: &AppHandle,
+    title: &str,
+    body: &str,
+    place: Option<Place>,
+    asked: bool,
+) -> bool {
     if IN_AN_APP.get() != Some(&true) {
         return false;
     }
     let (title, body) = (title.to_string(), body.to_string());
     app.run_on_main_thread(move || {
         if let Some(center) = center() {
-            center.deliverNotification(&banner(&title, &body, place.as_ref()));
+            center.deliverNotification(&banner(&title, &body, place.as_ref(), asked));
         }
     })
     .is_ok()
 }
 
-fn banner(title: &str, body: &str, place: Option<&Place>) -> Retained<NSUserNotification> {
+fn banner(
+    title: &str,
+    body: &str,
+    place: Option<&Place>,
+    asked: bool,
+) -> Retained<NSUserNotification> {
     let banner = NSUserNotification::new();
     // Two that say the same are still two banners.
     banner.setIdentifier(Some(&NSString::from_str(&uuid::Uuid::new_v4().to_string())));
@@ -92,8 +108,11 @@ fn banner(title: &str, body: &str, place: Option<&Place>) -> Retained<NSUserNoti
     if let Some(place) = place.and_then(|place| serde_json::to_string(place).ok()) {
         let place = NSString::from_str(&place);
         let info = NSDictionary::<NSString, AnyObject>::from_slices(
-            &[ns_string!("place")],
-            &[place.as_ref()],
+            &[ns_string!("place"), ns_string!("asked")],
+            &[
+                place.as_ref(),
+                NSString::from_str(if asked { "1" } else { "" }).as_ref(),
+            ],
         );
         unsafe { banner.setUserInfo(Some(&info)) };
     }
@@ -106,6 +125,14 @@ fn place_of(banner: &NSUserNotification) -> Option<Place> {
     serde_json::from_str(&place.to_string()).ok()
 }
 
+fn was_asked(banner: &NSUserNotification) -> bool {
+    banner
+        .userInfo()
+        .and_then(|info| info.objectForKey(ns_string!("asked")))
+        .and_then(|asked| asked.downcast::<NSString>().ok())
+        .is_some_and(|asked| !asked.to_string().is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,13 +141,20 @@ mod tests {
     #[test]
     fn a_banner_carries_the_place_it_opens() {
         let place = Place::of(&Standing::of("web", "lpm-3", "Done").unwrap());
-        let sent = banner("web · Claude", "Finished in 4m.", Some(&place));
+        let sent = banner("web · Claude", "Finished in 4m.", Some(&place), false);
         assert_eq!(sent.title().unwrap().to_string(), "web · Claude");
         assert_eq!(
             sent.informativeText().unwrap().to_string(),
             "Finished in 4m."
         );
-        assert_eq!(place_of(&sent), Some(place));
-        assert_eq!(place_of(&banner("lpm", "Update ready", None)), None);
+        assert_eq!(place_of(&sent).as_ref(), Some(&place));
+        assert_eq!(place_of(&banner("lpm", "Update ready", None, false)), None);
+        assert!(!was_asked(&sent));
+        assert!(was_asked(&banner(
+            "web",
+            "go test finished.",
+            Some(&place),
+            true
+        )));
     }
 }

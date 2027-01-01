@@ -39,6 +39,8 @@ data class NoteChatUiState(
     val draft: NoteDraft = NoteDraft(),
     /** How many deleted notes Undo would bring back. */
     val deleting: Int = 0,
+    /** The Mac keeps to-dos, so a note can be saved as one. */
+    val keepsTodos: Boolean = false,
     val errorTick: Int = 0
 ) {
     val canSend: Boolean get() = draft.hasContent && !sending && !draft.encoding
@@ -51,7 +53,8 @@ internal fun noteChatUiState(
     notes: NotesState,
     attachments: NoteAttachmentsState,
     draft: NoteDraft,
-    clock: NotesClock
+    clock: NotesClock,
+    keepsTodos: Boolean = false
 ): NoteChatUiState {
     val key = notesKey(project, chatId)
     val ordered = notes.orderedMessages(project, chatId)
@@ -75,6 +78,7 @@ internal fun noteChatUiState(
         attachments = attachments,
         draft = draft,
         deleting = notes.deleting.size,
+        keepsTodos = keepsTodos,
         errorTick = notes.errorTick
     )
 }

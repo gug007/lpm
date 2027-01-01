@@ -89,6 +89,18 @@ impl Group {
         )
     }
 
+    /// Whether what goes can't be restored, as `gone` in src/diskGroups.ts says too.
+    pub(super) fn is_for_good(self) -> bool {
+        matches!(
+            self,
+            Group::Simulators
+                | Group::Emulators
+                | Group::Worktrees
+                | Group::Folders
+                | Group::Recent
+        )
+    }
+
     /// The name the page and what's saved know it by.
     pub(super) fn id(self) -> String {
         serde_json::to_value(self)

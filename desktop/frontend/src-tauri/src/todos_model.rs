@@ -266,6 +266,46 @@ pub fn place_new(items: &mut Vec<Todo>, todo: Todo) -> Todo {
         .expect("just added")
 }
 
+/// Adds an imported list below the to-dos there are, in its own order. One that is
+/// there already stays as it is.
+pub fn add_missing(items: &mut Vec<Todo>, incoming: Vec<Todo>) {
+    let mut ids = ordered_ids(items);
+    for id in ordered_ids(&incoming) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    for todo in incoming {
+        if !items.iter().any(|t| t.id == todo.id) {
+            items.push(todo);
+        }
+    }
+    set_order(items, &ids);
+}
+
+/// Puts deleted to-dos back as they were, each where `order`, the ids before they
+/// were deleted, has it.
+pub fn put_back(items: &mut Vec<Todo>, deleted: Vec<Todo>, order: &[String]) {
+    let mut ids = ordered_ids(items);
+    let was = |id: &String| order.iter().position(|x| x == id);
+    let mut deleted: Vec<Todo> = deleted
+        .into_iter()
+        .filter(|t| !ids.contains(&t.id))
+        .collect();
+    // The last one first, so every other finds the one it stood before.
+    deleted.sort_by_key(|t| std::cmp::Reverse(was(&t.id)));
+    for todo in deleted {
+        let now = |id: &String| ids.iter().position(|x| x == id);
+        let place = was(&todo.id).and_then(|at| {
+            let next = order[at + 1..].iter().find_map(now);
+            next.or_else(|| order[..at].iter().rev().find_map(now).map(|i| i + 1))
+        });
+        ids.insert(place.unwrap_or(0), todo.id.clone());
+        items.push(todo);
+    }
+    set_order(items, &ids);
+}
+
 /// Moves a to-do to just before `before`, else just after `after`, else to
 /// the end.
 pub fn move_todo(

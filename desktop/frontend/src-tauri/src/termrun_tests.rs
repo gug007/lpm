@@ -168,3 +168,45 @@ fn a_command_that_ended_while_lpm_was_away_still_has_its_code() {
     assert_eq!(end, None);
     assert_eq!(t.run.unwrap().run, "7-1");
 }
+
+#[test]
+fn a_row_lists_the_command_running_or_the_last_one() {
+    let list = |t: Tracked, label: &str| {
+        let id = format!("row-{}", uuid::Uuid::new_v4());
+        TERMINALS.lock().unwrap().insert(id.clone(), t);
+        let listed = listed(&id, label);
+        TERMINALS.lock().unwrap().remove(&id);
+        listed
+    };
+    let after = |marks: &[Mark]| {
+        let mut t = Tracked::default();
+        for (at, mark) in marks.iter().enumerate() {
+            t.mark(mark, at as i64 + 1);
+        }
+        t
+    };
+    assert_eq!(list(Tracked::default(), "Terminal 1"), None);
+    assert_eq!(
+        list(
+            after(&[start("psql auth_dev -f seed.sql"), Mark::End(0)]),
+            "Terminal 2"
+        ),
+        Some(json!({ "line": "psql auth_dev -f seed.sql", "code": 0, "at": 2 }))
+    );
+    let tests = || after(&[Mark::End(0), start("go test ./...")]);
+    assert_eq!(
+        list(tests(), "Terminal 1"),
+        Some(json!({ "line": "go test ./...", "since": 2 }))
+    );
+    assert_eq!(
+        list(tests(), "go test ./..."),
+        Some(json!({ "line": "", "since": 2 }))
+    );
+    assert_eq!(
+        list(
+            after(&[start("make"), Mark::End(0), start("claude")]),
+            "Terminal 1"
+        ),
+        None
+    );
+}

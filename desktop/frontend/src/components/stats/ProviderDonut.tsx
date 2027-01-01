@@ -54,7 +54,7 @@ export function ProviderDonut({ providers, total }: ProviderDonutProps) {
     : "tokens";
 
   return (
-    <div className="flex w-full items-center gap-5">
+    <div className="flex w-full items-center gap-3">
       <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
         <svg width={SIZE} height={SIZE} aria-hidden="true">
           <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}>

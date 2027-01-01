@@ -261,6 +261,31 @@ fn a_lost_connection_stops_it_after_the_current_item() {
 }
 
 #[test]
+fn the_biggest_groups_come_first_and_the_ones_gone_for_good_last() {
+    let items = vec![
+        item("build/web", Group::Build, 10, true),
+        item("cache/npm", Group::Caches, 500, true),
+        item("packages/web", Group::Packages, 20, false),
+        item("docker/cache", Group::Docker, 300, false),
+        item("simulator/a", Group::Simulators, 400, false),
+        item("worktree/a", Group::Worktrees, 900, false),
+    ];
+    let groups = with_disk(move |disk, _| grouped(items, disk));
+    let ids: Vec<&str> = groups.iter().filter_map(|g| g["id"].as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "caches",
+            "build",
+            "docker",
+            "packages",
+            "worktrees",
+            "simulators"
+        ]
+    );
+}
+
+#[test]
 fn lists_the_safe_groups_first_and_the_biggest_items_first() {
     let places = [
         place("simulators", "Simulators"),

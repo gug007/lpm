@@ -101,8 +101,9 @@ const GLOBAL_FILES: &[GlobalFile] = &[
 ];
 
 // Synced dirs are walked recursively, so `memory/<project>/<session>.md` rides the
-// same whole-file path as the flat dirs. It stays out of the export archive: the
-// archive is a config handoff, while session memory is work-in-progress notes. The
+// same whole-file path as the flat dirs. It isn't an export item here: the
+// archive is a config handoff, while session memory is work-in-progress notes, so it
+// goes only when its box is ticked (transfer/extras.rs). The
 // pre-apply backup is unaffected — `transfer::snapshot_sync_backup` copies the sync
 // surface rather than the export list, so a conflict loser is still recoverable.
 // `scripts/` holds the files actions and automations call (`cmd:
@@ -153,8 +154,8 @@ const GLOBAL_DIRS: &[GlobalDir] = &[
 /// last-selected project, per-project detached-window state, archived projects,
 /// and whether this machine sends crash reports (crashreport.rs) and its daily
 /// ping (dailyping.rs) — consent is given per machine. So is what it may delete
-/// by itself (disk/auto.rs).
-pub(crate) const PER_MACHINE_KEYS: [&str; 14] = [
+/// by itself (disk/auto.rs), and what it last chose to export (transfer/extras.rs).
+pub(crate) const PER_MACHINE_KEYS: [&str; 15] = [
     "windowWidth",
     "windowHeight",
     "windowX",
@@ -169,6 +170,7 @@ pub(crate) const PER_MACHINE_KEYS: [&str; 14] = [
     crate::crashreport::CONSENT_KEY,
     crate::dailyping::CONSENT_KEY,
     crate::disk::auto::SETTINGS_KEY,
+    crate::transfer::extras::SETTINGS_KEY,
 ];
 
 /// Project YAML keys stripped before the portable digest and preserved locally on
@@ -303,9 +305,10 @@ mod tests {
         );
     }
 
-    // Settings › Backup & transfer names these as left out (src/configExport.ts).
+    // Settings › Backup & transfer names notes and sign-ins as always left out, and
+    // has a box for each of the rest (src/configExport.ts, transfer/extras.rs).
     #[test]
-    fn export_leaves_out_what_the_page_says_it_does() {
+    fn an_export_carries_none_of_these_by_itself() {
         let export: Vec<&str> = export_top_level_files()
             .chain(export_global_dirs())
             .collect();
@@ -332,8 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn per_machine_keys_are_old_six_plus_detached_windows_pins_both_orders_archive_consents_and_cleanup(
-    ) {
+    fn per_machine_keys_are_what_this_computer_keeps_to_itself() {
         assert_eq!(
             PER_MACHINE_KEYS,
             [
@@ -351,6 +353,7 @@ mod tests {
                 "crashReports",
                 "dailyPing",
                 "autoCleanup",
+                "exportIncludes",
             ]
         );
     }

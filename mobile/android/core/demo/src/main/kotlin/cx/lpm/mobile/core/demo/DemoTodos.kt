@@ -93,6 +93,19 @@ internal data class DemoTodo(
                     endedAt = now - day
                     workedMs = 6 * minute
                 }
+            val earlier = todo(
+                "todo-9",
+                "storefront",
+                "Fix the double charge on annual plans",
+                ago = 14 * day,
+                rank = 0
+            ).apply {
+                status = "done"
+                agent = "claude"
+                doneAt = now - 12 * day
+                endedAt = now - 12 * day
+                workedMs = 21 * minute
+            }
             val held = todo(
                 "todo-8",
                 "blog",
@@ -138,7 +151,8 @@ internal data class DemoTodo(
                     rank = 4
                 ),
                 held,
-                done
+                done,
+                earlier
             )
         }
     }

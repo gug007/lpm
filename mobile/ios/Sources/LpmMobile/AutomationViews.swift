@@ -154,7 +154,7 @@ struct AutomationsView: View {
     private func row(_ job: AutomationJob) -> some View {
         link(job)
         .contextMenu {
-            AutomationRowMenu(job: job, onEdit: { editor = .edit(job) },
+            AutomationRowMenu(job: job, project: project, onEdit: { editor = .edit(job) },
                               onDuplicate: { editor = .duplicate(job, project: project) },
                               onRemove: { removing = job })
         }

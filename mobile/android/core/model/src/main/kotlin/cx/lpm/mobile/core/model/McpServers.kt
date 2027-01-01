@@ -46,7 +46,13 @@ enum class McpTransport(val wire: String) {
 enum class McpSwitch { OnHere, OffHere, OnEverywhere, OffEverywhere, Fixed, NoProject }
 
 /** [turnedDown]: refused in Claude Code, not just waiting to be allowed. */
-data class McpProblem(val kind: String, val text: String, val turnedDown: Boolean = false)
+data class McpProblem(
+    val kind: String,
+    val text: String,
+    val turnedDown: Boolean = false,
+    /** `missing`: the program that isn't on the computer, as the server's file names it. */
+    val program: String? = null
+)
 
 /** One agent a server runs in; [everywhere]: its switch changes every project (Codex). */
 data class McpAgentState(
@@ -185,7 +191,12 @@ data class McpServerRow(
                 }
             },
             problem = o.obj("problem")?.let {
-                McpProblem(it.str("kind"), it.str("text"), it.bool("turnedDown") ?: false)
+                McpProblem(
+                    it.str("kind"),
+                    it.str("text"),
+                    it.bool("turnedDown") ?: false,
+                    it.string("program")
+                )
             },
             editable = o.bool("editable") ?: false
         )

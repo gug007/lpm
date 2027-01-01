@@ -134,6 +134,9 @@ fun ScheduleGroup(
     )
     if (!state.scheduleOpen) return
     if (!job.valid) OnSwitch(state, actions, indent = GroupIndent)
+    state.skips?.let {
+        GroupValueRow(title = stringResource(AutomationsR.string.detail_skips), value = it)
+    }
     state.nextRun?.let {
         GroupValueRow(
             title = stringResource(AutomationsR.string.detail_next_run),

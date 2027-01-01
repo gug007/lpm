@@ -88,13 +88,14 @@ internal fun DemoServer.demoRunCommand(
     val run = "demo-${world.terminalRunSeq}"
     val name = cmd.swiftSplit(' ').takeWhile { !it.startsWith("-") }.take(NAME_WORDS)
         .joinToString(" ")
-    world.terminalRuns[id] = DemoWorld.TerminalRun(run, name, nowMillis())
+    world.terminalRuns[id] = DemoWorld.TerminalRun(run, name, nowMillis(), line = cmd)
     pushTerminalRun(id)
+    pushTabCommand(id)
     if (first.isNotEmpty()) emit(id, first)
     after(seconds) {
         if (world.terminalRuns[id]?.run != run || !demoRunsCommand(id)) return@after
         demoWriteToTerminal(id = id, text = output)
-        demoEndCommand(id, "succeeded")
+        demoEndCommand(id, "succeeded", code = 0)
     }
 }
 
@@ -113,15 +114,24 @@ internal fun DemoServer.demoRunActionCommand(id: String, cmd: String, project: S
 internal fun DemoServer.demoInterruptCommand(id: String) {
     val term = demoTerminal(id) ?: return
     emit(id, "^C\r\n" + shellPrompt(term.project))
-    demoEndCommand(id, "was stopped")
+    demoEndCommand(id, "was stopped", code = 130)
 }
 
-private fun DemoServer.demoEndCommand(id: String, how: String) {
+/** Its tab's row says what runs in it. */
+private fun DemoServer.pushTabCommand(id: String) {
+    val term = demoTerminal(id) ?: return
+    push(world.terminalsPayload(term.project))
+}
+
+private fun DemoServer.demoEndCommand(id: String, how: String, code: Int) {
     val run = world.terminalRuns[id] ?: return
     val term = demoTerminal(id) ?: return
-    val body = demoTold(run.name, how, seconds = (nowMillis() - run.startedAt) / 1000)
+    val at = nowMillis()
+    val body = demoTold(run.name, how, seconds = (at - run.startedAt) / 1000)
     run.over = body
+    run.end = code to at
     pushTerminalRun(id)
+    pushTabCommand(id)
     demoTell(id, project = term.project, body = body, terminal = true)
 }
 
@@ -176,3 +186,11 @@ private fun demoTold(name: String, how: String, seconds: Long, why: String = "")
 }
 
 private const val NAME_WORDS = 3
+
+/** What a tab's entry says of its command. */
+internal fun DemoWorld.ranDict(t: DemoWorld.Terminal): Dict? {
+    val run = terminalRuns[t.id]?.takeIf { t.cli.isEmpty() } ?: return null
+    val line = if (t.label == run.name) "" else run.line
+    return run.end?.let { (code, at) -> mapOf("line" to line, "code" to code, "at" to at) }
+        ?: mapOf("line" to line, "since" to run.startedAt)
+}

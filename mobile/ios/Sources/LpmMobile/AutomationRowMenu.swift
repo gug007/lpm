@@ -4,6 +4,7 @@ import SwiftUI
 struct AutomationRowMenu: View {
     @Environment(AppModel.self) private var model
     let job: AutomationJob
+    var project: String?
     let onEdit: () -> Void
     let onDuplicate: () -> Void
     let onRemove: () -> Void
@@ -23,6 +24,14 @@ struct AutomationRowMenu: View {
         Divider()
         if job.unread > 0 {
             Button { model.markAutomationSeen(job) } label: { Label("Mark read", systemImage: "envelope.open") }
+        }
+        if let next = model.automationSkip(job, project: project) {
+            let skipped = next.skips != nil
+            Button { model.skipAutomationRun(job, skip: !skipped) } label: {
+                Text(skipped ? "Don't skip" : "Skip next run")
+                Text(next.skipTime())
+                Image(systemName: skipped ? "arrow.uturn.backward" : "forward.end")
+            }
         }
         if job.valid, job.hasOnOffSwitch {
             Button {

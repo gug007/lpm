@@ -10,21 +10,29 @@ const calls = vi.hoisted(() => ({
   reveal: vi.fn(async () => {}),
   trash: vi.fn(),
   mention: vi.fn(),
-  target: "t-1" as string | null,
+  starts: [] as object[],
 }));
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../conversation/media/copyImage", () => ({ copyImage: calls.copyImage }));
 vi.mock("../files/fileActions", () => ({
   copyText: calls.copyText,
   copyAbsolutePath: calls.copyPath,
   revealInFinder: calls.reveal,
 }));
-vi.mock("../files/mentionInAgent", () => ({ mentionTarget: () => calls.target, mentionInAgent: calls.mention }));
+vi.mock("../files/mentionInAgent", async (original) => ({
+  ...(await original<typeof import("../files/mentionInAgent")>()),
+  mentionAllInAgent: calls.mention,
+}));
+vi.mock("../browser/usePickStarts", () => ({ usePickStarts: (_: string, wanted: boolean) => (wanted ? calls.starts : []) }));
 vi.mock("../../gallery/galleryTrash", () => ({ trashGalleryItem: calls.trash }));
 vi.mock("../../machineWords", () => ({ revealLabel: () => "Reveal in Finder" }));
 vi.mock("../../notifications/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import type { GalleryItem } from "../../gallery/galleryModel";
+import { useTerminalTargets } from "../../store/terminalTargets";
 import { GalleryTileMenu } from "./GalleryTileMenu";
+
+const tab = { id: "t-1", label: "Claude", emoji: "", historyKey: "k-1", agent: "claude" };
 
 const picture = {
   kind: "image",
@@ -41,7 +49,8 @@ const onClose = vi.fn();
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  calls.target = "t-1";
+  calls.starts = [];
+  useTerminalTargets.setState({ byProject: { web: [tab] } });
   onClose.mockReset();
   host = document.createElement("div");
   document.body.append(host);
@@ -77,7 +86,7 @@ describe("a Gallery picture's menu", () => {
     press("Copy image");
     expect(calls.copyImage).toHaveBeenCalledWith("media://hero");
     press("Use in prompt");
-    expect(calls.mention).toHaveBeenCalledWith("web", "t-1", "/work/web/hero.png", true);
+    expect(calls.mention).toHaveBeenCalledWith("web", tab, ["/work/web/hero.png"], true);
     press("Move to Trash");
     expect(calls.trash).toHaveBeenCalledWith(picture);
     expect(onClose).toHaveBeenCalledTimes(3);
@@ -89,10 +98,17 @@ describe("a Gallery picture's menu", () => {
   });
 
   it("says why a file can't go to an agent yet", () => {
-    calls.target = null;
+    useTerminalTargets.setState({ byProject: {} });
     show();
     const use = [...document.querySelectorAll("button")].find((b) => b.textContent === "Use in prompt")!;
     expect(use.disabled).toBe(true);
     expect(use.title).toBe("Open a terminal in web to mention this file.");
+  });
+
+  it("offers to start an agent when none is open", () => {
+    useTerminalTargets.setState({ byProject: {} });
+    calls.starts = [{ id: "cli:claude", label: "Claude", agent: "claude" }];
+    show();
+    expect(items()[0]).toBe("Use in a new Claude tab");
   });
 });

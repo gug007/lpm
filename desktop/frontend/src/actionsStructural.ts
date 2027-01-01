@@ -1,6 +1,6 @@
 import YAML from "yaml";
 import { arrayMove } from "@dnd-kit/sortable";
-import { ACTION_SECTIONS, asMap, findActionSection, hasActionBody } from "./actionConfig";
+import { ACTION_SECTIONS, asMap, findActionNode, findActionSection, hasActionBody } from "./actionConfig";
 import type { StructuralOp } from "./actionsGesture";
 
 // What a single doc can't tell: menus merge their children across config files.
@@ -68,20 +68,8 @@ export interface PathEntry {
 
 // Walk `a:b:c` from the top-level sections down through each node's `actions:`.
 export function findEntryByPath(doc: Doc, path: string): PathEntry | null {
-  const segs = path.split(":");
-  const top = findTopEntry(doc, segs[0]);
-  if (!top) return null;
-  let parent: MapNode = top.map;
-  let node: unknown = top.value;
-  for (let i = 1; i < segs.length; i++) {
-    if (!YAML.isMap(node)) return null;
-    const acts = node.get("actions", true);
-    if (!YAML.isMap(acts)) return null;
-    parent = acts;
-    node = acts.get(segs[i], true);
-    if (node === undefined) return null;
-  }
-  return { section: top.section, parent, key: segs[segs.length - 1], value: node };
+  const at = findActionNode(doc, path);
+  return at && { section: at.section, parent: at.map, key: at.key, value: at.map.get(at.key, true) };
 }
 
 function peekChildrenOf(node: unknown): MapNode | null {

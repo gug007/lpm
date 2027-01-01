@@ -77,6 +77,11 @@ export const gitCommands: CommandMap = {
     };
   },
   git_default_branch: () => "main",
+  git_commit_count: ({ cwd, from, to }) => {
+    const git = repo(cwd)?.git;
+    if (from === "HEAD") return git?.branches.find((b) => b.name === to && !b.remote)?.onlyHere?.count ?? 0;
+    return git && from === git.branch && to === `origin/${from}` ? git.behind : 0;
+  },
   git_host_info: () => ({ kind: "github", host: "github.com", cliFound: true }),
   copy_only_here: ({ cwd }) => {
     const p = repo(cwd);
@@ -100,6 +105,16 @@ export const gitCommands: CommandMap = {
       lastCommitAt: p ? Math.floor((now() - age) / 1000) : 0,
       version: manifestVersion(p?.files["package.json"]),
     };
+  },
+  merge_trial: () => [],
+  git_merge: ({ cwd, branch }) => {
+    const p = repo(cwd);
+    const merged = p?.git.branches.find((b) => b.name === branch && !b.remote);
+    if (!p || !merged?.onlyHere) return null;
+    p.git.ahead += merged.onlyHere.count + 1;
+    merged.onlyHere = undefined;
+    gitChanged(p);
+    return null;
   },
   git_merge_state: () => ({ merging: false, source: "", files: [] }),
   list_branches: ({ cwd }) => branchList(cwd),

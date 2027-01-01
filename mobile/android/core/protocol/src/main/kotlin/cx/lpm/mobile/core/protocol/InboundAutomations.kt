@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
+import cx.lpm.mobile.core.model.AutomationMail
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.string
@@ -35,12 +36,28 @@ internal val automationParsers = parsers {
             error = o.failure("Couldn't load live output.")
         )
     }
+    put("mailPreview") { o ->
+        Inbound.MailPreview(
+            project = o.str("project"),
+            jobId = o.str("jobId"),
+            mail = if (o.ok) AutomationMail.parse(o.obj("mail")) else null,
+            error = o.failure("Gmail didn't answer.")
+        )
+    }
     for (t in listOf("pauseJobs", "resumeJobs")) {
         put(t) { o ->
             Inbound.AutomationsPause(error = o.failure("Couldn't update the automations."))
         }
     }
-    for (t in listOf("runJob", "stopJob", "takeOverJob", "continueJobRun", "setJobEnabled")) {
+    val mutations = listOf(
+        "runJob",
+        "stopJob",
+        "takeOverJob",
+        "continueJobRun",
+        "setJobEnabled",
+        "skipJobRun"
+    )
+    for (t in mutations) {
         put(t) { o ->
             Inbound.AutomationMutation(
                 project = o.str("project"),

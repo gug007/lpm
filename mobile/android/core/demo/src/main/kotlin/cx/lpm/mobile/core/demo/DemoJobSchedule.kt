@@ -19,7 +19,7 @@ internal fun DemoServer.refreshNextFires() {
 internal fun DemoServer.nextFire(j: DemoWorld.Job): Long? {
     val pause = world.jobsPause
     if (pause != null && pause.until == null) return null
-    val now = maxOf(clock.instant(), Instant.ofEpochSecond(pause?.until ?: 0))
+    val now = maxOf(clock.instant(), Instant.ofEpochSecond(maxOf(pause?.until ?: 0, j.skips ?: 0)))
     when (j.scheduleMode) {
         "manual" -> return null
 

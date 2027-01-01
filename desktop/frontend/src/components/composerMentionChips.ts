@@ -50,6 +50,7 @@ const ICON: Record<ChipKind, string> = {
   commit: chipIcon('<circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/>'),
   pr: chipIcon('<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/>'),
   issue: chipIcon('<circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/>'),
+  note: chipIcon('<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>'),
   paste: chipIcon('<path d="M21 5H3"/><path d="M15 12H3"/><path d="M17 19H3"/>'),
   quote: chipIcon('<path d="M17 5H3"/><path d="M21 12H8"/><path d="M21 19H8"/><path d="M3 12v7"/>'),
   file: DOC_ICON,

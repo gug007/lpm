@@ -155,6 +155,7 @@
     <string name="mcp_badge_on">%1$s, on</string>
     <string name="mcp_badge_off">%1$s, off</string>
     <string name="mcp_problem_unreadable">Can\'t edit</string>
+    <string name="mcp_problem_not_found">%1$s not found</string>
     <string name="mcp_problem_approval">Not allowed yet</string>
     <string name="mcp_problem_trust">Folder not trusted</string>
     <string name="mcp_problem_differs">Set up differently</string>

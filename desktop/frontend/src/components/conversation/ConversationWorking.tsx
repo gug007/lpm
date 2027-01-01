@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WorkingActivity } from "../../conversation/activity";
 import { tokensLabel } from "../../conversation/replyMeta";
 import { useAgentHeld } from "../../conversation/useAgentHeld";
-import { PAUSED_LABEL, PAUSED_TONE, shellsLabel } from "../../agentPause";
 import type { AgentSessionProvider } from "../../agentSession";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { AgentGlyph } from "../terminal/AgentGlyph";
+import { ConversationPaused } from "./ConversationPaused";
 import { ConversationRetrying } from "./ConversationRetrying";
 import { ConversationStepClock } from "./ConversationStepClock";
 import { MONO } from "./conversationScope";
@@ -13,6 +13,7 @@ import { MONO } from "./conversationScope";
 // When the first letter lights: its peak meets the mark's full breath.
 const WAVE_START_S = 0.65;
 const WAVE_STEP_S = 0.06;
+const COMPACTING: WorkingActivity = { verb: "Compacting", subject: "the conversation to free up context" };
 
 // The agent at work under its newest entry: what it's at ("Reading page.tsx"),
 // for how long and what it has written so far, as the terminal's line says. A
@@ -22,7 +23,7 @@ const WAVE_STEP_S = 0.06;
 export function ConversationWorking({
   status,
   agent,
-  activity,
+  activity: at,
   tokens,
   terminalId,
   covered,
@@ -31,13 +32,14 @@ export function ConversationWorking({
   agent: AgentSessionProvider;
   activity: WorkingActivity | null;
   tokens?: number;
-  /** The tab's terminal while the chat shows: only its screen tells of a failed request tried again. */
+  /** The tab's terminal while the chat shows: only its screen tells of a failed request tried again, or a compaction. */
   terminalId?: string;
   /** Under an open subagent's chat, where it can't be seen. */
   covered?: boolean;
 }) {
-  const waiting = !activity || activity.verb === "Thinking";
+  const waiting = !at || at.verb === "Thinking";
   const held = useAgentHeld(terminalId, agent === "claude" && waiting && !status.pause);
+  const activity = held?.kind === "compact" ? COMPACTING : at;
   const verb = activity?.verb ?? "Working";
   const paused = Boolean(status.pause);
   const [line, setLine] = useState<HTMLParagraphElement | null>(null);
@@ -74,15 +76,7 @@ export function ConversationWorking({
       io?.disconnect();
     };
   }, [line]);
-  if (status.pause) {
-    return (
-      <p className="flex items-center gap-2 text-[13px]">
-        <AgentGlyph agent={agent} size={12} />
-        <span className={`font-semibold ${PAUSED_TONE}`}>{PAUSED_LABEL}</span>
-        <span className="text-[var(--text-muted)]">{shellsLabel(status.pause)}</span>
-      </p>
-    );
-  }
+  if (status.pause) return <ConversationPaused agent={agent} pause={status.pause} />;
   if (held?.kind === "retry") return <ConversationRetrying agent={agent} held={held} />;
   return (
     <p ref={setLine} className="flex min-w-0 items-center gap-2 text-[13px]">

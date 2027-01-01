@@ -53,6 +53,7 @@ struct ProjectConfigView: View {
                 actionsSection
                 configFileSection
             }
+            .configUndoBar(model)
             .navigationTitle("Configuration")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -69,7 +70,7 @@ struct ProjectConfigView: View {
         // presentations of the same shared error.
         .confirmationDialog(removing?.title ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { removal in
-            Button(removal.button, role: .destructive) { delete(removal.service) }
+            Button(removal.button, role: .destructive) { delete(.service, removal.service) }
             Button("Cancel", role: .cancel) {}
         } message: { removal in
             Text(removal.message)
@@ -96,7 +97,7 @@ struct ProjectConfigView: View {
                 .swipeActions {
                     Button(role: .destructive) {
                         let removal = model.removal(of: service.name, in: live)
-                        if removal.running { removing = removal } else { delete(service.name) }
+                        if removal.running { removing = removal } else { delete(.service, service.name) }
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -117,7 +118,7 @@ struct ProjectConfigView: View {
                 .buttonStyle(.plain)
                 .swipeActions {
                     Button(role: .destructive) {
-                        delete { model.deleteProfile(project: live.name, name: profile.name) }
+                        delete(.profile, profile.name)
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -139,7 +140,7 @@ struct ProjectConfigView: View {
                 .buttonStyle(.plain)
                 .swipeActions {
                     Button(role: .destructive) {
-                        delete { model.deleteAction(project: live.name, key: action.name) }
+                        delete(.action, action.name, label: action.label)
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -201,13 +202,9 @@ struct ProjectConfigView: View {
                 set: { if !$0 { model.configMutationError = nil } })
     }
 
-    private func delete(_ service: String) {
-        delete { model.deleteService(project: live.name, key: service) }
-    }
-
-    private func delete(_ perform: () -> Void) {
+    private func delete(_ kind: ConfigDelete.Kind, _ key: String, label: String? = nil) {
         Haptics.warning()
-        perform()
+        withAnimation { model.deleteFromConfig(kind, key, label: label, in: live) }
     }
 
     @ViewBuilder

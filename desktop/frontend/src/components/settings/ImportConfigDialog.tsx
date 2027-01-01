@@ -1,6 +1,7 @@
 import { FileText } from "lucide-react";
 import { useState } from "react";
-import { importReplaces, type ImportPreview } from "../../configImport";
+import { EXPORT_EXTRA_NAME } from "../../configExport";
+import { addedDetail, importDetail, importReplaces, type ImportPreview } from "../../configImport";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { TEXT_ACTION } from "../ui/buttons";
 import { ImportItemRow } from "./ImportItemRow";
@@ -23,7 +24,8 @@ export function ImportConfigDialog({
   onConfirm: (replace: string[]) => void;
 }) {
   const [replace, setReplace] = useState<ReadonlySet<string>>(new Set());
-  const { fresh, taken } = preview;
+  const { fresh, taken, adds } = preview;
+  const added = fresh.length + adds.length;
   const all = replace.size === taken.length;
 
   const choose = (id: string, on: boolean) =>
@@ -48,14 +50,17 @@ export function ImportConfigDialog({
             </span>
           </div>
           <div className="-mr-2 max-h-[45vh] overflow-y-auto pr-2">
-            {fresh.length > 0 && (
+            {added > 0 && (
               <section aria-label="New">
                 <div className={HEAD}>
-                  New <span className={COUNT}>{fresh.length}</span>
+                  New <span className={COUNT}>{added}</span>
                 </div>
                 <ul className={LIST}>
                   {fresh.map((item) => (
-                    <ImportItemRow key={item.id} item={item} />
+                    <ImportItemRow key={item.id} name={item.name} detail={importDetail(item)} />
+                  ))}
+                  {adds.map((item) => (
+                    <ImportItemRow key={item.kind} name={EXPORT_EXTRA_NAME[item.kind]} detail={addedDetail(item)} />
                   ))}
                 </ul>
               </section>
@@ -78,7 +83,8 @@ export function ImportConfigDialog({
                   {taken.map((item) => (
                     <ImportItemRow
                       key={item.id}
-                      item={item}
+                      name={item.name}
+                      detail={importDetail(item)}
                       replace={replace.has(item.id)}
                       onReplace={(on) => choose(item.id, on)}
                     />
@@ -87,7 +93,7 @@ export function ImportConfigDialog({
               </section>
             )}
           </div>
-          {fresh.length + taken.length === 0 && (
+          {added + taken.length === 0 && (
             <p className="mt-3 text-xs">There are no projects or templates in this file.</p>
           )}
           <p className="mt-3.5 text-xs leading-normal text-[var(--text-muted)]">{importReplaces(preview)}</p>

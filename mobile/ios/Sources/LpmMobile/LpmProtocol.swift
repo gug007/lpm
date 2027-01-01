@@ -204,6 +204,18 @@ enum Wire {
         return json(o)
     }
     static func resumeJobs() -> String { json(["t": "resumeJobs"]) }
+    /// Only for a Mac whose `features` has "skipJobRun": leaves out the automation's
+    /// next run, seen due at `seen`, or puts it back.
+    static func skipJobRun(project: String, jobId: String, skip: Bool, seen: Int?) -> String {
+        var o: [String: Any] = ["t": "skipJobRun", "project": project, "jobId": jobId, "skip": skip]
+        if let seen { o["seen"] = seen }
+        return json(o)
+    }
+    /// Only for a Mac whose `features` has "mailPreview": the emails of the last 30 days
+    /// that would have started the automation.
+    static func mailPreview(project: String, jobId: String) -> String {
+        json(["t": "mailPreview", "project": project, "jobId": jobId])
+    }
     static func setJobEnabled(project: String, jobId: String, enabled: Bool) -> String {
         json(["t": "setJobEnabled", "project": project, "jobId": jobId, "enabled": enabled])
     }
@@ -970,9 +982,11 @@ enum Wire {
     // MARK: to-dos (a Mac whose `features` has "todos")
 
     static func todos() -> String { json(["t": "todos"]) }
-    static func todoAdd(project: String, text: String, nextOn: String) -> String {
-        var o = ["t": "todoAdd", "project": project, "text": text]
+    /// `pictures` are those of the project's note the to-do is made from; the Mac puts them under `text`.
+    static func todoAdd(project: String, text: String, nextOn: String, pictures: [NoteAttachment] = []) -> String {
+        var o: [String: Any] = ["t": "todoAdd", "project": project, "text": text]
         if !nextOn.isEmpty { o["nextOn"] = nextOn }
+        if !pictures.isEmpty { o["pictures"] = pictures.map { ["hash": $0.hash, "mimeType": $0.mimeType] } }
         return json(o)
     }
     static func todoUpdate(id: String, status: String) -> String {
@@ -1170,11 +1184,13 @@ enum Wire {
         json(["t": "actionBody", "project": project, "key": key])
     }
     /// Create or update a service. `previousKey` (when different) renames the entry
-    /// and rewrites every reference to it. `payload` is the managed-fields map.
+    /// and rewrites every reference to it. `payload` is the managed-fields map, and
+    /// `profiles` every profile it is in afterwards; nil leaves them as they are.
     static func saveService(project: String, key: String, payload: [String: Any],
-                            previousKey: String?) -> String {
+                            previousKey: String?, profiles: [String]? = nil) -> String {
         var obj: [String: Any] = ["t": "saveService", "project": project, "key": key, "payload": payload]
         if let previousKey, !previousKey.isEmpty { obj["previousKey"] = previousKey }
+        if let profiles { obj["profiles"] = profiles }
         return json(obj)
     }
     static func deleteService(project: String, key: String) -> String {
@@ -1310,6 +1326,7 @@ enum Wire {
         case jobs([AutomationJob], machines: [AutomationMachine], defaultAgent: String?, missingAgents: [String], error: String?)
         case jobHistory(project: String, jobId: String, entries: [AutomationHistoryEntry], error: String?)
         case jobLiveOutput(project: String, jobId: String, live: AutomationLiveOutput?, error: String?)
+        case mailPreview(project: String, jobId: String, mail: AutomationMail?, error: String?)
         case automationMutation(project: String, jobId: String, error: String?)
         case automationsPause(error: String?)
         case automationFollowup(project: String, jobId: String, error: String?)
@@ -1601,6 +1618,7 @@ enum Wire {
         case notesEditMessage(project: String, id: String, error: String?)
         case notesDeleteMessage(project: String, id: String, error: String?)
         case notesSearch(project: String, query: String, hits: [NoteSearchHit], error: String?)
+        case notesMentions(reqId: String, notes: [MentionNote]?, error: String?)
         case notesSearchOthers(project: String, query: String, hits: [NoteSearchHit])
         // `data` is the attachment's bytes as base64 (nil on failure).
         case notesAttachment(project: String, hash: String, data: String?, error: String?)
@@ -1805,10 +1823,16 @@ enum Wire {
                                       jobId: obj["jobId"] as? String ?? "",
                                       live: ok ? AutomationLiveOutput(obj["live"] as? [String: Any]) : nil,
                                       error: ok ? nil : (obj["error"] as? String ?? "Couldn't load live output."))
+            case "mailPreview":
+                let ok = obj["ok"] as? Bool ?? false
+                return .mailPreview(project: obj["project"] as? String ?? "",
+                                    jobId: obj["jobId"] as? String ?? "",
+                                    mail: ok ? AutomationMail(obj["mail"] as? [String: Any]) : nil,
+                                    error: ok ? nil : (obj["error"] as? String ?? "Gmail didn't answer."))
             case "pauseJobs", "resumeJobs":
                 let ok = obj["ok"] as? Bool ?? false
                 return .automationsPause(error: ok ? nil : (obj["error"] as? String ?? "Couldn't update the automations."))
-            case "runJob", "stopJob", "takeOverJob", "continueJobRun", "setJobEnabled":
+            case "runJob", "stopJob", "takeOverJob", "continueJobRun", "setJobEnabled", "skipJobRun":
                 let ok = obj["ok"] as? Bool ?? false
                 return .automationMutation(project: obj["project"] as? String ?? "",
                                            jobId: obj["jobId"] as? String ?? "",
@@ -2529,6 +2553,11 @@ enum Wire {
                                     query: obj["query"] as? String ?? "",
                                     hits: ok ? (obj["hits"] as? [[String: Any]] ?? []).map(NoteSearchHit.init) : [],
                                     error: ok ? nil : (obj["error"] as? String ?? "Couldn't search notes."))
+            case "notesMentions":
+                let ok = obj["ok"] as? Bool ?? false
+                return .notesMentions(reqId: obj["reqId"] as? String ?? "",
+                                      notes: ok ? (obj["notes"] as? [[String: Any]] ?? []).map(MentionNote.init) : nil,
+                                      error: obj["error"] as? String)
             case "notesSearchOthers":
                 return .notesSearchOthers(project: obj["project"] as? String ?? "",
                                           query: obj["query"] as? String ?? "",
@@ -2655,6 +2684,8 @@ struct AutomationJob: Identifiable {
     /// Every automation is paused; this one starts again with the rest.
     let paused: AutomationsPause?
     let nextFireAt: Int?
+    /// The one run left out while it stays on: when it was due, ahead or gone by.
+    let skips: Int?
     let running: Bool
     let runningSince: Int?
     /// What a run is doing before its own work starts ("check" or "copy"), the
@@ -2668,6 +2699,8 @@ struct AutomationJob: Identifiable {
     /// Where the copy the last run left holds the next one up, until it's removed.
     /// Nil from older Macs, empty when nothing is held.
     let holds: [AutomationCopyHold]?
+    /// Nil when its runs keep none, and from older Macs.
+    let memory: AutomationMemory?
     let agent: String
     let model: String
     let effort: String
@@ -2746,6 +2779,7 @@ struct AutomationJob: Identifiable {
         quietAt = o["quietAt"] as? Int
         paused = AutomationsPause(o["paused"])
         nextFireAt = o["nextFireAt"] as? Int
+        skips = o["skips"] as? Int
         running = o["running"] as? Bool ?? false
         runningSince = o["runningSince"] as? Int
         runningStep = o["runningStep"] as? String ?? ""
@@ -2753,6 +2787,7 @@ struct AutomationJob: Identifiable {
         takeOverIn = o["takeOverIn"] as? String ?? ""
         liveRuns = (o["liveRuns"] as? [[String: Any]])?.map(AutomationLiveRun.init)
         holds = (o["holds"] as? [[String: Any]])?.map(AutomationCopyHold.init)
+        memory = AutomationMemory(o["memory"])
         agent = o["agent"] as? String ?? ""
         model = o["model"] as? String ?? ""
         effort = o["effort"] as? String ?? ""
@@ -2966,16 +3001,18 @@ struct Project: Identifiable {
     /// The terminals whose agent has something scheduled, which it starts on by itself.
     private(set) var scheduledPanes: [String]
     let services: [Service]      // currently running
-    let allServices: [Service]   // every configured service
-    let profiles: [Profile]
+    private(set) var allServices: [Service]   // every configured service
+    private(set) var profiles: [Profile]
     let activeProfile: String
     // The profile it last started with; empty when none was picked, or from an older Mac.
     let lastProfile: String
-    let actions: [Action]
+    private(set) var actions: [Action]
     /// Actions the Mac left out for a config problem, each naming its problem.
     let actionErrors: [String]
     /// Why the repo's .lpm.yml doesn't load; nil while it does, or from an older Mac.
     let repoConfigError: RepoConfigError?
+    /// Where its folder was, while it's moved or deleted outside lpm; nil while it's there.
+    let folderGone: String?
     let zones: [Zone]
     /// Why the Mac couldn't read the project's YAML; nil while it parses. The rest
     /// of the entry is then empty, so the phone shows the error instead.
@@ -3017,6 +3054,7 @@ struct Project: Identifiable {
         actions = (o["actions"] as? [[String: Any]] ?? []).map(Action.init)
         actionErrors = o["actionErrors"] as? [String] ?? []
         repoConfigError = RepoConfigError(o["repoConfigError"] as? [String: Any])
+        folderGone = (o["folderGone"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         zones = (o["zones"] as? [[String: Any]] ?? []).map(Zone.init)
         configError = (o["configError"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -3038,6 +3076,27 @@ struct Project: Identifiable {
     func withWorkStatus(_ status: WorkStatus?) -> Project {
         var copy = self
         copy.workStatus = status
+        return copy
+    }
+
+    /// A copy without what the phone just deleted from its config, until the Mac
+    /// writes that.
+    func without(_ kind: ConfigDelete.Kind, _ key: String) -> Project {
+        var copy = self
+        switch kind {
+        case .service: copy.allServices.removeAll { $0.name == key }
+        case .profile: copy.profiles.removeAll { $0.name == key }
+        case .action: copy.actions.removeAll { $0.name == key }
+        }
+        return copy
+    }
+
+    /// A copy with that config's services, profiles and actions.
+    func withConfig(of other: Project) -> Project {
+        var copy = self
+        copy.allServices = other.allServices
+        copy.profiles = other.profiles
+        copy.actions = other.actions
         return copy
     }
 
@@ -3389,6 +3448,8 @@ struct TerminalInfo: Identifiable, Hashable {
     let switchedFrom: String?
     // A Claude tab whose turn stopped at a usage limit, while that still holds.
     let limitStop: LimitStop?
+    // What a plain shell runs or last ran; nil when nothing did, and from an older Mac.
+    let ran: TabCommand?
     // Where the tab's chat and its forks part; none from an older server.
     let forks: [ConversationForkMark]
     // On a forked session: its number among the forks of its conversation, shown in
@@ -3423,6 +3484,7 @@ struct TerminalInfo: Identifiable, Hashable {
         switchingTo = o["switchingTo"] as? String
         switchedFrom = o["switchedFrom"] as? String
         limitStop = LimitStop(o["limitStop"] as? [String: Any])
+        ran = TabCommand(o["ran"] as? [String: Any])
         forks = ConversationForkMark.list(o["forks"])
         fork = o["fork"] as? Int
     }
@@ -3504,6 +3566,17 @@ struct SlashCommand: Identifiable {
         scope = (o["scope"] as? String).flatMap(LpmCommandScope.init(rawValue:))
         recentRuns = o["recentRuns"] as? Int ?? 0
         lastRunAt = o["lastRunAt"] as? Int ?? 0
+    }
+
+    init(_ skill: LpmCommand) {
+        name = skill.name
+        description = skill.description
+        argumentHint = skill.argumentHint
+        source = "lpm"
+        folder = skill.folder
+        scope = skill.scope
+        recentRuns = skill.recentRuns
+        lastRunAt = skill.lastRunAt ?? 0
     }
 }
 

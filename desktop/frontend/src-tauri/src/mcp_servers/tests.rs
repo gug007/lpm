@@ -54,6 +54,7 @@ impl Sandbox {
             codex_home: Some(self.dir.join("codex")),
             root: Some(self.root()),
             keys: vec![self.key()],
+            has_program: |_, _| true,
         }
     }
 

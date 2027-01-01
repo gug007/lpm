@@ -1,8 +1,8 @@
 package cx.lpm.mobile.core.demo
 
 /**
- * Demo handlers for pausing every automation at once, and for going on with a finished run
- * in a terminal.
+ * Demo handlers for pausing every automation at once, leaving out one run, going on with
+ * a finished run in a terminal, and the mail that starts one (none does).
  */
 internal fun DemoServer.registerJobsPauseHandlers() {
     register("pauseJobs") { o ->
@@ -14,6 +14,25 @@ internal fun DemoServer.registerJobsPauseHandlers() {
         world.jobsPause = null
         push(mapOf("t" to "resumeJobs", "ok" to true))
         push(mapOf("t" to "jobs-changed"))
+    }
+    register("skipJobRun") { o ->
+        val project = o.string("project") ?: return@register
+        val jobId = o.string("jobId") ?: return@register
+        job(project, jobId)?.let { j ->
+            val next = j.nextFireAt
+            if (o.bool("skip") == false) {
+                j.skips = null
+            } else if ((j.skips ?: 0) <= nowSeconds()) {
+                j.skips = next
+            }
+            j.nextFireAt = nextFire(j)
+        }
+        push(jobReply("skipJobRun", project, jobId))
+        push(mapOf("t" to "jobs-changed"))
+    }
+    register("mailPreview") { o ->
+        val project = o.string("project").orEmpty()
+        push(jobReply("mailPreview", project, o.string("jobId").orEmpty()) + ("mail" to null))
     }
     register("continueJobRun") { o ->
         val project = o.string("project") ?: return@register

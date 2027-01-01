@@ -19,6 +19,41 @@ const pool = [
 ];
 const labels = (items: MentionItem[]) => items.map((it) => it.label);
 
+describe("the word in a row's tag", () => {
+  const row = (kind: MentionItem["kind"], label: string): MentionItem => ({ kind, label, insert: label });
+  const rows = [
+    row("terminal-log", "terminal"),
+    row("service-log", "web"),
+    row("service-log", "api"),
+    file("src/logs/index.ts"),
+    file("src/file.ts"),
+    file("src/app.ts"),
+    row("issue", "#42 Commit twice"),
+    row("branch", "main"),
+    row("commit", "ab12cd3 Fix the branch name"),
+    row("pr", "#12 Trial"),
+  ];
+  const found = (frag: string) => labels(searchMentions(rows, frag));
+
+  it("lists the logs, services first, after what has it in its name", () => {
+    expect(found("logs")).toEqual(["src/logs/index.ts", "web", "api", "terminal"]);
+    expect(found("LOG")).toEqual(["src/logs/index.ts", "web", "api", "terminal"]);
+  });
+
+  it("finds commits, issues, branches and the pull request", () => {
+    expect(found("commit")).toEqual(["#42 Commit twice", "ab12cd3 Fix the branch name"]);
+    expect(found("issue")).toEqual(["#42 Commit twice"]);
+    expect(found("branch")).toEqual(["ab12cd3 Fix the branch name", "main"]);
+    expect(found("pull")).toEqual(["#12 Trial"]);
+  });
+
+  it("never lists files by theirs, nor anything for one letter", () => {
+    expect(found("file")).toEqual(["src/file.ts"]);
+    expect(found("folder")).toEqual([]);
+    expect(found("m")).toEqual(["main", "terminal", "#42 Commit twice", "ab12cd3 Fix the branch name"]);
+  });
+});
+
 describe("a folder in front of a slash", () => {
   it("lists what is directly in it, folders first", () => {
     expect(labels(searchMentions(pool, "src/content/"))).toEqual([

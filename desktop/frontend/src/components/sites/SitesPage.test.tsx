@@ -214,8 +214,8 @@ describe("SitesPage", () => {
   it("opens a site with no login for the person, then notes it signed in when they say Done", async () => {
     await show();
     await act(async () =>
-      rowOf("localhost:3000")
-        .querySelector<HTMLButtonElement>("button")!
+      [...rowOf("localhost:3000").querySelectorAll("button")]
+        .find((b) => b.textContent === "Sign in")!
         .click(),
     );
     expect(mocks.signIn).toHaveBeenCalledWith("storefront", "localhost:3000");

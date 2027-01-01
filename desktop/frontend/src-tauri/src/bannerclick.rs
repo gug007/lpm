@@ -43,6 +43,16 @@ impl Place {
         }
     }
 
+    /// A tab, or with no `pane` its project; `elsewhere` on a paired computer.
+    pub fn tab(project: &str, pane: &str, elsewhere: bool) -> Self {
+        Self {
+            project: project.to_string(),
+            pane: pane.to_string(),
+            elsewhere,
+            run: this_run().to_string(),
+        }
+    }
+
     /// The tab as it is known now. Terminal ids start over with each run, so
     /// one from an earlier run says nothing, unless a paired computer gave it.
     fn pane_now(&self, current: impl Fn(&str) -> String) -> String {
@@ -64,12 +74,13 @@ pub fn start(app: &AppHandle) {
 }
 
 /// Shows the banner in a way that hears of a click. False where there is none.
-pub fn show(app: &AppHandle, title: &str, body: &str, place: Option<Place>) -> bool {
+/// One someone asked for (`asked`) shows with lpm in front too.
+pub fn show(app: &AppHandle, title: &str, body: &str, place: Option<Place>, asked: bool) -> bool {
     #[cfg(target_os = "macos")]
-    return macos::show(app, title, body, place);
+    return macos::show(app, title, body, place, asked);
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (app, title, body, place);
+        let _ = (app, title, body, place, asked);
         false
     }
 }

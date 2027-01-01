@@ -17,10 +17,11 @@ function isEmptyField(el: EventTarget | null): boolean {
 // hides only when there's nothing typed and nothing else used the key.
 // A shell that reports its prompt decides at once, and a running program gets
 // the key straight from xterm; for one that doesn't, the foreground process is
-// asked and the key passed on after.
+// asked and the key passed on after. With the Find bar open, Esc closes that first.
 export function useQuickTerminalEscape(
   terminalId: string | null,
   terminalBox: RefObject<HTMLElement | null>,
+  closeFind: (() => void) | null,
 ): void {
   useEffect(listenForTerminalCommands, []);
 
@@ -29,6 +30,12 @@ export function useQuickTerminalEscape(
     (e) => {
       if (e.key !== "Escape" || isImeComposing(e) || !terminalId) return;
       if (!(e.target instanceof Node) || !terminalBox.current?.contains(e.target)) return;
+      if (closeFind) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeFind();
+        return;
+      }
       const atPrompt = useTerminalCommands.getState().atPrompt[terminalId];
       if (atPrompt === false) return;
       e.preventDefault();
@@ -49,6 +56,7 @@ export function useQuickTerminalEscape(
   useEventListener("keydown", (e) => {
     if (e.key !== "Escape" || isImeComposing(e) || e.defaultPrevented) return;
     if (e.target instanceof Node && terminalBox.current?.contains(e.target)) return;
-    if (isEmptyField(e.target)) void HideQuickTerminal();
+    if (closeFind) closeFind();
+    else if (isEmptyField(e.target)) void HideQuickTerminal();
   });
 }

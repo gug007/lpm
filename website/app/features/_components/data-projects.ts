@@ -48,7 +48,7 @@ export const PROJECTS_AREA: FeatureArea = {
     },
     {
       title: "Services keep running after you quit",
-      body: "Quit or update lpm and your dev servers stay up. Reopen it and lpm finds them again.",
+      body: "Quit or update lpm and your dev servers stay up. Reopen it and lpm finds them again. A setting stops them on quit instead.",
       note: "Terminals keep running through an update, and through a quit while an agent is mid-task unless you turn that off. Otherwise they end on quit, and nothing survives a reboot.",
     },
     {

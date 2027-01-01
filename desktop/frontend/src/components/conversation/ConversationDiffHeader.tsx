@@ -17,7 +17,16 @@ const ICON_BUTTON =
 // The file an edit changed, over its diff: its name, the folder it's in, how
 // many lines went in and out, Wrap when a line may be too long, and the way to
 // the file and its path.
-export function ConversationDiffHeader({ file, wraps = false }: { file: DiffFile; wraps?: boolean }) {
+export function ConversationDiffHeader({
+  file,
+  wraps = false,
+  changedAt,
+}: {
+  file: DiffFile;
+  wraps?: boolean;
+  /** The line its change starts at, which the file opens at. */
+  changedAt?: () => number;
+}) {
   const { openFile, relative } = useConversationScope();
   const path = relative(file.path);
   const cut = path.lastIndexOf("/");
@@ -41,7 +50,7 @@ export function ConversationDiffHeader({ file, wraps = false }: { file: DiffFile
         />
       )}
       {wraps && <CodeWrapButton />}
-      <button type="button" onClick={() => openFile(file.path)} className={ICON_BUTTON}>
+      <button type="button" onClick={() => openFile(file.path, changedAt?.())} className={ICON_BUTTON}>
         <FileText size={12} aria-hidden="true" />
         Open
       </button>

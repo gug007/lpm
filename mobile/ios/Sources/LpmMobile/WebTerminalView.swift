@@ -54,6 +54,8 @@ struct WebTerminalView: UIViewRepresentable {
     var onOpenPath: ((_ paths: [String], _ line: Int) -> Void)? = nil
     /// Find in this terminal, when the screen offers it.
     var find: TerminalFind? = nil
+    /// The last command's output to copy, for the screen's menu.
+    var lastOutput: TerminalLastOutput? = nil
     /// Text picked with a hold, for the composer.
     var onAddToPrompt: ((String) -> Void)? = nil
     /// The screen kept from before, while the Mac is away: shown until a live one is.
@@ -77,6 +79,7 @@ struct WebTerminalView: UIViewRepresentable {
         controller.add(context.coordinator, name: "extent")
         controller.add(context.coordinator, name: "find")
         controller.add(context.coordinator, name: "selection")
+        controller.add(context.coordinator, name: "lastCommand")
 
         let config = WKWebViewConfiguration()
         config.userContentController = controller
@@ -102,6 +105,10 @@ struct WebTerminalView: UIViewRepresentable {
         context.coordinator.web = web
         context.coordinator.find = find
         find?.web = web
+        context.coordinator.lastOutput = lastOutput
+        lastOutput?.web = web
+        // The page tells only what changes, and a new one has run nothing yet.
+        lastOutput?.command = ""
 
         // Assets ship as a preserved "web/" folder; grant read access to the whole
         // folder so xterm's relative script/css loads resolve.
@@ -164,6 +171,7 @@ struct WebTerminalView: UIViewRepresentable {
         let project: String
         weak var web: WKWebView?
         weak var find: TerminalFind?
+        weak var lastOutput: TerminalLastOutput?
         var hiddenInsets = EdgeInsets()
         var textExtent: TextExtent?
         var fontSize = TerminalPrefs.defaultFontSize
@@ -421,6 +429,7 @@ struct WebTerminalView: UIViewRepresentable {
             ready = false
             drawn = false
             keeper.pageLost()
+            lastOutput?.command = ""
             feedBuffer.removeAll(keepingCapacity: true)
             pendingSeed = nil
             lastAppliedInsets = nil
@@ -508,6 +517,8 @@ struct WebTerminalView: UIViewRepresentable {
                 }
             case "selection":
                 if let d = msg.body as? [String: Any] { selected(d["action"] as? String, text: d["text"] as? String) }
+            case "lastCommand":
+                lastOutput?.command = msg.body as? String ?? ""
             case "openURL":
                 // The text comes from whatever the terminal printed: open web links only.
                 if let s = msg.body as? String, let url = URL(string: s),

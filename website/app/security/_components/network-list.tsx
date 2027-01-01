@@ -67,7 +67,7 @@ const WHEN_YOU_USE_IT: Connection[] = [
   },
   {
     what: "Gmail",
-    body: "Only if you connect a Gmail account in Settings › Mail accounts and an automation starts when an email arrives. While one does, the desktop app holds one encrypted connection to Gmail's mail server, signed in with the app password you made, which stays in your computer's secret store. It reads without marking anything, and what it reads goes only to the automation's run on your computer.",
+    body: "Only if you connect a Gmail account in Settings › Mail accounts. While an automation starts when an email arrives, the desktop app holds one encrypted connection to Gmail's mail server, signed in with the app password you made, which stays in your computer's secret store. What it reads for a run goes only to that run on your computer. While you write such an automation, or test it with lpm automations test-check, the app also searches the last 30 days of your mail and shows you the sender, subject and date of what would start it, on your computer or on the paired phone or computer you're using. Neither marks anything as read.",
   },
   {
     what: "Linear",

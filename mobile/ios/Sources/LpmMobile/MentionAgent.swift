@@ -61,6 +61,6 @@ extension MentionAgent {
 extension Array where Element == MentionAgent {
     /// Every agent for an empty fragment; otherwise those whose name holds it, ignoring case.
     func matching(_ fragment: String) -> [MentionAgent] {
-        fragment.isEmpty ? self : filter { $0.name.localizedCaseInsensitiveContains(fragment) }
+        fragment.isEmpty ? self : found(by: fragment, word: .agents) { $0.name.localizedCaseInsensitiveContains(fragment) }
     }
 }

@@ -48,6 +48,22 @@ class TodoListingTest {
     }
 
     @Test
+    fun `done ones past the week are listed apart, with their days`() {
+        val day = 86_400_000L
+        val now = 40 * day
+        fun done(id: String, daysAgo: Int) =
+            todo(id, 0, status = "done").copy(doneAt = now - daysAgo * day)
+        val (week, earlier) = TodoListing.done(
+            listOf(done("old", 12), done("new", 1), done("older", 20), todo("open", 0)),
+            TodoScope.All,
+            now
+        )
+        assertEquals(listOf("new"), week.map { it.id })
+        assertEquals(listOf("old", "older"), earlier.map { it.id })
+        assertEquals(listOf("12d", "20d"), earlier.map { TodoListing.doneAge(it.doneAt, now) })
+    }
+
+    @Test
     fun `a project with only dated ones lists them under later`() {
         val todos = listOf(
             todo("a", 0),

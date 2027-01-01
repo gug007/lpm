@@ -5,7 +5,7 @@ import {
   placedTodos,
   openCount,
   readTodoTabRef,
-  recentlyDone,
+  doneTodos,
   todoProjects,
   todoSections,
   todoTabRef,
@@ -102,10 +102,17 @@ describe("sections", () => {
     expect(placedTodos(items, { kind: "all" }).map((t) => t.id)).toEqual(["a", "b"]);
   });
 
-  it("counts open to-dos and lists done ones from this week", () => {
+  it("tells the week's done ones from those before it, latest first", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const done = (id: string, doneAt: number) => todo({ id, status: "done", doneAt });
+    const { week, earlier } = doneTodos([done("old", 10 * day), done("new", 29 * day), done("older", day), done("mid", 26 * day)], { kind: "all" }, 30 * day);
+    expect(week.map((t) => t.id)).toEqual(["new", "mid"]);
+    expect(earlier.map((t) => t.id)).toEqual(["old", "older"]);
+  });
+
+  it("counts open to-dos", () => {
     expect(openCount(items)).toBe(4);
     expect(openCount(items, { kind: "project", name: "saas-app" })).toBe(2);
-    expect(recentlyDone(items, { kind: "all" }, 20).map((t) => t.id)).toEqual(["4"]);
   });
 
   it("orders projects as the sidebar does", () => {

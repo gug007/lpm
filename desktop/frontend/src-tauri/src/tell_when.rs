@@ -1,6 +1,7 @@
-//! "Tell Me When It Finishes", asked from a phone about the command running in a
-//! terminal (termrun.rs) or an action running in the background. It tells that
-//! phone once, with how it went when that is known and how long it took, and is
+//! "Tell Me When It Finishes", asked from a phone, or from a tab's menu on a
+//! computer (tell_when/desktop.rs), about the command running in a terminal
+//! (termrun.rs) or an action running in the background. It tells whoever asked
+//! once, with how it went when that is known and how long it took, and is
 //! then over. Whoever ends the command first says so: it finished, its tab was
 //! closed, or lpm itself went away.
 //!
@@ -17,6 +18,8 @@ use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+pub(crate) mod desktop;
+
 const CANCELLED: &str = "cancelled";
 const MAX_LABEL: usize = 80;
 const MAX_WHY: usize = 120;
@@ -25,7 +28,7 @@ const MISSED_FOR_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Wait {
-    /// The phone that asked, the only one told.
+    /// The phone or computer that asked, the only one told.
     pub device: String,
     pub project: String,
     /// The terminal whose command it waits on, and which command (`Run::run`).
@@ -226,6 +229,13 @@ pub fn list(device: &str) -> Vec<Wait> {
         .collect()
 }
 
+fn waits_by(device: &str, terminal: &str) -> bool {
+    let waits = WAITS.lock().unwrap();
+    waits
+        .iter()
+        .any(|w| w.device == device && w.terminal == terminal && w.asks())
+}
+
 pub fn waits_on(terminal: &str) -> bool {
     let waits = WAITS.lock().unwrap();
     waits.iter().any(|w| w.terminal == terminal && w.asks())
@@ -347,6 +357,9 @@ fn closed_by(device: &str, project: &str, terminal: &str) -> bool {
 
 pub fn command_ended(app: &AppHandle, project: &str, terminal: &str, ended: &Ended) {
     for mut wait in take(|w| w.terminal == terminal && w.asks()) {
+        if desktop::ended_it(&wait.device, terminal, ended) {
+            continue;
+        }
         if ended.how == End::TabClosed && closed_by(&wait.device, project, terminal) {
             crate::remote::tell_when::list_changed(app, &wait.device);
             continue;
@@ -374,7 +387,13 @@ pub fn action_ended(app: &AppHandle, run_id: &str) {
 
 fn deliver(app: &AppHandle, mut wait: Wait, news: News) {
     wait.news = Some(news);
-    crate::remote::tell_when::tell(app, wait);
+    tell(app, wait);
+}
+
+fn tell(app: &AppHandle, wait: Wait) {
+    if let Some(wait) = desktop::tell(app, wait) {
+        crate::remote::tell_when::tell(app, wait);
+    }
 }
 
 /// News `device` couldn't be told when it happened.
@@ -393,7 +412,7 @@ pub fn tell_missed(app: &AppHandle) {
     for wait in take(|w| !w.asks()) {
         let fresh = wait.news.as_ref().is_some_and(|news| news.ts > oldest);
         if fresh {
-            crate::remote::tell_when::tell(app, wait);
+            tell(app, wait);
         }
     }
 }
@@ -407,14 +426,22 @@ pub fn closing(app: &AppHandle, keeps_terminals: bool) {
     if cut.is_empty() {
         return;
     }
-    let told = cut
+    let told: Vec<Wait> = cut
         .into_iter()
+        .filter(|wait| !desktop::quits(wait))
         .map(|mut wait| {
             wait.news = Some(wait.news(&Outcome::LpmClosed, None));
             wait
         })
         .collect();
-    for wait in crate::remote::tell_when::tell_now(app, told) {
+    let (computers, phones): (Vec<Wait>, _) = told
+        .into_iter()
+        .partition(|wait| desktop::is_desktop(&wait.device));
+    let missed = computers
+        .into_iter()
+        .filter_map(|wait| desktop::told(app, wait));
+    missed.for_each(put);
+    for wait in crate::remote::tell_when::tell_now(app, phones) {
         put(wait);
     }
 }
@@ -447,6 +474,7 @@ pub fn restore(app: &AppHandle, kept: &HashSet<String>) {
             ..wait
         });
     }
+    desktop::tell_missed_here(app);
     crate::remote::tell_when::tell_missed_soon(app);
 }
 

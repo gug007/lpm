@@ -14,6 +14,13 @@ data class AgentPause(
     /** "1 shell", "2 shells": the words Claude's own screen uses. */
     val shellsLabel: String get() = if (shells.size == 1) "1 shell" else "${shells.size} shells"
 
+    /** "and 2 more": the shells beside the one a chat names. */
+    val shellsMore: String? get() = if (shells.size > 1) "and ${shells.size - 1} more" else null
+
+    /** That nobody has to start it again. */
+    val wakesLabel: String
+        get() = "Goes on by itself when ${if (shells.size == 1) "it" else "one"} ends"
+
     companion object {
         const val LABEL = "Paused"
 

@@ -12,6 +12,8 @@ interface Rail {
   // Opens the Search view with the field focused.
   onSearch: () => void;
   onLeaveSearch: () => void;
+  // Filters every file of the project, whatever the rail showed.
+  onFilter: (query: string) => void;
 }
 
 // What the rest of the app asks of a Files tab — ⌘P for the filter, ⌘⇧F for
@@ -20,7 +22,7 @@ interface Rail {
 // where it lands.
 export function useFilesPaneRequests(tabId: string, paneId: string, git: ChangesView, rail: Rail) {
   const { showChangesOnly, showAllChanges } = git;
-  const { view, onSearch, onLeaveSearch } = rail;
+  const { view, onSearch, onLeaveSearch, onFilter } = rail;
   const [treeOpen, setTreeOpen] = useState(() => localStorage.getItem(TREE_OPEN_KEY) !== "0");
   const [filterFocusRequest, setFilterFocusRequest] = useState(0);
 
@@ -58,14 +60,17 @@ export function useFilesPaneRequests(tabId: string, paneId: string, git: Changes
 
   const request = useFilesFocus((s) => s.requests[paneId]);
   useEffect(() => {
-    if (!request) return;
+    if (!request || request.kind === "open") return;
     useFilesFocus.getState().clear(paneId);
-    if (request.kind === "filter") focusFilter();
+    if (request.kind === "filter") {
+      if (request.query) onFilter(request.query);
+      focusFilter();
+    }
     else if (request.kind === "search") {
       showTree(true);
       onSearch();
     } else showView(request.kind);
-  }, [request, paneId, focusFilter, showTree, onSearch, showView]);
+  }, [request, paneId, focusFilter, showTree, onSearch, onFilter, showView]);
 
   return { treeOpen, showTree, focusFilter, filterFocusRequest };
 }

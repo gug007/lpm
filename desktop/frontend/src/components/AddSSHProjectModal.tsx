@@ -9,7 +9,8 @@ import { ListSSHHosts } from "../../bridge/commands";
 import { MACHINE } from "../machineWords";
 import { LinuxHostHint } from "./server/LinuxHostHint";
 import { SshFolderBrowserModal } from "./ssh-project/SshFolderBrowserModal";
-import { MANUAL_HOST, SshHostPicker } from "./ssh-project/SshHostPicker";
+import { MANUAL_HOST } from "./ssh-project/SshHostOptions";
+import { SshHostPicker } from "./ssh-project/SshHostPicker";
 import { SshProjectFields } from "./ssh-project/SshProjectFields";
 import { SshServerQuestionModal } from "./ssh-project/SshServerQuestionModal";
 import { useSshHostLine } from "./ssh-project/useSshHostLine";
@@ -26,6 +27,7 @@ import { modalErrorBannerClass } from "../forms/styles";
 import { errorText } from "../hooks/useJobCommands";
 import { useSshCheck } from "../hooks/useSshCheck";
 import { useSshProjectName } from "../hooks/useSshProjectName";
+import { sshServers } from "../sshConfigHosts";
 import { nameProblem } from "../sshProjectName";
 
 const SECONDARY_BUTTON =
@@ -40,7 +42,8 @@ export function AddSSHProjectModal() {
   const onCreate = useAppStore((s) => s.addSSHProject);
   const setUpLinuxHost = useAppStore((s) => s.setUpLinuxHost);
 
-  const [sshHosts, setSshHosts] = useState<main.SSHConfigHost[]>([]);
+  // Null until the SSH config has been read.
+  const [sshHosts, setSshHosts] = useState<main.SSHConfigHost[] | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [picker, setPicker] = useState("");
   const [browsing, setBrowsing] = useState(false);
@@ -65,14 +68,15 @@ export function AddSSHProjectModal() {
     let cancelled = false;
     void ListSSHHosts()
       .catch(() => [])
-      .then((hosts: main.SSHConfigHost[] | null) => {
+      .then((saved: main.SSHConfigHost[] | null) => {
         if (cancelled) return;
-        setSshHosts(hosts ?? []);
-        const known = prefill && hosts?.find((h) => h.name === getValues("host"));
+        const hosts = sshServers(saved ?? []);
+        setSshHosts(hosts);
+        const known = prefill && hosts.find((h) => h.name === getValues("host"));
         if (!known) return;
-        const saved = sshConfigFields(known);
+        const fields = sshConfigFields(known);
         for (const field of SERVER_FIELDS) {
-          if (!getValues(field)) setValue(field, saved[field]);
+          if (!getValues(field)) setValue(field, fields[field]);
         }
         setPicker(known.name);
       });
@@ -89,12 +93,13 @@ export function AddSSHProjectModal() {
 
   const applyPicker = (val: string) => {
     setPicker(val);
-    const match = sshHosts.find((h) => h.name === val);
+    const match = sshHosts?.find((h) => h.name === val);
     const server = match ? sshConfigFields(match) : EMPTY_SSH_PROJECT;
     for (const field of SERVER_FIELDS) setValue(field, server[field]);
   };
 
-  const showFields = sshHosts.length === 0 || picker !== "";
+  const picks = sshHosts !== null && sshHosts.length > 0;
+  const showFields = picker !== "" || (sshHosts !== null && !picks);
   const host = watch("host");
 
   // If the user edits the Host field after picking a configured host, the
@@ -195,7 +200,7 @@ export function AddSSHProjectModal() {
             </div>
           )}
 
-          {sshHosts.length > 0 && (
+          {picks && (
             <SshHostPicker hosts={sshHosts} value={picker} disabled={busy} onChange={applyPicker} />
           )}
 
@@ -204,7 +209,7 @@ export function AddSSHProjectModal() {
               form would clip it. */}
           {showFields && (
             <div
-              className={`${sshHosts.length > 0 ? "mt-3" : "mt-4"} grid min-h-0 grid-cols-[1fr_120px] gap-3 overflow-y-auto`}
+              className={`${picks ? "mt-3" : "mt-4"} grid min-h-0 grid-cols-[1fr_120px] gap-3 overflow-y-auto`}
             >
               <SshProjectFields
                 form={form}
@@ -236,7 +241,7 @@ export function AddSSHProjectModal() {
             )}
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || !showFields}
               className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90 disabled:opacity-40"
             >
               {adding ? "Creating…" : check.checking ? "Connecting…" : check.fault ? "Try again" : "Add project"}

@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.data.client.answerJobQuestion
 import cx.lpm.mobile.core.data.client.continueJobRun
 import cx.lpm.mobile.core.data.client.deleteJob
 import cx.lpm.mobile.core.data.client.dismissJobQuestion
+import cx.lpm.mobile.core.data.client.mailPreview
 import cx.lpm.mobile.core.data.client.markAllJobsSeen
 import cx.lpm.mobile.core.data.client.markJobSeen
 import cx.lpm.mobile.core.data.client.requestJobConfig
@@ -15,6 +16,7 @@ import cx.lpm.mobile.core.data.client.runJob
 import cx.lpm.mobile.core.data.client.saveJob
 import cx.lpm.mobile.core.data.client.sendJobFollowup
 import cx.lpm.mobile.core.data.client.setJobEnabled
+import cx.lpm.mobile.core.data.client.skipJobRun
 import cx.lpm.mobile.core.data.client.stopJob
 import cx.lpm.mobile.core.data.client.takeOverJob
 import cx.lpm.mobile.core.data.client.withdraw
@@ -23,6 +25,7 @@ import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.AutomationMailAnswer
 import cx.lpm.mobile.core.model.openTargets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -44,6 +47,10 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
     val state: StateFlow<AutomationsState> = mutable.asStateFlow()
 
     private val timeout = GenerationTimeout<String>(session.scope)
+    private val mailTimeout = GenerationTimeout<String>(session.scope)
+
+    // Whose mail was last asked for, to ask again when the link took the answer with it.
+    private var mailAsked: AutomationJob? = null
     private val answerWaiters = mutableMapOf<String, CompletableDeferred<String?>>()
     internal val client: LpmClient? get() = session.client
 
@@ -60,6 +67,7 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
                         defaultAgent = defaultAgent,
                         missingAgents = missingAgents,
                         canPause = LpmClient.PAUSE_JOBS_FEATURE in c.hostFeatures,
+                        canSkip = LpmClient.SKIP_JOB_RUN_FEATURE in c.hostFeatures,
                         loaded = true
                     )
                 }
@@ -86,6 +94,15 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
             mutable.update {
                 val output = live?.let { l -> it.liveOutput + (key to l) } ?: (it.liveOutput - key)
                 it.copy(liveOutput = output, error = error ?: it.error)
+            }
+        }
+        c.onMailPreview = { project, jobId, mail, error ->
+            val key = automationKey(project, jobId)
+            mailTimeout.cancel(key)
+            val answer = mail?.let(AutomationMailAnswer::Found)
+                ?: error?.let(AutomationMailAnswer::Failed)
+            mutable.update {
+                it.copy(mail = answer?.let { a -> it.mail + (key to a) } ?: (it.mail - key))
             }
         }
         c.onAutomationsPause = { error ->
@@ -145,13 +162,26 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
 
     override fun reset() {
         timeout.cancelAll()
+        mailTimeout.cancelAll()
+        mailAsked = null
         mutable.value = AutomationsState()
     }
 
     override fun onConnectionReset() {
+        mailTimeout.cancelAll()
         mutable.update {
-            it.copy(pending = emptySet(), historyLoading = emptySet(), pausing = false)
+            it.copy(
+                pending = emptySet(),
+                historyLoading = emptySet(),
+                pausing = false,
+                mail = it.mail.filterValues { answer -> answer != AutomationMailAnswer.Checking }
+            )
         }
+    }
+
+    override fun onReady(client: LpmClient) {
+        val job = mailAsked ?: return
+        if (automationKey(job.runProject, job.id) !in state.value.mail) loadMail(job)
     }
 
     fun load() {
@@ -177,6 +207,25 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
 
     fun loadLiveOutput(project: String, jobId: String) {
         client?.requestJobLiveOutput(project, jobId)
+    }
+
+    /** Asks again each time it's shown: the mail may have changed. */
+    fun loadMail(job: AutomationJob) {
+        if (job.eventOn != "mailReceived") return
+        mailAsked = job
+        val c = client ?: return
+        if (LpmClient.MAIL_PREVIEW_FEATURE !in c.hostFeatures) return
+        val key = automationKey(job.runProject, job.id)
+        mutable.update {
+            it.copy(mail = mapOf(key to AutomationMailAnswer.Checking) + it.mail)
+        }
+        c.mailPreview(job.runProject, job.id)
+        mailTimeout.arm(key, MAIL_TIMEOUT_MS) {
+            mutable.update {
+                if (it.mail[key] != AutomationMailAnswer.Checking) return@update it
+                it.copy(mail = it.mail + (key to AutomationMailAnswer.Failed(NO_MAIL_REPLY)))
+            }
+        }
     }
 
     /**
@@ -208,6 +257,12 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
 
     fun setEnabled(job: AutomationJob, enabled: Boolean) =
         forEachTarget(job) { c, target -> c.setJobEnabled(target, job.id, enabled) }
+
+    /** Leaves out its next run in every project it runs in, or puts it back. */
+    fun skipNext(job: AutomationJob, skip: Boolean) =
+        forEachTarget(job, job.runTargets - job.archivedTargets.toSet()) { c, target ->
+            c.skipJobRun(target, job.id, skip, job.nextFireAt.takeIf { skip })
+        }
 
     /**
      * Reading a run reads everything under it in the [project] it ran in. [upTo] is the
@@ -361,6 +416,10 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
     private companion object {
         const val MUTATION = "job"
         const val MUTATION_TIMEOUT_MS = 20_000L
+
+        // Signing in to each mailbox takes the Mac up to 45 seconds.
+        const val MAIL_TIMEOUT_MS = 90_000L
+        const val NO_MAIL_REPLY = "The Mac didn't respond."
         const val REFRESH_SETTLE_MS = 500L
         const val NO_REPLY = "The Mac didn't respond. Try again."
     }

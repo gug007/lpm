@@ -37,21 +37,44 @@ interface StartNote {
 }
 
 // What comes along with the start picked.
-export function startNote({ status, from, choices, defaultBranch, behind }: StartNote): string {
-  if (choices.length === 0) return "Nothing is committed here yet, and a worktree needs a commit to start from.";
+export interface StartLine {
+  text: string;
+  // Goes on from `text` when origin's branch is ahead: how far, then the rest.
+  behind?: string;
+  rest?: string;
+  // Origin's branch, for starting from its last commit fetched instead.
+  latest?: Branch;
+}
+
+export function startNote({ status, from, choices, defaultBranch, behind }: StartNote): StartLine {
+  if (choices.length === 0) {
+    return { text: "Nothing is committed here yet, and a worktree needs a commit to start from." };
+  }
   const here = status.detached ? "the commit you're on" : status.branch;
-  if (from?.remote) return `Starts from the last commit fetched from ${from.remote}, not from ${here}.`;
+  if (from?.remote) return { text: `Starts from the last commit fetched from ${from.remote}, not from ${here}.` };
+  const latestOf = (b: Branch | undefined) =>
+    b && !b.remote && behind[b.name] > 0 ? ({ ...b, remote: "origin" } as Branch) : undefined;
   if (from) {
     const missing = behind[from.name] ?? 0;
     return missing > 0
-      ? `Starts from ${from.name}'s last commit here, ${missing} behind origin/${from.name}.`
-      : `Starts from ${from.name}'s last commit, not from ${here}.`;
+      ? {
+          text: `Starts from ${from.name}'s last commit here, `,
+          behind: `${missing} behind origin/${from.name}`,
+          rest: ".",
+          latest: latestOf(from),
+        }
+      : { text: `Starts from ${from.name}'s last commit, not from ${here}.` };
   }
   const main = choices.find((b) => b.name === defaultBranch);
   const separate = main ? ` Pick ${branchKey(main)} for separate work.` : "";
-  if (status.detached) return `The commit you're on, which is on no branch.${separate}`;
-  if (status.branch !== defaultBranch) return `The branch you're on, so its commits come along.${separate}`;
-  return status.behind > 0 ? `The branch you're on, ${status.behind} behind origin.` : "The branch you're on.";
+  if (status.detached) return { text: `The commit you're on, which is on no branch.${separate}` };
+  const along = status.branch === defaultBranch ? "." : `, so its commits come along.${separate}`;
+  const latest = latestOf(choices.find((b) => isCurrent(b, status)));
+  // A branch can also follow another one's on origin, which it may be behind.
+  const missing = behind[status.branch] || (status.branch === defaultBranch ? status.behind : 0);
+  return missing > 0
+    ? { text: "The branch you're on, ", behind: `${missing} behind origin`, rest: along, latest }
+    : { text: `The branch you're on${along}` };
 }
 
 // The first computer the worktrees are made on whose lpm ignores a picked branch.

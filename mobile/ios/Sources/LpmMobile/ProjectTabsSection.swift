@@ -19,6 +19,7 @@ struct ProjectTabsSection: View {
     // A tab this phone asked the Mac for, such as a fork, once it lands.
     let onSpawned: (TerminalInfo) -> Void
     let onNew: () -> Void
+    let canOpen: Bool
 
     var body: some View {
         Section {
@@ -57,7 +58,7 @@ struct ProjectTabsSection: View {
                     Text("New tab")
                 }
             }
-            .disabled(creating)
+            .disabled(creating || !canOpen)
             .compactRow()
         } header: {
             SectionTitle(text: "Tabs")

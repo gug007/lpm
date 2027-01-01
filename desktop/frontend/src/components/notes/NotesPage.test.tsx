@@ -17,7 +17,9 @@ const calls = vi.hoisted(() => ({
   save: vi.fn(),
   removeChat: vi.fn(),
   copy: vi.fn(),
+  todo: vi.fn(async () => true),
 }));
+vi.mock("../../todoKeep", () => ({ keepWordsAsTodo: calls.todo, todoNotSaved: vi.fn() }));
 vi.mock("../../../bridge/commands", () => ({
   NotesListChats: calls.list,
   NotesCreateChat: calls.create,
@@ -126,6 +128,16 @@ it("shows a copy its original's notes and says whose they are", async () => {
   await open("web");
   expect(host.textContent).not.toContain("Shared with");
   expect(host.textContent).toContain("Needs STRIPE_MODE");
+});
+
+it("saves a note as a to-do of the tab's own project, but not one of files alone", async () => {
+  const files = [{ hash: "h", name: "a.txt", size: 1, mimeType: "text/plain" }];
+  calls.messages.mockResolvedValue([note("n", "Split PlanCard"), note("f", "", { attachments: files })]);
+  await open("web-2");
+  const buttons = host.querySelectorAll<HTMLElement>("[aria-label='Save as to-do']");
+  expect(buttons).toHaveLength(1);
+  await act(async () => buttons[0].click());
+  expect(calls.todo).toHaveBeenCalledWith("web-2", "Split PlanCard");
 });
 
 it("opens a new chat's name for typing, and goes on to the note box on Enter", async () => {

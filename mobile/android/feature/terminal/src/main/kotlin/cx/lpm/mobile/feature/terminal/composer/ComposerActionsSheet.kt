@@ -45,7 +45,7 @@ import cx.lpm.mobile.feature.terminal.R
 internal const val FREEFORM_KEY = "__freeform__"
 
 /**
- * "Rewrite with AI": the Mac's enabled composer actions plus a free-form
+ * "Refine with AI": the Mac's enabled composer actions plus a free-form
  * instruction, each with a 1–5 variants stepper remembered for the session.
  * Running closes the sheet and starts the rewrite on the composer.
  */

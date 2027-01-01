@@ -139,6 +139,55 @@ describe("ConversationAsk's question form", () => {
     expect(container.querySelector("input")).toBeNull();
   });
 
+  describe("with questions answered", () => {
+    const WARNS = "Esc again drops your 2 answers";
+    const answered: AgentDialog = {
+      ...layout,
+      tabs: ["Layout", "Order", "History", "Submit"].map((label, at) => ({ label, done: at !== 2, current: at === 2 })),
+    };
+    const click = (button: Element) =>
+      act(async () => {
+        button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+    const labelled = (name: string) => container.querySelector(`button[aria-label="${name}"]`)!;
+
+    beforeEach(() => show(answered));
+    afterEach(() => vi.useRealTimers());
+
+    it("asks for a second Esc before it drops them", async () => {
+      await press("Escape");
+      expect(screen.act).not.toHaveBeenCalled();
+      expect(container.textContent).toContain(WARNS);
+      expect(container.textContent).not.toContain("switch question");
+      await press("Escape");
+      expect(screen.act).toHaveBeenLastCalledWith("t", answered, { kind: "cancel" });
+    });
+
+    it("goes back to the keys on any other key, a click or after three seconds", async () => {
+      await press("Escape");
+      await press("ArrowRight");
+      expect(container.textContent).not.toContain(WARNS);
+      await press("Escape");
+      await act(async () => void document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+      expect(container.textContent).not.toContain(WARNS);
+      vi.useFakeTimers();
+      await press("Escape");
+      expect(container.textContent).toContain(WARNS);
+      act(() => void vi.advanceTimersByTime(3000));
+      expect(container.textContent).not.toContain(WARNS);
+      expect(screen.act).not.toHaveBeenCalledWith("t", answered, { kind: "cancel" });
+    });
+
+    it("asks too when the hint is clicked, and a click on what it says cancels", async () => {
+      await click(labelled("Cancel the questions"));
+      expect(screen.act).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(container.querySelector("section"));
+      await click([...container.querySelectorAll("button")].find((b) => b.textContent === WARNS)!);
+      expect(screen.act).toHaveBeenLastCalledWith("t", answered, { kind: "cancel" });
+    });
+  });
+
   it("leaves the note as it was on Esc, without cancelling the form", async () => {
     show(layout);
     await press("n");

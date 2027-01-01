@@ -119,6 +119,12 @@ class McpWordsTest {
     }
 
     @Test
+    fun aProgramThatIsntThereIsSaidAsTheMacSaysIt() {
+        val gone = McpProblem("missing", "uvx isn't installed.", program = "uvx")
+        assertEquals("uvx isn't installed.", resources.blocked(gone, true))
+    }
+
+    @Test
     fun aServerNotUsedYetSaysWhy() {
         val said = { kind: String, turnedDown: Boolean, command: Boolean ->
             resources.blocked(McpProblem(kind, "Said on its row.", turnedDown), command)

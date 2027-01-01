@@ -1,6 +1,7 @@
 import type { IBuffer, IBufferLine, Terminal } from "@xterm/xterm";
 import { toast } from "../../notifications/toast";
 import { SaveTextFile, SetClipboardText } from "../../../bridge/commands";
+import { lastCommandOutput, quotedOutput } from "./commandOutput";
 import { ownCols } from "./sidePanel";
 
 /** The rows the terminal's screen shows now, without a panel the agent draws beside
@@ -59,6 +60,17 @@ export async function copyConsole(
     toast.success("Console copied");
   } catch {
     toast.error("Failed to copy console");
+  }
+}
+
+export async function copyLastOutput(term: Terminal): Promise<void> {
+  const last = lastCommandOutput(term);
+  if (!last) return;
+  try {
+    await SetClipboardText(quotedOutput(last));
+    toast.success("Output copied");
+  } catch {
+    toast.error("Failed to copy output");
   }
 }
 

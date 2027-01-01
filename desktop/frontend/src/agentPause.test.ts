@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pauseOf, pauseTooltip, shellsLabel } from "./agentPause";
+import { pauseOf, pauseTooltip, shellsLabel, shellsMore, wakesLabel } from "./agentPause";
 import { STATUS_DONE, STATUS_RUNNING, type StatusEntry } from "./types";
 
 const entry = (over: Partial<StatusEntry> = {}): StatusEntry => ({
@@ -28,6 +28,15 @@ describe("shellsLabel", () => {
   it("counts the shells in Claude's own words", () => {
     expect(shellsLabel({ since: 0, shells: ["a"], key: "claude_code_a" })).toBe("1 shell");
     expect(shellsLabel({ since: 0, shells: ["a", "b", "c"], key: "claude_code_a" })).toBe("3 shells");
+  });
+});
+
+describe("what a paused chat says", () => {
+  it("counts the shells beside the one it names, and says the agent goes on by itself", () => {
+    const one = { since: 0, shells: ["a"], key: "k" };
+    const three = { since: 0, shells: ["a", "b", "c"], key: "k" };
+    expect([shellsMore(one), wakesLabel(one)]).toEqual([undefined, "goes on by itself when it ends"]);
+    expect([shellsMore(three), wakesLabel(three)]).toEqual(["and 2 more", "goes on by itself when one ends"]);
   });
 });
 

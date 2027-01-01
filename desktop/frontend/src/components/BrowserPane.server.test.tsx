@@ -18,7 +18,7 @@ vi.mock("../../bridge/commands", () => {
   };
   const names = [
     "OpenBrowser", "SetBrowserBounds", "SetBrowserTheme", "SetBrowserZoom", "FindInBrowser", "NavigateBrowser", "BrowserBack", "BrowserForward",
-    "BrowserReload", "StopBrowser", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors", "CutPages",
+    "BrowserReload", "ClearSiteData", "StopBrowser", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors", "CutPages",
   ];
   return {
     ...Object.fromEntries(names.map((n) => [n, record(n)])),
@@ -34,6 +34,7 @@ vi.mock("../../bridge/commands", () => {
   };
 });
 vi.mock("../../bridge/runtime", () => ({
+  BrowserOpenURL: (url: string) => h.calls.push(["BrowserOpenURL", url]),
   EventsOn: (name: string, fn: (p: object) => void) => {
     const all = h.listeners.get(name) ?? new Set();
     h.listeners.set(name, all.add(fn));
@@ -278,7 +279,7 @@ describe("Reload", () => {
   it("reloads a page whose server answers", async () => {
     await openPage();
     await press("Reload");
-    expect(called("BrowserReload")).toEqual([["browser-1"]]);
+    expect(called("BrowserReload")).toEqual([["browser-1", false]]);
     expect(text()).not.toContain("Nothing is running");
   });
 
@@ -417,6 +418,50 @@ describe("a page that can't be reached", () => {
     fail("https://10.0.0.5/", "certificate");
     expect(text()).toContain("doesn't trust its certificate");
     expect(text()).not.toContain("down");
+  });
+
+  it("opens one with an untrusted certificate in the default browser, and stays as it is", async () => {
+    await go("https://10.0.0.5:8443/cart?id=1");
+    fail("https://10.0.0.5:8443/cart?id=1", "certificate");
+    h.calls = [];
+    const outside = [...container.querySelectorAll("button")].find((b) => b.textContent === "Open in your default browser")!;
+    await act(async () => outside.click());
+    expect(called("BrowserOpenURL")).toEqual([["https://10.0.0.5:8443/cart?id=1"]]);
+    expect(called("NavigateBrowser")).toEqual([]);
+    expect(text()).toContain("Couldn't open 10.0.0.5");
+    expect(text()).not.toContain("Open with http");
+  });
+
+  it("opens one that only answers to http with it, in this tab", async () => {
+    await go("https://old.example/a");
+    fail("https://old.example/a", "insecure");
+    expect(text()).not.toContain("Open in your default browser");
+    h.calls = [];
+    await press("Open with http");
+    expect(called("NavigateBrowser")).toEqual([["browser-1", "http://old.example/a"]]);
+    expect(text()).not.toContain("Couldn't open");
+  });
+
+  it("clears the site on show and loads it again past the cache, and has no site without a page", async () => {
+    const site = () => container.querySelector<HTMLButtonElement>('[aria-label="This site"]');
+    expect(site()).toBeNull();
+    await go("https://app.example");
+    at("https://app.example/");
+    h.calls = [];
+    await act(async () => site()!.click());
+    const clear = [...document.querySelectorAll<HTMLButtonElement>("[data-context-menu] button")][1];
+    await act(async () => clear.click());
+    expect(called("ClearSiteData")).toEqual([["browser-1"]]);
+    expect(called("BrowserReload")).toEqual([["browser-1", true]]);
+    fail("https://app.example/", "timedOut");
+    expect(site()).toBeNull();
+  });
+
+  it.each(["name", "noAnswer", "timedOut", "offline", "other"])("only tries again after %s", async (reason) => {
+    await go("https://nowhere.example");
+    fail("https://nowhere.example/", reason);
+    expect(text()).toContain("Try again");
+    expect(text()).not.toMatch(/default browser|Open with http/);
   });
 
   it("gives way to the next page, however it's gone to", async () => {

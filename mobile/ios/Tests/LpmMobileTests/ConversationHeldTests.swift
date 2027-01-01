@@ -21,6 +21,12 @@ final class ConversationHeldTests: XCTestCase {
         XCTAssertNil(ConversationHeld(nil))
     }
 
+    func testACompactionIsSaid() {
+        XCTAssertEqual(ConversationHeld(["kind": "compact"]), .compact)
+        XCTAssertEqual(WorkingActivity.compacting.verb, "Compacting")
+        XCTAssertEqual(WorkingActivity.compacting.subject, "the conversation to free up context")
+    }
+
     @MainActor
     func testAFrameThatDoesNotSayLetsGo() {
         let store = ConversationStore()

@@ -143,7 +143,15 @@ struct IssueStartSheet: View {
                 Toggle("Close #\(issue.number) when the PR merges", isOn: $closesIssue)
             }
         } footer: {
-            if picksStart, let start { Text(start.note(from: from)) }
+            if picksStart, let line = start?.line(from: from) {
+                VStack(alignment: .leading, spacing: 6) {
+                    line.shown
+                    if let latest = line.latest {
+                        Button("Start from \(latest.id)") { from = latest }
+                            .font(.footnote.weight(.medium))
+                    }
+                }
+            }
         }
     }
 

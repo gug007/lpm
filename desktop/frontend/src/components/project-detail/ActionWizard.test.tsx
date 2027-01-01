@@ -307,6 +307,17 @@ describe("ActionWizard placement in a zone's layers", () => {
     expect(patch.remove).not.toContain("layer");
   });
 
+  it("leaves an option the type its button gives it", async () => {
+    await render({ editing: { ...editing, menuType: "terminal" }, zones, existingActionKeys: ["deploy"] });
+    const patch = await save();
+    expect(patch.set).not.toHaveProperty("type");
+  });
+
+  it("writes an option's type when it isn't its button's", async () => {
+    await render({ editing: { ...editing, menuType: "background" }, zones, existingActionKeys: ["deploy"] });
+    expect((await save()).set.type).toBe("terminal");
+  });
+
   it("writes the zone and the layer when another layer is picked", async () => {
     await render({ editing, zones, existingActionKeys: ["deploy"] });
     await click("Build › Mobile");

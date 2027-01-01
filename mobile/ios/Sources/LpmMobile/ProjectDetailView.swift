@@ -19,7 +19,6 @@ struct ProjectDetail: View {
     @State private var showsSetupOutput = false
     @State private var newTabOpen = false
     @State private var addingService = false
-    @State private var removingPlaceholder = false
     @State private var gitScreens = ProjectGitScreens()
     @State private var todoScreens = ProjectTodoScreens()
     @State private var usageRest = UsageRest()
@@ -62,6 +61,7 @@ struct ProjectDetail: View {
     private var isEmpty: Bool {
         terminalsLoaded && terminals.isEmpty && !creating && live.allServices.isEmpty && bgRuns.isEmpty
             && live.repoConfigError == nil && live.unfinishedSync == nil && live.setup == nil
+            && live.folderGone == nil
     }
 
     /// The tips this screen has something to point at, the first one shown. None
@@ -86,6 +86,7 @@ struct ProjectDetail: View {
         // native drag-to-reorder via `.onMove`.
         List {
             UnfinishedSyncSection(sync: live.unfinishedSync)
+            FolderGoneSection(project: live)
             CopySetupSection(project: live, showsOutput: $showsSetupOutput)
             RepoConfigErrorSection(project: live)
             TipSection(tip: TipsStore.shared.first(tips))
@@ -105,7 +106,8 @@ struct ProjectDetail: View {
                                    creating: creating, renaming: $renaming,
                                    forkingIntoCopy: $forkingIntoCopy, closingOthers: $closingOthers,
                                    closingBusy: $closingBusy, sharing: $sharing,
-                                   onOpen: { openTerminal = $0 }, onSpawned: openSpawned, onNew: newTab)
+                                   onOpen: { openTerminal = $0 }, onSpawned: openSpawned,
+                                   onNew: newTab, canOpen: live.folderGone == nil)
             }
 
             if terminalsLoaded && !isEmpty && live.configError == nil {
@@ -114,7 +116,7 @@ struct ProjectDetail: View {
 
             if live.configError == nil, let placeholder = live.placeholderService {
                 NoServicesSection(project: live, placeholder: placeholder,
-                                  adding: $addingService, removing: $removingPlaceholder)
+                                  adding: $addingService)
             }
 
             if !live.allServices.isEmpty {
@@ -213,6 +215,7 @@ struct ProjectDetail: View {
                 model.undoTabClose()
             }
         }
+        .configUndoBar(model)
         .showsDuplicateProgress()
         .sheet(item: $activeBgRun) { run in
             BackgroundRunSheet(run: run).environment(model)
@@ -228,7 +231,7 @@ struct ProjectDetail: View {
         .sheet(isPresented: $newTabOpen) {
             NewTabSheet(project: live, onOpen: openSpawned).environment(model)
         }
-        .noServicesSheets(project: live, adding: $addingService, removing: $removingPlaceholder)
+        .noServicesSheets(project: live, adding: $addingService)
         .projectMenuToolbar(project: live, git: gitScreens, onSpawnedTerminal: openSpawned)
         .projectTodoScreens($todoScreens, project: project.name)
         .modifier(CopyMergeQuestions(copy: live, asking: $gitScreens.mergeInto))
@@ -276,6 +279,7 @@ struct ProjectDetail: View {
     private func openPendingNewTab() {
         guard model.pendingNewTab == project.name else { return }
         model.pendingNewTab = nil
+        guard live.folderGone == nil else { return }
         newTab()
     }
 

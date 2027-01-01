@@ -61,7 +61,7 @@ pub fn add_repo_setup(app: AppHandle, name: String) -> Result<Vec<String>, Strin
         return Ok(vec![]);
     };
     for s in &offer.services {
-        crate::config_edit::save_service(&name, &s.name, &payload(s), None)?;
+        crate::config_edit::save_service(&name, &s.name, &payload(s), None, None)?;
     }
     let info = config::spawn_info(&name)?;
     for (key, service) in &info.services {

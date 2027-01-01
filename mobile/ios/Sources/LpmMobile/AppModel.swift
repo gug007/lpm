@@ -45,6 +45,10 @@ final class AppModel {
     var automationHistoryReads: [String: Int] = [:]
     var automationHistoryLoading: Set<String> = []
     var automationLiveOutput: [String: AutomationLiveOutput] = [:]
+    var automationMailAnswers: [String: AutomationMailAnswer] = [:]
+    /// Whose mail was last asked for, to ask again when the link took the answer with it.
+    @ObservationIgnored var automationMailAsked: AutomationJob?
+    @ObservationIgnored let automationMailTimeout = GenerationTimeout<String>()
     var automationPending: Set<String> = []
     var automationError: String?
     var automationFollowupError: [String: String] = [:]
@@ -116,7 +120,7 @@ final class AppModel {
     // One generation-guarded timeout keyed per request kind ("dirs", "sshHosts",
     // "readConfig", "serviceBody", "actionBody", "mutation"), so a silent Mac
     // surfaces an error on each instead of spinning forever.
-    @ObservationIgnored private let configTimeout = GenerationTimeout<String>()
+    @ObservationIgnored let configTimeout = GenerationTimeout<String>()
 
     // Agent token-usage stats (the desktop Stats page). `stats` is nil until the
     // first load lands; `statsDays` is the selected period (1/7/30 days, 0 = all
@@ -418,6 +422,12 @@ final class AppModel {
     // closed on the Mac. One at a time; the next close sends this one on.
     var pendingTabClose: PendingTabClose?
     @ObservationIgnored let tabCloseWindow = UndoWindow()
+    /// What was last deleted from a project's config, while Undo is offered.
+    var heldConfigDelete: ConfigDelete?
+    @ObservationIgnored let configDeleteWindow = UndoWindow()
+    /// Deletes the Mac has yet to answer, and what waits to go after them.
+    var configDeletesInFlight = 0
+    @ObservationIgnored var waitingOnConfigDelete: [(LpmClient) -> Void] = []
     // Agents archived on this phone that can still be undone: hidden here, not
     // yet archived on the Mac.
     var pendingAgentArchive: PendingAgentArchive?
@@ -1063,6 +1073,7 @@ final class AppModel {
         if !active {
             finishPendingTabClose()
             finishPendingAgentArchive()
+            finishConfigDelete()
             todos.finishRemoving()
             notes.finishDeleting()
         }
@@ -1508,6 +1519,7 @@ final class AppModel {
     func resetSessionState() {
         finishPendingTabClose()
         finishPendingAgentArchive()
+        finishConfigDelete()
         todos.finishRemoving()
         notes.finishDeleting()
         endVisit()
@@ -1551,6 +1563,9 @@ final class AppModel {
         automationHistory = [:]
         automationHistoryLoading = []
         automationLiveOutput = [:]
+        automationMailAnswers = [:]
+        automationMailAsked = nil
+        automationMailTimeout.cancelAll()
         automationPending = []
         automationError = nil
         automationFollowupError = [:]
@@ -1583,6 +1598,8 @@ final class AppModel {
         actionBodySection = "actions"
         actionBodySource = ""
         configMutationInFlight = false
+        configDeletesInFlight = 0
+        waitingOnConfigDelete = []
         configMutationError = nil
         configSavedName = nil
         configTimeout.cancelAll()
@@ -1734,6 +1751,7 @@ final class AppModel {
         copyScripts = [:]
         fileFetches.cancelAll()
         answerRequests.failAll()
+        notes.mentions.requests.failAll()
         chatModels.reset()
         chatCommands.statusReads.failAll()
         undoTurns.reset()
@@ -2008,7 +2026,7 @@ final class AppModel {
 
     /// Waits, in a sheet, while something its services need is missing.
     func startProject(_ p: Project, profile: String = "") {
-        guard !heldBySetup(p.name) else { return }
+        guard !startHeld(p.name) else { return }
         Haptics.tap()
         whenConnected(profile.isEmpty ? "Start" : "Start \(profile)", project: p.name) { [weak self] _ in
             self?.startCheck.begin(p, profile: profile)
@@ -2120,7 +2138,7 @@ final class AppModel {
             moveService(project, service, to: false)
             return
         }
-        guard !heldBySetup(project) else { return }
+        guard !startHeld(project) else { return }
         whenConnected("Start \(service)", project: project) { [weak self] _ in
             guard let self else { return }
             guard let p = self.projects.first(where: { $0.name == project }) else {
@@ -2357,7 +2375,7 @@ final class AppModel {
 
     func markAllAutomationsSeen() { client?.markAllJobsSeen() }
 
-    private func forEachAutomationTarget(_ job: AutomationJob, in targets: [String]? = nil,
+    func forEachAutomationTarget(_ job: AutomationJob, in targets: [String]? = nil,
                                          _ send: (LpmClient, String) -> Void) {
         guard let client else { return }
         for target in targets ?? job.runTargets {
@@ -2475,7 +2493,7 @@ final class AppModel {
         configShared = nil
         configTextError = nil
         configAvailable = true
-        client?.requestConfig(project: project, layer: layer)
+        afterConfigDelete { $0.requestConfig(project: project, layer: layer) }
         configTimeout.arm("readConfig", seconds: 20) { [weak self] in
             guard let self, self.configTextLoading else { return }
             self.configTextLoading = false
@@ -2515,73 +2533,74 @@ final class AppModel {
 
     /// Create a new empty project (or adopt an existing folder) rooted at `root`.
     func createProject(name: String, root: String) {
-        beginConfigMutation()
-        client?.createProject(name: name, root: root)
+        mutateConfig {
+            $0.createProject(name: name, root: root)
+        }
     }
 
     /// Create a project backed by an SSH host. `ssh` is the connection map
     /// (`host`, `user`, `port`, `key`, `dir`) the form built.
     func createSshProject(name: String, ssh: [String: Any]) {
-        beginConfigMutation()
-        client?.createSshProject(name: name, ssh: ssh)
+        mutateConfig {
+            $0.createSshProject(name: name, ssh: ssh)
+        }
     }
 
     /// Clone a git repo into a new project. Slow — the Mac clones on a worker
     /// thread, so arm a generous timeout (120s) instead of the default.
     func cloneProject(name: String, url: String, branch: String, destParent: String) {
-        beginConfigMutation(seconds: 120)
-        client?.cloneProject(name: name, url: url, branch: branch, destParent: destParent)
+        mutateConfig(seconds: 120) {
+            $0.cloneProject(name: name, url: url, branch: branch, destParent: destParent)
+        }
     }
 
     /// Write a config layer's raw YAML text. On success the reply carries the
     /// possibly-renamed project (project layer), adopted into `configSavedName`.
     func saveConfig(project: String, layer: String, content: String) {
         configSavedName = nil
-        beginConfigMutation()
-        client?.saveConfig(project: project, layer: layer, content: content)
+        mutateConfig {
+            $0.saveConfig(project: project, layer: layer, content: content)
+        }
     }
 
     /// Create or update a service. `previousKey` (when different) renames it and
-    /// rewrites every reference; `payload` is the managed-fields map.
-    func saveService(project: String, key: String, payload: [String: Any], previousKey: String?) {
-        beginConfigMutation()
-        client?.saveService(project: project, key: key, payload: payload, previousKey: previousKey)
+    /// rewrites every reference; `payload` is the managed-fields map. `profiles` are
+    /// the ones it starts with; nil leaves them as they are.
+    func saveService(project: String, key: String, payload: [String: Any], previousKey: String?,
+                     profiles: [String]?) {
+        mutateConfig {
+            $0.saveService(project: project, key: key, payload: payload, previousKey: previousKey,
+                           profiles: profiles)
+        }
     }
 
-    func deleteService(project: String, key: String) {
-        beginConfigMutation()
-        client?.deleteService(project: project, key: key)
+    /// Whether saving a service can also put it in profiles; an older Mac would drop them.
+    var setsServiceProfiles: Bool {
+        client?.hostFeatures.contains(LpmClient.serviceProfilesFeature) == true
     }
 
     /// Create or update a profile (its ordered service list). `previousName` (when
     /// different) renames it.
     func saveProfile(project: String, name: String, services: [String], previousName: String?) {
-        beginConfigMutation()
-        client?.saveProfile(project: project, name: name, services: services, previousName: previousName)
-    }
-
-    func deleteProfile(project: String, name: String) {
-        beginConfigMutation()
-        client?.deleteProfile(project: project, name: name)
+        mutateConfig {
+            $0.saveProfile(project: project, name: name, services: services, previousName: previousName)
+        }
     }
 
     /// Create or update an action. `payload` is the full action mapping the form
     /// built; `previousKey` (when different) renames it, preserving `section`.
     func saveAction(project: String, key: String, payload: [String: Any],
                     previousKey: String?, section: String?) {
-        beginConfigMutation()
-        client?.saveAction(project: project, key: key, payload: payload,
-                           previousKey: previousKey, section: section)
+        mutateConfig {
+            $0.saveAction(project: project, key: key, payload: payload,
+                          previousKey: previousKey, section: section)
+        }
     }
 
-    func deleteAction(project: String, key: String) {
-        beginConfigMutation()
-        client?.deleteAction(project: project, key: key)
-    }
-
-    /// Mark a config write in flight and arm its guard timeout. Shared by every
-    /// create/clone/save/delete above (clone passes a longer window).
-    private func beginConfigMutation(seconds: Double = 20) {
+    /// Mark a config write in flight, arm its guard timeout and `send` it, after a
+    /// delete still on its way. Shared by every create, clone and save above (clone
+    /// passes a longer window).
+    private func mutateConfig(seconds: Double = 20, _ send: @escaping (LpmClient) -> Void) {
         configMutationInFlight = true
         configMutationError = nil
         configTimeout.arm("mutation", seconds: seconds) { [weak self] in
@@ -2589,6 +2608,7 @@ final class AppModel {
             self.configMutationInFlight = false
             self.configMutationError = "The Mac didn't respond. Try again."
         }
+        afterConfigDelete(send)
     }
 
     /// Settle a config write reply: cancel the guard, drop the spinner, then either
@@ -2922,6 +2942,7 @@ final class AppModel {
         automationCreating = nil
         automationRemoving = false
         automationHistoryLoading = []
+        dropMailChecks()
         keepingAnswers = [:]
         // A stats scan in flight can't survive the reconnect; re-issue it if the
         // screen is still open, otherwise just drop the spinner.
@@ -2964,6 +2985,7 @@ final class AppModel {
         queued.handleConnectionReset()
         linkIcons.handleConnectionReset()
         answerRequests.failAll()
+        notes.mentions.requests.failAll()
         chatModels.requests.failAll()
         chatCommands.statusReads.failAll()
         undoTurns.failAll()
@@ -3277,6 +3299,7 @@ final class AppModel {
                 c.requestSidebar()
                 c.requestDuplicateDefaults()
                 c.requestJobs()
+                self.askUnansweredMail()
                 self.keepAwake.noteReady(features: c.hostFeatures)
                 self.power.noteReady(features: c.hostFeatures)
                 self.disk.noteReady(features: c.hostFeatures)
@@ -3382,7 +3405,7 @@ final class AppModel {
     private func wireProjects(_ c: LpmClient) {
         c.onProjects = { [weak self] p in
             guard let self else { return }
-            self.projects = p
+            self.projects = self.heldConfigDelete?.hidden(from: p) ?? p
             self.projectsLoaded = true
             self.copyWork.projectsChanged(p)
             self.link.listAsOf = nil
@@ -3560,6 +3583,9 @@ final class AppModel {
             // Every poll answers; only a change redraws the run.
             if self.automationLiveOutput[key] != live { self.automationLiveOutput[key] = live }
             if let error { self.automationError = error }
+        }
+        c.onMailPreview = { [weak self] project, jobId, mail, error in
+            self?.applyAutomationMail(project: project, jobId: jobId, mail: mail, error: error)
         }
         c.onAutomationsPause = { [weak self] error in
             guard let self else { return }
@@ -3811,6 +3837,9 @@ final class AppModel {
         c.onNotesSearch = { [weak self] project, query, hits, error in
             self?.notes.search.apply(project, query: query, hits: hits, error: error)
         }
+        c.onNotesMentions = { [weak self] reqId, notes, error in
+            self?.notes.mentions.requests.deliver(reqId: reqId, notes, error: error)
+        }
         c.onNotesSearchOthers = { [weak self] project, query, hits in
             self?.notes.search.applyOthers(project, query: query, hits: hits)
         }
@@ -4005,11 +4034,11 @@ final class AppModel {
             self.finishConfigMutation(error, c)
         }
         c.onSaveService = { [weak self] _, _, error in self?.finishConfigMutation(error, c) }
-        c.onDeleteService = { [weak self] _, _, error in self?.finishConfigMutation(error, c) }
+        c.onDeleteService = { [weak self] _, _, error in self?.finishConfigDeletion(error, c) }
         c.onSaveProfile = { [weak self] _, _, error in self?.finishConfigMutation(error, c) }
-        c.onDeleteProfile = { [weak self] _, _, error in self?.finishConfigMutation(error, c) }
+        c.onDeleteProfile = { [weak self] _, _, error in self?.finishConfigDeletion(error, c) }
         c.onSaveAction = { [weak self] _, _, error in self?.finishConfigMutation(error, c) }
-        c.onDeleteAction = { [weak self] _, _, error in self?.finishConfigMutation(error, c) }
+        c.onDeleteAction = { [weak self] _, _, error in self?.finishConfigDeletion(error, c) }
     }
 }
 

@@ -123,7 +123,7 @@ import { startSendLaterRunner } from "./sendLater/runner";
 import { openTab, startOpenLinks } from "./openLinks";
 import { startRevealRequests } from "./revealRequest";
 import { startSendRequests } from "./sendRequest";
-import { startScreenAskRequests } from "./conversation/screenAskRequests";
+import { startScreenAskRequests, startScreenQuestionRequests } from "./conversation/screenAskRequests";
 import { startTabHistory } from "./tabHistoryRecorder";
 import { ClaudeAccountDialogs } from "./components/ClaudeAccountDialogs";
 import { SharedTabView } from "./components/share/SharedTabView";
@@ -173,8 +173,6 @@ export default function App() {
   const toggleService = useAppStore((s) => s.toggleService);
   const addProject = useAppStore((s) => s.addProject);
   const bulkDuplicate = useAppStore((s) => s.bulkDuplicate);
-  const removeProject = useAppStore((s) => s.removeProject);
-  const removeProjectCascade = useAppStore((s) => s.removeProjectCascade);
   const removeProjectFromDisk = useAppStore((s) => s.removeProjectFromDisk);
   const removeProjectsBatch = useAppStore((s) => s.removeProjectsBatch);
   const renameProject = useAppStore((s) => s.renameProject);
@@ -236,6 +234,7 @@ export default function App() {
   useEffect(() => startRevealRequests(), []);
   useEffect(() => startSendRequests(), []);
   useEffect(() => startScreenAskRequests(), []);
+  useEffect(() => startScreenQuestionRequests(), []);
   useEffect(() => startTabHistory(), []);
   usePeerDispatcher();
   const { state: peerState, loaded: peersLoaded } = usePeerState();
@@ -392,8 +391,6 @@ export default function App() {
           onSettings={() => setView("settings")}
           onAddProject={addProject}
           onBulkDuplicate={bulkDuplicate}
-          onRemoveProject={removeProject}
-          onRemoveProjectCascade={removeProjectCascade}
           onRemoveProjectFromDisk={removeProjectFromDisk}
           onRemoveProjectsBatch={removeProjectsBatch}
           onRenameProject={renameProject}

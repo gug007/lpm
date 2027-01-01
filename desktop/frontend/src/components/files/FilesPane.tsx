@@ -52,16 +52,19 @@ import { useCommitReview, type CommitReview } from "./useCommitReview";
 import { useConflictCompare } from "./useConflictCompare";
 import { useDirListings } from "./useDirListings";
 import { reviewScopeCounts } from "./reviewScopeCounts";
+import { useEditorFind } from "./useEditorFind";
 import { useFileBuffer } from "./useFileBuffer";
 import { useFileIndex } from "./useFileIndex";
 import { useFileView } from "./useFileView";
 import { useFileWrap } from "./useFileWrap";
 import { useFilesPaneRequests } from "./useFilesPaneRequests";
+import { useOpenFileRequest } from "./useOpenFileRequest";
 import { useFilesChords } from "./useFilesChords";
 import { CHANGES_ZOOM_KEY } from "./useDiffLayout";
 import { useFilesSearch } from "./useFilesSearch";
 import { useRankedFiles } from "./useRankedFiles";
 import { canUpload, useFileUploads } from "./useFileUploads";
+import { useTabEdits } from "./useTabEdits";
 import { useTreeEdits } from "./useTreeEdits";
 import { useTreeExpansion } from "./useTreeExpansion";
 import { useTypedPathRow } from "./useTypedPathRow";
@@ -114,7 +117,7 @@ export function FilesPane({
   // instead of the project index.
   const selectedPath = buffer.file?.path ?? null;
   const git = useChangesView(projectRoot, selectedPath, active, !!review, review ? undefined : tabId);
-  const { changesOnly, decorations, showAllChanges } = git;
+  const { changesOnly, decorations, showAllChanges, showChangesOnly } = git;
   const { expanded, collapsed, expandDirs, uncollapse, toggleDir } = useTreeExpansion(changesOnly, {
     load,
     ensure,
@@ -140,10 +143,18 @@ export function FilesPane({
     git.showChangesOnly(view === "changes");
   };
   const seedSearch = useCallback(() => showSearch(selectedText(rootRef.current)), [showSearch]);
+  const filterAll = useCallback(
+    (words: string) => {
+      if (!review) showChangesOnly(false);
+      setQuery(words);
+    },
+    [review, showChangesOnly],
+  );
   const { treeOpen, showTree, focusFilter, filterFocusRequest } = useFilesPaneRequests(tabId, paneId, git, {
     view: railView,
     onSearch: seedSearch,
     onLeaveSearch: hideSearch,
+    onFilter: filterAll,
   });
   // Where a search hit put the editor's cursor.
   const [jump, setJump] = useState<FileJump | null>(null);
@@ -154,6 +165,7 @@ export function FilesPane({
   const zoom = useContentZoom(active && focused && stackShown, CHANGES_ZOOM_KEY);
   // A file picked in a read-only scope scrolls its stack there.
   const reviewStackRef = useRef<MonacoDiffPoolHandle>(null);
+  const changesStackRef = useRef<MonacoDiffPoolHandle>(null);
   const [reviewStackPath, setReviewStackPath] = useState<string | null>(null);
   const index = useFileIndex(projectRoot, filtering && !changesOnly, active);
   const { ranked, place } = useRankedFiles(filtering ? (changesOnly ? git.items : index) : null, query);
@@ -200,10 +212,23 @@ export function FilesPane({
     [openBuffer, changesOnly, setDiffWanted, showSource, showAllChanges, expandDirs, uncollapse],
   );
 
+  useTabEdits({
+    tabId: review ? undefined : tabId,
+    root: projectRoot,
+    projectName,
+    active,
+    buffer,
+    git,
+    stackDirty: commit.stackDirty,
+    stackRef: changesStackRef,
+    openFile,
+  });
+
+  const editorFind = useEditorFind(selectedPath, active && focused && !stackShown && !searching);
+
   const findOpenFile = () => {
     if (!selectedPath) return;
-    if (!review) git.showChangesOnly(false);
-    setQuery(basename(selectedPath));
+    filterAll(basename(selectedPath));
     focusFilter();
   };
 
@@ -273,6 +298,31 @@ export function FilesPane({
     [showTree, changesOnly, uncollapse, expandDirs],
   );
 
+  const openAt = useCallback(
+    (path: string, line: number, col: number, focus: boolean) => {
+      openFile(path, line > 0);
+      if (line > 0) setJump({ path, line, col, focus });
+      if (!focus) return;
+      const shown = shownRef.current;
+      if (shown?.path === path && !shown.loading) focusEditor();
+      else editorFocusPending.current = true;
+    },
+    [openFile, focusEditor],
+  );
+
+  // Asked for by name from elsewhere, so it opens as itself even where the rail
+  // showed the changes.
+  const openAsked = useCallback(
+    (path: string, line: number, col: number) => {
+      showChangesOnly(false);
+      hideSearch();
+      openAt(path, line, col, true);
+      setDiffWanted(false);
+    },
+    [showChangesOnly, hideSearch, openAt, setDiffWanted],
+  );
+  useOpenFileRequest(paneId, openAsked);
+
   // One rule for every list and menu: a file opens; a folder is revealed
   // while filtering and toggled otherwise.
   const activate = useCallback(
@@ -286,15 +336,9 @@ export function FilesPane({
         else toggleDir(item.path);
         return;
       }
-      const line = filtering ? (place?.line ?? 0) : 0;
-      openFile(item.path, line > 0);
-      if (line > 0) setJump({ path: item.path, line, col: place!.col, focus: !!opts?.focusEditor });
-      if (!opts?.focusEditor) return;
-      const shown = shownRef.current;
-      if (shown?.path === item.path && !shown.loading) focusEditor();
-      else editorFocusPending.current = true;
+      openAt(item.path, filtering ? (place?.line ?? 0) : 0, place?.col ?? 1, !!opts?.focusEditor);
     },
-    [git.readOnlyScope, filtering, place, openFile, revealDir, toggleDir, focusEditor],
+    [git.readOnlyScope, filtering, place, openAt, revealDir, toggleDir],
   );
 
   const typed = useTypedPathRow({
@@ -474,6 +518,7 @@ export function FilesPane({
           {git.stackMounted && (
             <div className={git.allChanges && !git.readOnlyScope ? "h-full" : "hidden"}>
               <FilesAllChanges
+                ref={changesStackRef}
                 projectRoot={projectRoot}
                 files={git.files}
                 zoom={zoom.zoom}
@@ -541,13 +586,20 @@ export function FilesPane({
                 images={images}
                 markdown={
                   fileView.previewing
-                    ? { zoom: fileView.zoom, projectRoot, onOpenFile: openFile }
+                    ? {
+                        zoom: fileView.zoom,
+                        projectRoot,
+                        onOpenFile: openFile,
+                        listening: active && focused && !stackShown,
+                        onLeaveFind: editorFind.onLeaveFind,
+                      }
                     : null
                 }
                 onChange={buffer.setDraft}
                 onSave={() => void buffer.save()}
                 wordWrap={fileWrap.on}
                 onFind={findOpenFile}
+                onEditorReady={editorFind.onReady}
                 onClose={buffer.close}
                 jump={jump}
               />

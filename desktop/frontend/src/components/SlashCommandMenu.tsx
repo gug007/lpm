@@ -22,6 +22,8 @@ interface SlashCommandMenuProps {
   onHoverIndex: (i: number) => void;
   // Opens the Commands tab; shown as the menu's last row when given.
   onManage?: () => void;
+  // ⇥ writes a skill's prompt in, to edit before sending.
+  editsPrompt?: boolean;
 }
 
 // Filterable popover of a CLI's slash commands, anchored to the composer caret.
@@ -34,6 +36,7 @@ export function SlashCommandMenu({
   onSelect,
   onHoverIndex,
   onManage,
+  editsPrompt = true,
 }: SlashCommandMenuProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -131,7 +134,7 @@ export function SlashCommandMenu({
           <Settings2 size={13} strokeWidth={1.75} />
           Manage skills
           <span className="ml-auto text-[10.5px]">
-            {selected?.source === "lpm" ? "↵ insert · ⇥ edit prompt" : "↵ insert"}
+            {editsPrompt && selected?.source === "lpm" ? "↵ insert · ⇥ edit prompt" : "↵ insert"}
           </span>
         </button>
       )}

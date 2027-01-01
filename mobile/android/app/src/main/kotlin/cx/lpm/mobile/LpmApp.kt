@@ -118,7 +118,7 @@ fun LpmApp(
             filesEntries(navigator)
             settingsEntries(navigator, settingsSlots)
             speechEntries(navigator)
-            notesEntries(navigator)
+            notesEntries(navigator, projectTodosSheet(navigator))
             memoryEntries(navigator, memorySlots)
             commandsEntries(navigator)
             configEntries(navigator, configSlots)

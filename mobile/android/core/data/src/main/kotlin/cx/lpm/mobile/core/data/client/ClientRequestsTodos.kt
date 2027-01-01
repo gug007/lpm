@@ -1,13 +1,18 @@
 package cx.lpm.mobile.core.data.client
 
+import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.protocol.Wire
 
 // To-dos: the Mac's list, and writing, ticking, ordering, deleting and running one.
 
 fun LpmClient.requestTodos() = send(Wire.todos())
 
-fun LpmClient.todoAdd(project: String, text: String, nextOn: String?) =
-    send(Wire.todoAdd(project, text, nextOn = nextOn))
+fun LpmClient.todoAdd(
+    project: String,
+    text: String,
+    nextOn: String?,
+    pictures: List<NoteAttachment> = emptyList()
+) = send(Wire.todoAdd(project, text, nextOn = nextOn, pictures = pictures))
 
 fun LpmClient.todoUpdate(
     id: String,

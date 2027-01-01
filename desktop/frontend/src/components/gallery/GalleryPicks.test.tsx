@@ -22,15 +22,18 @@ vi.mock("../files/fileActions", async (original) => ({
   ...(await original<typeof import("../files/fileActions")>()),
   copyText: copied,
 }));
-const mention = vi.hoisted(() => ({ target: { id: "t", historyKey: "t", agent: "claude" } as object | null, all: vi.fn() }));
-vi.mock("../files/mentionInAgent", () => ({
-  mentionTarget: () => mention.target,
-  mentionInAgent: vi.fn(),
-  mentionAllInAgent: mention.all,
+const mentionAll = vi.hoisted(() => vi.fn());
+vi.mock("../files/mentionInAgent", async (original) => ({
+  ...(await original<typeof import("../files/mentionInAgent")>()),
+  mentionAllInAgent: mentionAll,
 }));
+const starts = vi.hoisted(() => ({ list: [] as object[], open: vi.fn(async () => null) }));
+vi.mock("../browser/usePickStarts", () => ({ usePickStarts: (_: string, wanted: boolean) => (wanted ? starts.list : []) }));
+vi.mock("../browser/pickStarts", () => ({ openAgentTab: starts.open }));
 
 const { useAppStore } = await import("../../store/app");
 const { useGalleryStore } = await import("../../store/gallery");
+const { useTerminalTargets } = await import("../../store/terminalTargets");
 const { GalleryPage } = await import("./GalleryPage");
 
 const now = Math.floor(Date.now() / 1000);
@@ -39,10 +42,13 @@ const item = (name: string, ago: number, project = "web") => ({
   model: "", cents: 0, bytes: 1, width: 100, height: 100, duration: null, poster: null, captions: null, chapters: [],
 });
 
+const tab = { id: "t", label: "Claude", emoji: "", historyKey: "t", agent: "claude" };
+
 let root: Root;
 let container: HTMLElement;
 beforeEach(() => {
-  mention.target = { id: "t", historyKey: "t", agent: "claude" };
+  useTerminalTargets.setState({ byProject: { web: [tab] } });
+  starts.list = [];
   useAppStore.setState({ projects: [], selected: "web" });
   useGalleryStore.setState({
     items: [item("a.png", 1), item("b.png", 2), item("c.png", 3), item("d.png", 4, "api")],
@@ -102,16 +108,29 @@ describe("picking files in the Gallery", () => {
     tick("c.png");
     tick("a.png");
     act(() => action("Use in prompt").click());
-    expect(mention.all).toHaveBeenCalledTimes(1);
-    expect(mention.all).toHaveBeenCalledWith("web", mention.target, ["/p/a.png", "/p/c.png"], true);
+    expect(mentionAll).toHaveBeenCalledTimes(1);
+    expect(mentionAll).toHaveBeenCalledWith("web", tab, ["/p/a.png", "/p/c.png"], true);
     expect(bar()).toBeNull();
   });
 
   it("says why they can't go into a message yet", () => {
-    mention.target = null;
+    act(() => useTerminalTargets.setState({ byProject: {} }));
     tick("a.png");
+    tick("b.png");
     expect(action("Use in prompt").disabled).toBe(true);
     expect(action("Use in prompt").title).toBe("Open a terminal in web to mention these files.");
+  });
+
+  it("starts an agent for them with no tab open", () => {
+    act(() => useTerminalTargets.setState({ byProject: {} }));
+    starts.list = [{ id: "cli:claude", label: "Claude", agent: "claude" }];
+    tick("a.png");
+    tick("b.png");
+    const use = action("Use in a new Claude tab");
+    expect(use.title).toBe("Starts Claude in web with all 2 files in its message box.");
+    act(() => use.click());
+    expect(starts.open).toHaveBeenCalledWith("web", starts.list[0]);
+    expect(bar()).toBeNull();
   });
 
   it("copies the paths and trashes them all at once", () => {

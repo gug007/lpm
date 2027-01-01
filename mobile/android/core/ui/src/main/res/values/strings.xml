@@ -9,6 +9,9 @@
     <string name="ui_action_errors_title">Some actions couldn\'t be loaded</string>
     <string name="ui_repo_config_error">This repo\'s .lpm.yml doesn\'t load, so its services and actions are missing.</string>
     <string name="ui_repo_config_error_services">This repo\'s .lpm.yml doesn\'t load, so its services and profiles are missing.</string>
+    <string name="ui_deleted">%1$s deleted</string>
+    <string name="ui_folder_gone">lpm can\'t find %1$s. It may have been moved or deleted.</string>
+    <string name="ui_folder_gone_footer">To choose where it is now, open the project in lpm on your computer.</string>
     <string name="ui_repo_config_open">Open the File</string>
     <string name="ui_ssh_badge">SSH</string>
     <string name="ui_ssh_badge_host">SSH · %1$s</string>
@@ -212,4 +215,9 @@
     <string name="toggle_off">Off</string>
 
     <string name="ui_warning">warning</string>
+    <string name="slash_most_used">Most used</string>
+    <string name="slash_all">All %1$d</string>
+    <string name="slash_this_project">This project</string>
+    <string name="slash_global">Global</string>
+    <string name="slash_manage">Manage skills</string>
 </resources>

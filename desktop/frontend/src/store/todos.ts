@@ -1,4 +1,4 @@
-import { TodoAdd, TodoMove, TodoRemove, TodoUpdate, TodosList } from "../../bridge/commands";
+import { TodoAdd, TodoMove, TodoRemove, TodoUpdate, TodosList, TodosPutBack } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import type { Todo } from "../todos";
 import { useAppStore } from "./app";
@@ -75,6 +75,11 @@ export async function removeTodo(id: string): Promise<void> {
     items: s.items.filter((t) => t.id !== id),
     selected: s.selected === id ? null : s.selected,
   }));
+}
+
+/** Undoes a delete: the to-dos as they were, each where `order` had it. */
+export async function putTodosBack(todos: Todo[], order: string[]): Promise<void> {
+  applySnapshot((await TodosPutBack(todos, order)) as Snapshot);
 }
 
 export function selectTodo(id: string | null): void {

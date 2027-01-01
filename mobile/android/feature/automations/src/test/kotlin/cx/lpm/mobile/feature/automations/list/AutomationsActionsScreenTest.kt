@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.automations.list
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -33,16 +36,19 @@ class AutomationsActionsScreenTest {
         statusTone = AutomationTone.Secondary
     )
 
-    private fun show(state: AutomationsUiState) = compose.setContent {
+    private fun show(state: AutomationsUiState) = showing { state }
+
+    private fun showing(state: () -> AutomationsUiState) = compose.setContent {
         LpmTheme {
             AutomationsScreen(
-                state = state,
+                state = state(),
                 refreshing = false,
                 onRefresh = {},
                 actions = AutomationsActions(
                     run = { events += "run ${it.id}" },
                     stop = { events += "stop ${it.id}" },
                     duplicate = { events += "duplicate ${it.id}" },
+                    skipNext = { job, skip -> events += "skip ${job.id} $skip" },
                     remove = { events += "remove ${it.id}" },
                     pauseAll = { events += "pause $it" },
                     resumeAll = { events += "resume" },
@@ -103,6 +109,19 @@ class AutomationsActionsScreenTest {
         pick("Duplicate")
         pick("Remove…")
         assertEquals(listOf("run nightly", "duplicate nightly", "remove nightly"), events)
+    }
+
+    @Test
+    fun aLongPressLeavesOutTheNextRunAndPutsItBack() {
+        var row by mutableStateOf(row(job()).copy(skip = AutomationSkipUi("Tomorrow 02:00", false)))
+        showing { AutomationsUiState(loaded = true, read = listOf(row)) }
+        pick("Skip next run")
+        row = row.copy(skip = AutomationSkipUi("Tomorrow 02:00", skipped = true))
+        compose.onNode(hasText("Nightly tests") and hasClickAction())
+            .performTouchInput { longClick() }
+        compose.onNodeWithText("Tomorrow 02:00").assertExists()
+        compose.onNodeWithText("Don't skip").performClick()
+        assertEquals(listOf("skip nightly true", "skip nightly false"), events)
     }
 
     @Test

@@ -20,6 +20,7 @@ import { peerAlias, usePeerState } from "../../../peer/usePeerState";
 import { JobRunRow } from "./JobRunRow";
 import { JobRunningRow } from "./JobRunningRow";
 import { JobHoldBanner } from "./JobHoldBanner";
+import { JobMemoryLine } from "./JobMemoryLine";
 import { JobOffBanner } from "./JobOffBanner";
 import { JobOnOffToggle } from "./JobOnOffToggle";
 import { JobAskCards } from "./JobAskCards";
@@ -31,6 +32,8 @@ import { askWaitingIn, holdsJob, waitingAsks } from "../../../jobAsk";
 import { jobThreadOpens } from "../../../jobCheck";
 import { copyHoldIn } from "../../../jobHolds";
 import { runningRunAsks } from "../../../jobLive";
+import { jobMemoryIn } from "../../../jobMemory";
+import { skipsLabel } from "../../../jobSkip";
 import { holdLabel, jobNext } from "../../../jobStanding";
 import { pausedUntil } from "../../../jobsPause";
 import { jobIn, liveRunsOf, liveRunsTitle, stopChoice } from "../../../jobLiveRuns";
@@ -103,6 +106,7 @@ export function JobMessages({
   const [reload, setReload] = useState(0);
   const now = useNow(job.running === true);
   const task = useJobTask(project, job);
+  const memory = jobMemoryIn(job, project);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,7 +172,7 @@ export function JobMessages({
       ? holdLabel(next)
       : next?.kind === "paused"
         ? `Paused ${pausedUntil(next)}`.trim()
-        : formatNextRun(job.nextFireAt);
+        : [skipsLabel(job), formatNextRun(job.nextFireAt)].filter(Boolean).join(" · ");
   const switchable = onPickProject !== undefined && targetsOfRow(job).length > 1;
   const scopeLabel = switchable ? `${targetsOfRow(job).length} projects` : projectLabel;
   const meta = [scopeLabel, machineLabel, scheduleText, nextRunText].filter(Boolean).join(" · ");
@@ -268,7 +272,11 @@ export function JobMessages({
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-6 pt-4"
       >
         {job.valid && !job.enabled && <JobOffBanner onTurnOn={() => onToggleEnabled(true)} />}
-        {task && <JobTaskBox key={job.id} task={task} style={{ zoom: zoom.zoom }} />}
+        {task && (
+          <JobTaskBox key={job.id} task={task} style={{ zoom: zoom.zoom }}>
+            {memory && <JobMemoryLine memory={memory} />}
+          </JobTaskBox>
+        )}
         {switchable && <JobProjectSwitch job={job} project={project} labelOf={labelOf} onPick={onPickProject!} />}
         {copyHold && <JobHoldBanner hold={copyHold} onOpenCopy={onOpenCopy} />}
         <JobAskCards asks={waiting} project={project} jobId={job.id} className="mb-4" style={{ zoom: zoom.zoom }} />

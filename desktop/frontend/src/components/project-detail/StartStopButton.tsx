@@ -16,8 +16,14 @@ interface StartStopButtonProps {
   onClick: () => void;
 }
 
+const WAITS = {
+  setup: "Start once this copy is set up",
+  folder: "Start once its folder is found",
+};
+
 // The header's main button. Hovering it names what starts or stops.
 export function StartStopButton({ project, run, disabled, menuOpen, hoverClassName, onClick }: StartStopButtonProps) {
+  const waits = startWaits(project);
   const startsProfile = run.kind === "start" ? startLabelProfile(project) : "";
   return (
     <Tooltip
@@ -27,8 +33,8 @@ export function StartStopButton({ project, run, disabled, menuOpen, hoverClassNa
       disabled={menuOpen}
       triggerClassName="inline-flex items-stretch"
       content={
-        startWaits(project) ? (
-          "Start once this copy is set up"
+        waits ? (
+          WAITS[waits]
         ) : (
           <span className="flex items-center gap-2">
             <span className="max-w-[320px] truncate">{headerRunText(run)}</span>

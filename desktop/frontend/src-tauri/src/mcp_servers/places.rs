@@ -18,6 +18,8 @@ pub struct Places {
     /// per-folder settings: as configured, with links resolved, and with
     /// forward slashes on Windows.
     pub keys: Vec<String>,
+    /// Whether an agent started in a folder would find a program by its name.
+    pub has_program: fn(&str, Option<&Path>) -> bool,
 }
 
 impl Places {
@@ -130,6 +132,7 @@ pub fn for_root(root: Option<PathBuf>) -> Places {
         codex_home: crate::agentdirs::codex_home().map(Path::to_path_buf),
         root,
         keys,
+        has_program: crate::startcheck::has_program,
     }
 }
 

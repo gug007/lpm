@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
-import { useReadAloudControls } from "../hooks/useReadAloudControls";
+import { STOP_HINT, useReadAloudControls } from "../hooks/useReadAloudControls";
 import { useTTSStore } from "../store/tts";
 import { useVoiceOffer, useVoiceOfferPlace } from "../store/voiceOffer";
 import { lastAtOrBefore } from "../tts/timedWords";
@@ -89,7 +89,7 @@ export function FileReadingPlayer({ file, name }: { file: FileReading; name: str
           <span className="flex-1 @md:hidden" />
           <ReadingClock className="ml-1 hidden text-[12px] text-[var(--text-muted)] @md:inline" />
           <TTSSpeedMenu className="shrink-0 rounded-full bg-[var(--bg-active)] px-2 py-0.5 text-[12px] font-medium tabular-nums text-[var(--text-primary)] transition-opacity hover:opacity-85 data-[open=true]:bg-[var(--text-primary)] data-[open=true]:text-[var(--bg-primary)]" />
-          <Tooltip content="Stop reading">
+          <Tooltip content={STOP_HINT}>
             <button type="button" aria-label="Stop reading" onClick={stop} className={QUIET}>
               <X size={14} aria-hidden="true" />
             </button>

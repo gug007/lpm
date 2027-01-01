@@ -20,8 +20,13 @@
     <string name="actions_zone_no_actions">No actions</string>
     <string name="actions_zone_layer">Layer</string>
 
+    <!-- A hidden answer in an action's form -->
+    <string name="actions_secret_show">Show %1$s</string>
+    <string name="actions_secret_hide">Hide %1$s</string>
+
     <!-- An action's popup -->
     <string name="popup_refresh">Refresh</string>
+    <string name="popup_find">Find on Page</string>
     <string name="popup_retry">Retry</string>
 
     <!-- A mini app's page that couldn't be made -->
@@ -88,7 +93,7 @@
     <string name="actions_editor_load_failed">Couldn\'t load action</string>
     <string name="actions_editor_delete">Delete action</string>
     <string name="actions_editor_delete_title">Delete this action?</string>
-    <string name="actions_editor_delete_message">Remove it from this project. This can\'t be undone.</string>
+    <string name="actions_editor_delete_message">Remove it from this project.</string>
     <string name="actions_editor_name">Name</string>
     <string name="actions_editor_label_optional">Label (optional)</string>
     <string name="actions_editor_emoji_optional">Emoji (optional)</string>

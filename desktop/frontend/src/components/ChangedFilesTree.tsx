@@ -46,6 +46,8 @@ interface ChangedFilesTreeProps {
   onDiscardFolder: (info: { name: string; paths: string[] }) => void;
   // Lines each file adds and removes, by path; null until counted.
   lineCounts?: ReadonlyMap<string, FileLines> | null;
+  // Files with edits in an open tab that aren't on disk.
+  unsaved?: ReadonlySet<string>;
 }
 
 export interface FileLines {
@@ -64,7 +66,7 @@ export interface RowHandlers {
 }
 
 export function ChangedFilesTree(props: ChangedFilesTreeProps) {
-  const { files, selected, partial = NONE, collapsed, expandedFile, diffContent, diffLoading, busy } = props;
+  const { files, selected, partial = NONE, unsaved = NONE, collapsed, expandedFile, diffContent, diffLoading, busy } = props;
   const tree = useMemo(() => buildTree(files), [files]);
   const counts = useMemo(() => selectedCounts(tree, selected), [tree, selected]);
   const inPart = useMemo(() => selectedCounts(tree, partial), [tree, partial]);
@@ -109,6 +111,7 @@ export function ChangedFilesTree(props: ChangedFilesTreeProps) {
           dir={flat ? parentDir(node.path) : null}
           lines={props.lineCounts?.get(node.path) ?? null}
           state={partial.has(node.path) ? "some" : selected.has(node.path) ? "all" : "none"}
+          unsaved={unsaved.has(node.path)}
           expanded={expanded}
           diffContent={expanded ? diffContent : ""}
           diffLoading={expanded && diffLoading}

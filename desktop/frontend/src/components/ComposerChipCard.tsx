@@ -5,9 +5,9 @@ import { useAnchoredPosition } from "../hooks/useAnchoredPosition";
 import { useDismissOnEscape } from "../hooks/useDismissOnEscape";
 import { useOutsideClick } from "../hooks/useOutsideClick";
 import { toast } from "../notifications/toast";
-import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
 import { ComposerChipDetails } from "./ComposerChipDetails";
+import { ComposerChipFiles } from "./ComposerChipFiles";
 import {
   lastCommandOf,
   readCommit,
@@ -45,7 +45,6 @@ interface ComposerChipCardProps {
 }
 
 const OPTION = "flex items-center gap-2 text-[12px] text-[var(--text-secondary)]";
-const FILE_OPTION = "flex items-center gap-2 font-mono text-[11.5px] text-[var(--text-secondary)]";
 const TERMINAL_LINES = [20, 40, 200];
 const LAST_COMMAND = "command";
 const SERVICE_LINES = [40, 120, 200];
@@ -156,28 +155,17 @@ export function ComposerChipCard({ text, spec, anchor, env, onReplace, onShowAsT
         );
         break;
       }
-      const parsed = diffFiles(body).map((f) => f.path);
+      const files = source.fileLines ?? diffFiles(body);
+      const parsed = files.map((f) => f.path);
       const all = source.allFiles ?? parsed;
       const picked = new Set(source.files ?? parsed);
       const toggle = (path: string) => {
         const next = all.filter((p) => (p === path ? !picked.has(p) : picked.has(p)));
         if (next.length === 0) return;
-        void run(() => readDiff(env, spec, next, all));
+        void run(() => readDiff(env, spec, next, all, files));
       };
-      options = (
-        <div className="flex max-h-[200px] flex-col gap-1 overflow-auto">
-          {all.map((path) => (
-            <label key={path} className={FILE_OPTION}>
-              <input type="checkbox" checked={picked.has(path)} disabled={busy} onChange={() => toggle(path)} />
-              <span className="min-w-0 truncate">{path}</span>
-            </label>
-          ))}
-          <div className="text-[11px] text-[var(--text-muted)]">
-            {picked.size} of {plural(all.length, "file")} go along
-          </div>
-        </div>
-      );
-      captureAgain(() => readDiff(env, spec, [...picked], all));
+      options = <ComposerChipFiles paths={all} picked={picked} files={files} busy={busy} onToggle={toggle} />;
+      captureAgain(() => readDiff(env, spec, [...picked], all, files));
       break;
     }
     case "commit": {

@@ -63,7 +63,7 @@ export function TodosView() {
           <div className={`flex flex-[1_0_auto] flex-col gap-3 ${GLOBAL_COLUMN}`}>
             <TodoChips todos={items} scope={scope} onScope={setScope} projectOrder={projectOrder} projectLabel={label} />
             <TodoAddRow
-              key={addFor}
+              keepsDraft
               project={addFor}
               picker={picker}
               placeholder="What needs doing?"

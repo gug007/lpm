@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoResult
 import org.junit.Assert.assertEquals
@@ -91,6 +92,14 @@ class TodoFrameTest {
         assertEquals(
             """{"t":"todoAdd","project":"web","text":"x","nextOn":"2026-12-29"}""",
             Wire.todoAdd("web", "x", nextOn = "2026-12-29")
+        )
+        assertEquals(
+            """{"t":"todoAdd","project":"web","text":"x","pictures":[{"hash":"a","mimeType":"image/png"}]}""",
+            Wire.todoAdd(
+                "web",
+                "x",
+                pictures = listOf(NoteAttachment("a", "a.png", 1, "image/png"))
+            )
         )
         assertEquals(
             """{"t":"todoUpdate","id":"a","status":"done"}""",

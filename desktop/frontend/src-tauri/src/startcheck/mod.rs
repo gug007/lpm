@@ -14,6 +14,8 @@ mod ports;
 pub(crate) mod socket;
 mod tools;
 
+pub(crate) use tools::has_program;
+
 #[cfg(test)]
 mod install_tests;
 #[cfg(test)]

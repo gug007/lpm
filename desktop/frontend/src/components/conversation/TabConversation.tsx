@@ -7,6 +7,7 @@ import { heldFromAgent } from "../../conversation/heldFromAgent";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { useAppStore } from "../../store/app";
 import { useComposerStore } from "../../store/composer";
+import type { AICLI } from "../../types";
 import { formatQuote } from "../composerQuote";
 import { learnChatShell } from "../terminal/learnShellPrompt";
 import { ConversationView } from "./ConversationView";
@@ -40,6 +41,8 @@ interface TabConversationProps {
   onForkCopy: (paneId: string, terminalId: string, label: string, at?: string) => void;
   /** Moves a Claude tab to another account; absent where that isn't possible. */
   onSwitchAccount?: (terminalId: string, account: string, label: string) => void;
+  /** Hands the conversation to another agent; absent where that isn't possible. */
+  onContinueIn?: (terminalId: string, agent: AICLI) => void;
   /** The project's name as shown, which a search across its conversations is named for. */
   projectLabel: string;
   /** Opens another of the project's conversations, at the words it was found by. */
@@ -77,6 +80,7 @@ export function TabConversation({
   onFork,
   onForkCopy,
   onSwitchAccount,
+  onContinueIn,
   projectLabel,
   onOpenChat,
   forks,
@@ -84,10 +88,11 @@ export function TabConversation({
 }: TabConversationProps) {
   // Read when used, so a pane drawn again with new callbacks or a retitled tab
   // doesn't draw every answer again.
-  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd, startCmd });
-  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd, startCmd };
+  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onContinueIn, onOpenChat, session, status, launchCmd, startCmd });
+  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onContinueIn, onOpenChat, session, status, launchCmd, startCmd };
   useEffect(() => void learnChatShell(terminalId), [terminalId]);
   const canOpenChats = !!onOpenChat;
+  const canHandOver = !!onContinueIn;
   const movable = !!onSwitchAccount && session.provider === "claude";
   // Only Claude's conversation can be cut at a message; a Codex fork takes it whole.
   const forksAt = canFork && session.provider === "claude";
@@ -122,13 +127,14 @@ export function TabConversation({
       accounts: movable
         ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
         : undefined,
+      continueIn: canHandOver ? (agent) => latest.current.onContinueIn?.(terminalId, agent) : undefined,
       chats: canOpenChats
         ? { label: projectLabel, open: (...picked) => latest.current.onOpenChat?.(...picked) }
         : undefined,
       openTab: (id) => useAppStore.getState().focusProjectTerminal(projectName, id),
       recent,
     };
-  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, forksAt, canForkCopy, movable, canOpenChats, projectLabel, recent]);
+  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, forksAt, canForkCopy, movable, canHandOver, canOpenChats, projectLabel, recent]);
 
   const { provider, sessionId } = session;
   const shown = useMemo(() => ({ provider, sessionId, forkedFrom }), [provider, sessionId, forkedFrom]);

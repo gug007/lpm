@@ -75,7 +75,7 @@ export const SEEN_SHOWN_MAX = 10;
 export interface Settings {
   theme: Theme;
   browserTheme?: "light" | "dark"; // unset = follow the app theme
-  // How big lpm draws its own pages, as a zoom (0.9–1.25); unset is 100%.
+  // How big lpm draws its own pages, as a zoom (0.9–1.5); unset is 100%.
   // This computer's alone: a paired one never shares it (peersettings.rs).
   interfaceSize?: number;
 
@@ -125,6 +125,10 @@ export interface Settings {
   terminalShell?: string;
   // Terminals run in the terminal host and outlive lpm (termkeep.rs); unset is on.
   keepTerminalsRunning?: boolean;
+  // Quitting lpm stops the services too (lifecycle.rs); unset is off.
+  stopServicesOnQuit?: boolean;
+  // What an export last took along (configExport.ts), on this computer only.
+  exportIncludes?: string[];
   editorFontSize?: number;
   windowWidth?: number;
   windowHeight?: number;
@@ -362,6 +366,8 @@ function normalize(s: main.Settings): Settings {
     terminalCmdLineKeys: s.terminalCmdLineKeys,
     terminalShell: s.terminalShell || undefined,
     keepTerminalsRunning: s.keepTerminalsRunning,
+    stopServicesOnQuit: s.stopServicesOnQuit === true || undefined,
+    exportIncludes: Array.isArray(s.exportIncludes) ? s.exportIncludes : undefined,
     editorFontSize: s.editorFontSize,
     windowWidth: s.windowWidth,
     windowHeight: s.windowHeight,

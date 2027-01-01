@@ -31,6 +31,12 @@ export function reviewHover(review: PrReview): string {
   return [lines[review.state] || reviewLabel(review), ...others].filter(Boolean).join("\n");
 }
 
+/** Who decided it, for a row that says only what was decided. */
+export function verdictHover({ state, approvedBy, changesBy }: PrReview): string {
+  if (state === "approved") return named("Approved by", approvedBy);
+  return state === "changes" && changesBy?.length ? `${changesBy.join(", ")} asked for changes` : "";
+}
+
 function named(lead: string, who: readonly string[] | undefined): string {
   return who?.length ? `${lead} ${who.join(", ")}` : "";
 }

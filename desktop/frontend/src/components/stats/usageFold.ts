@@ -1,5 +1,7 @@
 import type { DailyModelUsage, DailyProjectUsage, DailyUsage, TokenUsage } from "../../types";
 
+export type StatsTool = "claude" | "codex";
+
 export function emptyTokens(): TokenUsage {
   return {
     inputTokens: 0,
@@ -82,6 +84,21 @@ export function foldDays(days: DailyUsage[]): DailyUsage {
   const folded = emptyDay(days[0]?.date ?? "");
   for (const day of days) addDay(folded, day);
   return folded;
+}
+
+/** The day as if only one of the agents had run; its per-project rows too, when it has them. */
+export function onlyTool(day: DailyUsage, tool: StatsTool): DailyUsage {
+  const ofTool = (row: { provider: string }) => row.provider === tool;
+  const claudeTokens = tool === "claude" ? day.claudeTokens : 0;
+  const codexTokens = tool === "codex" ? day.codexTokens : 0;
+  return {
+    date: day.date,
+    claudeTokens,
+    codexTokens,
+    totalTokens: claudeTokens + codexTokens,
+    models: (day.models ?? []).filter(ofTool),
+    projects: day.projects?.filter(ofTool),
+  };
 }
 
 /** The day as if only the projects `counts` picks had run. */

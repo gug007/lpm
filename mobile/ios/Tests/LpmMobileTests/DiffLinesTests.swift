@@ -8,6 +8,16 @@ final class DiffLinesTests: XCTestCase {
             .map { "\($0.oldNumber.map(String.init) ?? "-")|\($0.newNumber.map(String.init) ?? "-")|\($0.text)" }
     }
 
+    func testTheFirstChangedLineIsWhereAFileOpens() {
+        let at = { (lines: [String]) in ParsedDiff.firstChangedLine(lines.joined(separator: "\n")) }
+        XCTAssertEqual(at(["@@ -79,4 +79,4 @@", " a", " b", "-old", "+new", " c"]), 81)
+        XCTAssertEqual(at(["@@ -79,2 +79,3 @@", " a", " b", "+new"]), 81)
+        XCTAssertEqual(at(["@@ -5,2 +5,3 @@", " a", "+b", " c", "@@ -90,1 +91,1 @@", "-x", "+y"]), 6)
+        XCTAssertEqual(at(["@@ -0,0 +1,2 @@", "+a", "+b"]), 0)
+        XCTAssertEqual(at(["@@", "-a", "+b"]), 0)
+        XCTAssertEqual(at([""]), 0)
+    }
+
     /// A removed SQL or Lua comment reads `--- …`, and an added `++ …` reads `+++ …`.
     func testCodeThatLooksLikeAFileHeaderKeepsItsLine() {
         XCTAssertEqual(

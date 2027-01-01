@@ -54,8 +54,9 @@ struct ActionInputsSheet: View {
                             .pickerStyle(.inline)
                             .labelsHidden()
                         } else if input.isSecret {
-                            SecureField(input.placeholder.isEmpty ? input.label : input.placeholder,
-                                        text: binding(for: input))
+                            SecretInputField(label: input.label,
+                                             placeholder: input.placeholder.isEmpty ? input.label : input.placeholder,
+                                             text: binding(for: input))
                         } else {
                             TextField(input.placeholder.isEmpty ? input.label : input.placeholder,
                                       text: binding(for: input), axis: .vertical)

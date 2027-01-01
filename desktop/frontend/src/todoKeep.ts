@@ -24,14 +24,16 @@ export function todoKeptToast(todo: Todo, title: string): void {
   toast.success(title, { action: { label: "Open", onClick: () => openTodosView(todo.id) } });
 }
 
-/** Keeps words of a tab's chat as a to-do of its project; false when it
+export const todoNotSaved = (e: unknown) => toast.error(`${TODO_NOT_SAVED}: ${errorText(e)}`);
+
+/** Keeps words of a tab's chat, or a note, as a to-do of its project; false when it
  *  couldn't. */
 export async function keepWordsAsTodo(projectName: string, words: string): Promise<boolean> {
   try {
     todoKeptToast(await keepAsTodo(projectName, words), `Saved to ${todoListName(projectName)}`);
     return true;
   } catch (e) {
-    toast.error(`${TODO_NOT_SAVED}: ${errorText(e)}`);
+    todoNotSaved(e);
     return false;
   }
 }

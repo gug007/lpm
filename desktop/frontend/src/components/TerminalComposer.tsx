@@ -160,6 +160,7 @@ import type { AgentTab } from "../agentMentions";
 import { type Captured, type ChipSpec } from "./composerChips";
 import {
   captureGit,
+  noteBlock,
   pasteChip,
   quoteChip,
   referenceChip,
@@ -2396,6 +2397,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     if (item.kind === "diff" || item.kind === "branch-diff" || item.kind === "commit" || item.kind === "pr" || item.kind === "issue") {
       loadPick(editor, (spot) => insertGitMention(editor, item, spot));
+      return;
+    }
+    if (item.kind === "note") {
+      injectCaptured(editor, noteBlock(item));
       return;
     }
     const reference = referenceChip(item, slashCli);

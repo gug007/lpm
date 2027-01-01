@@ -32,6 +32,11 @@ fun LpmClient.pauseJobs(until: Long?) = send(Wire.pauseJobs(until))
 
 fun LpmClient.resumeJobs() = send(Wire.resumeJobs())
 
+fun LpmClient.mailPreview(project: String, jobId: String) = send(Wire.mailPreview(project, jobId))
+
+fun LpmClient.skipJobRun(project: String, jobId: String, skip: Boolean, seen: Long?) =
+    send(Wire.skipJobRun(project, jobId, skip, seen))
+
 fun LpmClient.setJobEnabled(project: String, jobId: String, enabled: Boolean) =
     send(Wire.setJobEnabled(project, jobId, enabled))
 
@@ -96,8 +101,13 @@ fun LpmClient.requestServiceBody(project: String, key: String) =
 
 fun LpmClient.requestActionBody(project: String, key: String) = send(Wire.actionBody(project, key))
 
-fun LpmClient.saveService(project: String, key: String, payload: JsonObject, previousKey: String?) =
-    send(Wire.saveService(project, key, payload, previousKey))
+fun LpmClient.saveService(
+    project: String,
+    key: String,
+    payload: JsonObject,
+    previousKey: String?,
+    profiles: List<String>?
+) = send(Wire.saveService(project, key, payload, previousKey, profiles))
 
 fun LpmClient.deleteService(project: String, key: String) = send(Wire.deleteService(project, key))
 
@@ -172,6 +182,9 @@ fun LpmClient.notesSearch(project: String, query: String, limit: Int) =
 
 fun LpmClient.notesSearchOthers(project: String, query: String, limit: Int) =
     send(Wire.notesSearchOthers(project, query, limit))
+
+fun LpmClient.notesMentions(project: String, query: String, limit: Int, reqId: String) =
+    send(Wire.notesMentions(project, query, limit, reqId))
 
 fun LpmClient.requestNotesAttachment(project: String, hash: String) =
     send(Wire.notesAttachment(project, hash))

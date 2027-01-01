@@ -5,7 +5,7 @@
 // what is no longer true. Each status banner is remembered with the status it
 // announced; on every status change of its project, one whose status is gone
 // from its tab is withdrawn. A banner is found again by its title and body
-// together: the body alone ("Needs your approval.") is the same for every tab.
+// together: the body alone ("Needs you.") can be the same for several tabs.
 //
 // macOS only: there the app can read back what it delivered. The notification
 // plugin keeps no handle on Windows or Linux, so banners there stay as before.
@@ -40,6 +40,15 @@ pub fn record(project: &str, pane: &str, value: &str, banner: &Banner) {
         title: banner.title.clone(),
         body: banner.body.clone(),
     });
+}
+
+/// Whether `pane` still shows `value`. True when the tab isn't known.
+pub fn stands(app: &AppHandle, project: &str, pane: &str, value: &str) -> bool {
+    let entries = app.state::<Arc<StatusStore>>().list(project);
+    pane.is_empty()
+        || entries
+            .iter()
+            .any(|e| e.pane_id == pane && e.value == value)
 }
 
 /// Check the project's banners on every status change, wherever it came from.

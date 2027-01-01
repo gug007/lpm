@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.automations
 
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
@@ -14,7 +15,11 @@ import kotlinx.serialization.json.JsonObject
 /** A session in Demo Mode with the sample Mac's first answers in. */
 fun TestScope.demoSession(): TestSession = TestSession(
     this,
-    setOf(SessionStore.Factory(::AutomationsStore), SessionStore.Factory(::AgentLaunchStore))
+    setOf(
+        SessionStore.Factory(::AutomationsStore),
+        SessionStore.Factory(::AgentLaunchStore),
+        SessionStore.Factory(::LpmCommandsStore)
+    )
 ).apply {
     enterDemo()
     settle()

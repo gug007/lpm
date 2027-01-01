@@ -60,6 +60,8 @@ import { CommitAmendToggle } from "./CommitAmendToggle";
 import { commitChecked } from "../commitHook";
 import { useCommitHookFailure } from "../hooks/useCommitHookFailure";
 import { CommitHookPanel } from "./CommitHookPanel";
+import { useUnsavedInCommit } from "../hooks/useUnsavedInCommit";
+import { CommitUnsavedNote } from "./CommitUnsavedNote";
 
 type ChangedFile = main.ChangedFile;
 
@@ -118,6 +120,7 @@ export function CommitModal({
   const lineCounts = useSelectedLineCounts(projectPath, files, selected, picks);
   const selectedLines = lineCounts.selected;
   const secrets = useSecretCheck(projectPath, open, selected);
+  const unsaved = useUnsavedInCommit(open, projectPath, files, selected, refreshFiles);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const amend = useCommitAmend(open, lastCommit, message, setMessage);
   const hook = useCommitHookFailure(open, projectName);
@@ -305,13 +308,15 @@ export function CommitModal({
     !busy &&
     !secrets.checking &&
     !generating &&
+    !unsaved.saving &&
     message.trim().length > 0 &&
     (selected.size > 0 || amend.on);
 
   const canAutoCommit =
-    !busy && !secrets.checking && autoGenerate && ai.anyAvailable && selected.size > 0;
+    !busy && !secrets.checking && !unsaved.saving && autoGenerate && ai.anyAvailable && selected.size > 0;
 
-  const canSplit = !busy && !secrets.checking && !generating && ai.anyAvailable && selected.size >= 2;
+  const canSplit =
+    !busy && !secrets.checking && !generating && !unsaved.saving && ai.anyAvailable && selected.size >= 2;
 
   const splitIntoCommits = async (checked = false) => {
     setCommitMenuOpen(false);
@@ -682,10 +687,17 @@ export function CommitModal({
                     onDiscardFile={(path) => askDiscard(path, false, [path])}
                     onDiscardFolder={({ name, paths }) => askDiscard(name, true, paths)}
                     lineCounts={lineCounts.byPath}
+                    unsaved={unsaved.unsaved}
                   />
                 )}
               </div>
             </div>
+
+            <CommitUnsavedNote
+              paths={unsaved.paths}
+              disabled={!!busy || unsaved.saving}
+              onSave={() => void unsaved.save(closeModal)}
+            />
 
             <div ref={stoppedRef} className="flex flex-col gap-4 empty:hidden">
               <SecretFindingsPanel

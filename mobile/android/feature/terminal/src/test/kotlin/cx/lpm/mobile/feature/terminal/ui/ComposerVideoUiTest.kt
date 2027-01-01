@@ -127,7 +127,7 @@ class ComposerVideoUiTest {
     @Test
     fun `the tray offers a video answer right after the rewrite`() {
         tray(video(on = false))
-        assertTrue(top("Rewrite with AI") < top("Answer as a video"))
+        assertTrue(top("Refine with AI") < top("Answer as a video"))
         assertTrue(top("Answer as a video") < top("Memory"))
         compose.onNodeWithText("Answer as a video").performClick()
         assertEquals(listOf("toggle Video"), events)
@@ -166,7 +166,7 @@ class ComposerVideoUiTest {
     @Test
     fun `the tray says nothing of video where the agent can't make one`() {
         tray(null)
-        compose.onNodeWithText("Rewrite with AI").assertExists()
+        compose.onNodeWithText("Refine with AI").assertExists()
         compose.onNodeWithText("Answer as a video").assertDoesNotExist()
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,8 @@ import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.ui.codeGround
+import cx.lpm.mobile.core.ui.diff.firstChangedLine
+import cx.lpm.mobile.core.ui.rememberRiskTint
 import cx.lpm.mobile.feature.terminal.R
 
 internal const val FOLDED_OUTPUT_LINES = 24
@@ -58,7 +61,8 @@ internal fun foldedAway(part: ConversationPart): Int =
  * [tail], a command's output, it shows its last lines instead, where it says how it went.
  * [ext] is the file's extension, for the full screen diff's syntax colours. One that came
  * cut says how much is missing at that side, and [rest] reads it. [titled], what it's under
- * already says what it is, so its label goes and Copy sits in its box.
+ * already says what it is, so its label goes and Copy sits in its box. [command], it's one
+ * the agent asks to run.
  */
 @Composable
 internal fun ConversationPartView(
@@ -70,7 +74,8 @@ internal fun ConversationPartView(
     file: ConversationDiffFile? = null,
     onOpenPath: (String) -> Unit = {},
     rest: ConversationPartRest? = null,
-    titled: Boolean = false
+    titled: Boolean = false,
+    command: Boolean = false
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
     val load = rememberPartLoad()
@@ -108,7 +113,8 @@ internal fun ConversationPartView(
         if (part.style == ConversationPart.Style.Markdown) {
             MarkdownText(part.text)
         } else {
-            PartBox(part.style, shown, folds, tail, file, wraps, onOpenPath) {
+            val text = if (command) rememberRiskTint(shown) else AnnotatedString(shown)
+            PartBox(part.style, text, folds, tail, file, wraps, onOpenPath) {
                 if (bare && part.label.isNotEmpty()) {
                     PartCopy(part, load, rest, Modifier.padding(top = 2.dp, end = 2.dp))
                 }
@@ -194,7 +200,7 @@ private fun ShowAll(lines: Int, hidden: Int?, tail: Boolean, onClick: () -> Unit
 @Composable
 private fun PartBox(
     style: ConversationPart.Style,
-    shown: String,
+    shown: AnnotatedString,
     folds: Boolean,
     tail: Boolean,
     file: ConversationDiffFile?,
@@ -212,12 +218,14 @@ private fun PartBox(
             .background(colors.codeGround, shape)
     ) {
         if (file != null) {
-            ConversationDiffHeader(file, onOpenPath, wraps = wraps)
+            ConversationDiffHeader(file, onOpenPath, wraps = wraps, changedAt = {
+                if (style == ConversationPart.Style.Diff) firstChangedLine(shown.text) else 0
+            })
             ConversationHairline()
         }
         Row {
             if (style == ConversationPart.Style.Diff) {
-                ConversationFoldedDiff(shown, Modifier.weight(1f))
+                ConversationFoldedDiff(shown.text, Modifier.weight(1f))
             } else {
                 SelectionContainer(Modifier.weight(1f)) {
                     Text(

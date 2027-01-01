@@ -82,6 +82,8 @@ function seed(): Todo[] {
     todo("t9", "docs-site", "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.", now - 4 * DAY, "todo", "", 6, isoDate(new Date(now + 18 * DAY))),
     todo("t7", "", "Try Postgres 18 async I/O on staging\nMeasure query latency before and after.", now - 2 * HOUR, "todo", "", 2),
     { ...todo("t8", "ml-pipeline", TOKENIZER_TODO, now - 6 * DAY, "done", "claude"), tab: "ml-pipeline|gone", session: TOKENIZER_CHAT },
+    todo("t11", "saas-app", "Read plan prices from Stripe\nThe Plans page had them written in.", now - 10 * DAY, "done", "claude"),
+    todo("t12", "docs-site", "Write the quick start", now - 16 * DAY, "done", "codex"),
     todo("t10", "docs-site", "Regenerate the API reference docs from the current routes\nThe routes moved to header auth and gained webhooks. Bring every API page up to date.", now - DAY, "review", "claude"),
   ];
 }
@@ -180,6 +182,20 @@ export const todoCommands: CommandMap = {
     };
     const at = before ? anchor(before) : after ? anchor(after) + 1 : ids.length;
     ids.splice(at, 0, String(id));
+    setOrder(ids);
+    return changed(() => ({ rev, items: structuredClone(list()) }));
+  },
+  todos_put_back: ({ todos, order }) => {
+    const was = (order ?? []) as string[];
+    const back = ((todos ?? []) as Todo[]).filter((t) => !list().some((x) => x.id === t.id));
+    const ids = orderedIds();
+    for (const t of [...back].sort((a, b) => was.indexOf(b.id) - was.indexOf(a.id))) {
+      const at = was.indexOf(t.id);
+      const next = at < 0 ? undefined : was.slice(at + 1).find((id) => ids.includes(id));
+      const prev = at < 0 ? undefined : was.slice(0, at).findLast((id) => ids.includes(id));
+      ids.splice(next ? ids.indexOf(next) : prev ? ids.indexOf(prev) + 1 : 0, 0, t.id);
+    }
+    items = [...list(), ...structuredClone(back)];
     setOrder(ids);
     return changed(() => ({ rev, items: structuredClone(list()) }));
   },

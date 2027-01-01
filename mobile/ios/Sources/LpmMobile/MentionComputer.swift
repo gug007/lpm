@@ -46,7 +46,7 @@ extension Array where Element == MentionComputer {
     /// or computer name holds it, ignoring case. A computer left with no place drops out.
     func matching(_ fragment: String) -> [MentionComputer] {
         compactMap { computer in
-            let places = fragment.isEmpty || computer.name.localizedCaseInsensitiveContains(fragment)
+            let places = fragment.isEmpty || MentionWord.computers.matches(fragment) || computer.name.localizedCaseInsensitiveContains(fragment)
                 ? computer.places
                 : computer.places.filter {
                     $0.label.localizedCaseInsensitiveContains(fragment)

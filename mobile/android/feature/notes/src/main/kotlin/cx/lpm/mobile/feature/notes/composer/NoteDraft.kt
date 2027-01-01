@@ -10,6 +10,8 @@ data class NoteDraft(
     val pending: List<PendingNoteAttachment> = emptyList(),
     /** A file refused for its size, shown in a toast. */
     val warning: String? = null,
+    /** Whose to-dos a note of the chat was just saved to, shown in a toast. */
+    val savedTo: String? = null,
     /** What the note being sent took from here: its text, and its files in order. */
     val sentText: String = "",
     val sentFiles: List<Long> = emptyList()

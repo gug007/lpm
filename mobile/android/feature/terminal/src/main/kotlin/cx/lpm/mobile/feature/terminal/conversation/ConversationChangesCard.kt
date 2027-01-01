@@ -104,7 +104,7 @@ internal fun ConversationChangesCard(
                         else -> opened = opened + file.path
                     }
                 },
-                onOpen = { actions.onOpenPath(file.path) },
+                onOpen = openChangedFile(file, actions),
                 undo = if (undo != null && !file.undone && actions.onUndoFile != null) {
                     {
                         ConversationUndoFileButton(

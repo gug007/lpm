@@ -204,6 +204,14 @@ export const notesCommands: CommandMap = {
     return null;
   },
   notes_search: ({ project, query, limit }) => found(String(project), String(query)).slice(0, Number(limit || 50)),
+  notes_mentions: ({ project, query, limit }) => {
+    const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+    return chatsOf(String(project))
+      .flatMap((chat) => messagesOf(chat.id).map(({ id, ts, text }) => ({ id, chatTitle: chat.title, ts, text })))
+      .filter(({ text }) => text.trim() && words.every((word) => text.toLowerCase().includes(word)))
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, Number(limit));
+  },
   notes_search_others: ({ project, query, limit }) =>
     [...projects.values()]
       .filter((p) => !p.parentName && p.name !== originalName(String(project)))

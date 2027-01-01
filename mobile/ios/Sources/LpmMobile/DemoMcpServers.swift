@@ -50,6 +50,8 @@ extension DemoWorld {
 /// here. The desktop demo's commands/mcpServers.ts.
 extension DemoServer {
     private static let mcpVerbs = ["mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled"]
+    /// The programs the sample Mac has.
+    private static let installed = ["npx", "node", "npm", "bunx", "docker", "python3"]
     private static let secretKey = "key|token|secret|pass|auth"
 
     func registerMcpServerHandlers() {
@@ -146,8 +148,13 @@ extension DemoServer {
         let literal = (s.env + s.headers).first { k, v in
             v.literal && k.range(of: Self.secretKey, options: [.regularExpression, .caseInsensitive]) != nil
         }
-        let problem = !s.everyAccount
-            ? ["kind": "accounts", "text": "Only in some of your Claude Code accounts. Save it to add it to all of them."]
+        let program = s.command.split(separator: " ").first.map(String.init) ?? ""
+        let missing = s.transport == "stdio" && !program.isEmpty && !Self.installed.contains(program)
+            && s.agents.contains { mcpOn(p, s, $0) }
+        let problem = missing
+            ? ["kind": "missing", "program": program,
+               "text": "\(program) isn't installed, so no agent can start this server. Install it, or change the command."]
+            : !s.everyAccount ? ["kind": "accounts", "text": "Only in some of your Claude Code accounts. Save it to add it to all of them."]
             : literal.map { ["kind": "secret", "text": "\($0.0) is written in the file as plain text."] }
         return [
             "key": "\(s.group):\(s.name)", "name": s.name, "group": s.group, "transport": s.transport,

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {}, EventsEmit: () => {} }));
 
 import { useAppStore } from "../store/app";
+import { useTerminalCommands, type TerminalCommandState } from "../store/terminalCommands";
 import type { TabSwitchRow } from "../tabSwitcher";
 import type { ProjectInfo, StatusEntry } from "../types";
 import { TabSwitcherRow } from "./TabSwitcherRow";
@@ -53,4 +54,34 @@ it("shows no state for a shell, nor for a tab whose project isn't open yet", () 
   expect(container.textContent).toBe("Terminal 1api");
   show({});
   expect(container.textContent).toBe("Claudeapi");
+});
+
+it("counts a running command on while it's open", () => {
+  project([]);
+  useTerminalCommands.setState({ byId: { "api-2": { running: { command: "make", since: Date.now() - 1_000, named: true } } } });
+  show({ terminalId: "api-2", label: "make" });
+  expect(container.textContent).toContain("1s");
+  act(() => void vi.advanceTimersByTime(3_000));
+  expect(container.textContent).toContain("4s");
+});
+
+it("says what a shell runs or last ran, and how that went", () => {
+  const shell = (state: TerminalCommandState, label = "Terminal 2") => {
+    act(() => useTerminalCommands.setState({ byId: { "api-2": state } }));
+    show({ terminalId: "api-2", label });
+    return container.textContent;
+  };
+  const mark = () => container.querySelector("[aria-label]")?.getAttribute("aria-label");
+  project([]);
+  const now = Date.now();
+  const seed = "psql auth_dev -f seed.sql";
+  expect(shell({ last: { command: seed, code: 0, ms: 25_000, at: now - 305_000 } })).toBe(`Terminal 2api·${seed}5m`);
+  expect(mark()).toBe("Last command passed");
+  shell({ last: { command: seed, code: 1, ms: 25_000, at: now } });
+  expect(mark()).toBe("Last command failed");
+  const tests = { command: "go test ./...", since: now - 62_000, named: true };
+  expect(shell({ running: tests }, "go test ./...")).toBe("go test ./...api1m");
+  expect(mark()).toBe("Running a command");
+  expect(shell({ last: { command: "claude --resume", code: 0, ms: 9_000, at: now } })).toBe("Terminal 2api");
+  expect(shell({})).toBe("Terminal 2api");
 });

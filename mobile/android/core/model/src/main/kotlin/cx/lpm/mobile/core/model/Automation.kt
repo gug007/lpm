@@ -73,6 +73,8 @@ data class AutomationJob(
     val lastVerified: Boolean? = null,
     val lastVerifyCommand: String = "",
     val nextFireAt: Long?,
+    /** The one run left out while it stays on: when it was due, ahead or gone by. */
+    val skips: Long? = null,
     val running: Boolean,
     val runningSince: Long?,
     /**
@@ -124,7 +126,9 @@ data class AutomationJob(
     /** Every automation is paused; this one starts again with the rest. */
     val paused: AutomationsPause? = null,
     /** Where the [unread] runs landed, by project. Null when the Mac only adds them up. */
-    val unreadIn: Map<String, Int>? = null
+    val unreadIn: Map<String, Int>? = null,
+    /** Null when its runs keep none, and from older Macs. */
+    val memory: AutomationMemory? = null
 ) {
     val key: String get() = runProject + "\n" + id
     val displayName: String get() = label.ifEmpty { id }
@@ -205,6 +209,7 @@ data class AutomationJob(
                 lastVerified = o.bool("lastVerified"),
                 lastVerifyCommand = o.string("lastVerifyCommand").orEmpty(),
                 nextFireAt = o.long("nextFireAt"),
+                skips = o.long("skips"),
                 running = o.bool("running") ?: false,
                 runningSince = o.long("runningSince"),
                 runningStep = o.string("runningStep").orEmpty(),
@@ -234,7 +239,8 @@ data class AutomationJob(
                 paused = AutomationsPause.parse(o.obj("paused")),
                 unreadIn = o.objects("unreadIn")
                     ?.groupingBy { it.string("project").orEmpty() }
-                    ?.fold(0) { sum, row -> sum + (row.int("count") ?: 0) }
+                    ?.fold(0) { sum, row -> sum + (row.int("count") ?: 0) },
+                memory = AutomationMemory.parse(o.obj("memory"))
             )
         }
     }

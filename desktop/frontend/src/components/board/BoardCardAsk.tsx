@@ -1,8 +1,10 @@
 import type { AgentDialog } from "../../agentDialog";
 import { useAgentAnswer } from "../../hooks/useAgentAnswer";
+import { useAskSummary } from "../../hooks/useAskSummary";
 import { AgentAskAbout } from "../AgentAskAbout";
 import { AgentAskOptions } from "../AgentAskOptions";
 import { AgentAskStep } from "../AgentAskStep";
+import { CommandRiskLine } from "../CommandRiskLine";
 import { ConversationAskFolded } from "../conversation/ConversationAskFolded";
 import { choiceClass } from "./boardChoice";
 
@@ -19,6 +21,7 @@ interface BoardCardAskProps {
  *  MCP server's form is filled in from its chat. */
 export function BoardCardAsk({ terminalId, since, dialog, onOpen }: BoardCardAskProps) {
   const { answer, waiting, stuck } = useAgentAnswer(terminalId, dialog, onOpen, since);
+  const { command } = useAskSummary("", dialog);
   return (
     <div className="flex flex-col gap-1.5 border-t border-[var(--border)] px-3 py-2">
       <AgentAskStep tabs={dialog.tabs} />
@@ -28,7 +31,8 @@ export function BoardCardAsk({ terminalId, since, dialog, onOpen }: BoardCardAsk
           {dialog.question}
         </div>
       )}
-      <AgentAskAbout dialog={dialog} height="max-h-40" />
+      <AgentAskAbout dialog={dialog} command={command} height="max-h-40" />
+      <CommandRiskLine command={command} compact />
       <div className="flex flex-wrap gap-1" role="group" aria-label="Answers" onClick={(e) => e.stopPropagation()}>
         {dialog.mcpForm && (
           <button type="button" onClick={onOpen} className={choiceClass(true)}>

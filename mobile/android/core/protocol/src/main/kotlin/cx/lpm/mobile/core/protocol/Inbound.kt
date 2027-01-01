@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
+import cx.lpm.mobile.core.model.AutomationMail
 import cx.lpm.mobile.core.model.BackgroundRunSummary
 import cx.lpm.mobile.core.model.ChatModel
 import cx.lpm.mobile.core.model.ChatSearchPage
@@ -57,6 +58,7 @@ import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.MemorySession as MemoryDoc
 import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
+import cx.lpm.mobile.core.model.MentionNote
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.model.NoteSearchHit
@@ -207,6 +209,13 @@ sealed interface Inbound {
         val project: String,
         val jobId: String,
         val entries: List<AutomationHistoryEntry>,
+        val error: String?
+    ) : Inbound
+
+    data class MailPreview(
+        val project: String,
+        val jobId: String,
+        val mail: AutomationMail?,
         val error: String?
     ) : Inbound
 
@@ -712,6 +721,12 @@ sealed interface Inbound {
         val query: String,
         val hits: List<NoteSearchHit>,
         val error: String?
+    ) : Inbound
+
+    data class NotesMentions(
+        val reqId: String,
+        /** Null when the Mac couldn't read them. */
+        val notes: List<MentionNote>?
     ) : Inbound
 
     data class NotesSearchOthers(

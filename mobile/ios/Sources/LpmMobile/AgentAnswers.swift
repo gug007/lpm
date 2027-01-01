@@ -20,4 +20,10 @@ extension Wire {
     static func answers(id: String, project: String, limit: Int, reqId: String) -> String {
         json(["t": "answers", "id": id, "project": project, "limit": limit, "reqId": reqId])
     }
+
+    /// The last answer of a past session, from a Mac with "sessionAnswers".
+    static func lastAnswer(of session: AgentSession, project: String, reqId: String) -> String {
+        json(["t": "answers", "session": ["provider": session.provider, "sessionId": session.sessionId],
+              "project": project, "limit": 1, "reqId": reqId])
+    }
 }

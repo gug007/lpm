@@ -5,9 +5,9 @@ import { XIcon } from "../icons";
 import { IconBtn } from "../terminal/IconBtn";
 import { ArrowDownIcon, ChevronUpIcon, SearchIcon } from "../terminal/icons";
 import { findResultsLabel } from "../terminal/terminalFind";
-import type { PageFind } from "./usePageFind";
+import type { PageFind } from "./useFindOnPage";
 
-/** Find for a browser tab: at the page's top right, or above the page where
+/** Find for a browser tab or a mini app: at the page's top right, or above the page where
  *  nothing can be drawn over it. */
 export function PageFindBar({ find, over, shown }: { find: PageFind; over: boolean; shown: boolean }) {
   const [query, setQuery] = useState("");

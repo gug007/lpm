@@ -4,8 +4,8 @@ import source from "../../../src-tauri/src/browser_find.js?raw";
 
 type Answer = [at: number, count: number, more?: boolean];
 
-const find = (query: string, step = 0) =>
-  JSON.parse((0, eval)(`${source.trimEnd()}("__find", ${JSON.stringify(query)}, ${step})`) as string) as Answer;
+const find = (query: string, step = 0, stay = false) =>
+  JSON.parse((0, eval)(`${source.trimEnd()}("__find", ${JSON.stringify(query)}, ${step}, ${stay})`) as string) as Answer;
 
 class Marks extends Set<Range> {
   constructor(...ranges: Range[]) {
@@ -42,6 +42,15 @@ describe("finding text on a browser tab's page", () => {
     expect(find("total")).toEqual([1, 2, false]);
     expect(marked("lpm-find-on")).toEqual(["total"]);
     expect(marked("lpm-find")).toEqual(["Total"]);
+  });
+
+  it("leaves the page where it is when only counting again", () => {
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    vi.spyOn(Range.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 9000, 20, 10));
+    expect(find("total", 0, true)).toEqual([1, 2, false]);
+    expect(scroll).not.toHaveBeenCalled();
+    find("total");
+    expect(scroll).toHaveBeenCalled();
   });
 
   it("steps round, either way", () => {

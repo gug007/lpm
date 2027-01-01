@@ -83,31 +83,3 @@ export function nearestIndex(
   const index = Math.floor(relative * count);
   return Math.min(count - 1, Math.max(0, index));
 }
-
-export interface VisibleDaily {
-  days: DailyUsage[];
-  max: number;
-  total: number;
-}
-
-export function visibleDaily(daily: DailyUsage[], filter: ProviderFilter): VisibleDaily {
-  let max = 0;
-  let total = 0;
-  const days = daily.map((day) => {
-    const claudeTokens = filter.claude ? day.claudeTokens : 0;
-    const codexTokens = filter.codex ? day.codexTokens : 0;
-    const totalTokens = claudeTokens + codexTokens;
-    const shown = (entry: { provider: string }) =>
-      entry.provider === "claude"
-        ? filter.claude
-        : entry.provider === "codex"
-          ? filter.codex
-          : true;
-    const models = (day.models ?? []).filter(shown);
-    const projects = day.projects?.filter(shown);
-    max = Math.max(max, totalTokens);
-    total += totalTokens;
-    return { date: day.date, claudeTokens, codexTokens, totalTokens, models, projects };
-  });
-  return { days, max, total };
-}

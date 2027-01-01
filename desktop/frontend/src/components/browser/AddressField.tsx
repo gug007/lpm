@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { BrowserService } from "../../browserServices";
 import { isImeComposing } from "../../imeComposing";
 import { AddressSuggestionList } from "./AddressSuggestionList";
@@ -19,6 +19,8 @@ interface AddressFieldProps {
   onGo: () => void;
   /** One of the suggestions was chosen. */
   onOpen: (target: string) => void;
+  /** At the start of the field, while a page is on show. */
+  site?: ReactNode;
 }
 
 /** A Browser tab's address. As in any browser, the click or key that gets to it
@@ -35,6 +37,7 @@ export function AddressField({
   onLeave,
   onGo,
   onOpen,
+  site,
 }: AddressFieldProps) {
   const suggestions = useAddressSuggestions(projectName, services, onOpen);
   const { list } = suggestions;
@@ -51,12 +54,14 @@ export function AddressField({
 
   return (
     <form
+      className="relative"
       onSubmit={(e) => {
         e.preventDefault();
         suggestions.close();
         onGo();
       }}
     >
+      {site}
       <input
         ref={inputRef}
         value={value}
@@ -106,7 +111,7 @@ export function AddressField({
         aria-controls={list?.id}
         aria-activedescendant={list && list.chosen >= 0 ? suggestionRowId(list.id, list.chosen) : undefined}
         placeholder="Search Google or enter a URL…"
-        className="h-7 w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2.5 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--text-muted)]/60"
+        className={`h-7 w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] pr-2.5 ${site ? "pl-8" : "pl-2.5"} text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--text-muted)]/60`}
       />
       {list && <AddressSuggestionList list={list} fieldRef={inputRef} />}
     </form>

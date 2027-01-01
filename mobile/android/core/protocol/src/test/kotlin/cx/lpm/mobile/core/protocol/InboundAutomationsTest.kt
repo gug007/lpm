@@ -76,7 +76,14 @@ class InboundAutomationsTest {
 
     @Test
     fun runStopAndEnableAreMutations() {
-        for (t in listOf("runJob", "stopJob", "takeOverJob", "continueJobRun", "setJobEnabled")) {
+        for (t in listOf(
+            "runJob",
+            "stopJob",
+            "takeOverJob",
+            "continueJobRun",
+            "setJobEnabled",
+            "skipJobRun"
+        )) {
             assertEquals(
                 Inbound.AutomationMutation("a", "j", null),
                 Inbound.parse("""{ "t": "$t", "project": "a", "jobId": "j", "ok": true }""")

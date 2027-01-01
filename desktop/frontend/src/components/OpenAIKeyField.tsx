@@ -4,16 +4,18 @@ import { useConfirmFlashFor } from "../hooks/useConfirmFlash";
 import { toast } from "../notifications/toast";
 import type { KeyOutcome } from "./KeyNote";
 import { BTN_SECONDARY } from "./ui/buttons";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { ConfirmNote } from "./ui/ConfirmNote";
 
 // A key that is stored but never read back: a field to type one in, then
-// Replace or Remove once one is saved. `saved` is null while still unknown. Its
+// Replace or Remove, which asks first, once one is saved. `saved` is null while still unknown. Its
 // provider is asked about a key before it's saved: a refused one stays in the
 // field, and `onNote` has why, which its row shows as a KeyNote.
 export function OpenAIKeyField({
   saved,
   onSave,
   onClear,
+  removal,
   note,
   onNote,
   autoFocus = false,
@@ -24,6 +26,8 @@ export function OpenAIKeyField({
   /** Null from a connected computer whose lpm saves without asking. */
   onSave: (key: string) => Promise<KeySaved | null>;
   onClear: () => Promise<unknown>;
+  /** What stops working without the key, asked before it's removed. */
+  removal: string;
   note: KeyOutcome | null;
   onNote: (note: KeyOutcome | null) => void;
   autoFocus?: boolean;
@@ -34,6 +38,7 @@ export function OpenAIKeyField({
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [checking, setChecking] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [flashed, flash] = useConfirmFlashFor<"Saved" | "Removed">();
 
   const save = async () => {
@@ -54,6 +59,7 @@ export function OpenAIKeyField({
     }
   };
   const remove = async () => {
+    setAsking(false);
     onNote(null);
     try {
       await onClear();
@@ -97,9 +103,19 @@ export function OpenAIKeyField({
       <button type="button" onClick={() => setEditing(true)} className={BTN_SECONDARY}>
         Replace
       </button>
-      <button type="button" onClick={() => void remove()} className={BTN_SECONDARY}>
+      <button type="button" onClick={() => setAsking(true)} className={BTN_SECONDARY}>
         Remove
       </button>
+      <ConfirmDialog
+        open={asking}
+        title={`Remove the ${who} key?`}
+        body={removal}
+        confirmLabel="Remove key"
+        variant="destructive"
+        zIndexClassName="z-[100]"
+        onCancel={() => setAsking(false)}
+        onConfirm={() => void remove()}
+      />
     </div>
   );
 }

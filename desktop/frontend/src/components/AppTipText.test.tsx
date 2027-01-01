@@ -16,17 +16,18 @@ vi.mock("../openMainView", () => ({ openMainView: nav.openMainView }));
 import { catalogLesson } from "../lessonCatalog";
 import { lessonUrl } from "../lessons";
 import { APP_TIPS } from "./appTips";
-import { AppTipText } from "./AppTipText";
+import { AppTipItem } from "./AppTipItem";
 import { footerCardButton, openFooterCard } from "./lessons/footerCardTesting";
 import { LESSONS_TAGLINE } from "./lessons/lessonsModel";
 
+const on = { next: vi.fn(), hide: vi.fn() };
 let host: HTMLDivElement;
 let root: Root;
 
 const tip = (id: string) => APP_TIPS.find((t) => t.id === id)!;
 
 async function render(id: string) {
-  await act(async () => root.render(<AppTipText tip={tip(id)} />));
+  await act(async () => root.render(<AppTipItem item={{ kind: "tip", tip: tip(id) }} onNext={on.next} onHide={on.hide} />));
 }
 
 beforeEach(() => {

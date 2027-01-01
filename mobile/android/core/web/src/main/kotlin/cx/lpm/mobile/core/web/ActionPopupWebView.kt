@@ -30,7 +30,8 @@ import androidx.webkit.WebViewFeature
  * [onMessage]'s reply goes back through `window.__lpmReply`. A refresh that keeps the
  * page ([pushes] changes, not [page]) hands its new values to `window.__lpmPush`
  * without reloading it. A mini app's page, one with a [name], also tells what goes wrong
- * on it (`page-errors.js`) to [onErrors], and forgets it as [clears] changes. A renderer
+ * on it (`page-errors.js`) to [onErrors], and forgets it as [clears] changes. [find]
+ * searches it. A renderer
  * that dies reports [onFailure] and is never touched again.
  *
  * @param payload what `window.lpm` starts with, as JSON.
@@ -51,6 +52,7 @@ fun ActionPopupWebView(
     name: String? = null,
     clears: Int = 0,
     onErrors: (String) -> Unit = {},
+    find: PageFindController? = null,
     onMessage: ((message: String, reply: (String) -> Unit) -> Unit)? = null
 ) {
     val host = remember { PopupHost() }
@@ -71,10 +73,13 @@ fun ActionPopupWebView(
                     openInBrowser = { url -> uriHandler.openInBrowser(url) },
                     onGone = {
                         host.dead = true
+                        find?.detach()
                         failure()
                     },
-                    intercept = pageFiles::intercept
+                    intercept = pageFiles::intercept,
+                    onLoaded = { find?.again() }
                 )
+                find?.attach(this)
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                     WebViewCompat.addWebMessageListener(this, PAGE_BRIDGE, setOf("*")) {
                             web,
@@ -105,6 +110,7 @@ fun ActionPopupWebView(
         modifier = modifier,
         onRelease = { web ->
             host.dead = true
+            find?.detach()
             pageFiles.cancelAll()
             web.stopLoading()
             web.destroy()
@@ -143,7 +149,9 @@ fun ActionPopupWebView(
             }
             if (host.pushes != pushes) {
                 host.pushes = pushes
-                web.evaluateJavascript("window.__lpmPush && window.__lpmPush($push);", null)
+                web.evaluateJavascript("window.__lpmPush && window.__lpmPush($push);") {
+                    if (!host.dead) find?.again()
+                }
             }
             if (host.clears != clears) {
                 host.clears = clears
@@ -172,8 +180,11 @@ private class PopupHost {
 internal class PopupWebClient(
     private val openInBrowser: (String) -> Unit,
     private val onGone: () -> Unit,
-    private val intercept: (Uri) -> WebResourceResponse? = { null }
+    private val intercept: (Uri) -> WebResourceResponse? = { null },
+    private val onLoaded: () -> Unit = {}
 ) : WebViewClient() {
+    override fun onPageFinished(view: WebView, url: String?) = onLoaded()
+
     override fun shouldInterceptRequest(
         view: WebView,
         request: WebResourceRequest

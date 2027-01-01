@@ -47,6 +47,7 @@ function Harness({ start, list = LIST }: { start: McpDraft; list?: McpServerList
       draft={draft}
       list={list}
       projectLabel="web"
+      host={null}
       saving={false}
       onChange={setDraft}
       onSave={onSave}

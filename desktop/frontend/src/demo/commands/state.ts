@@ -56,6 +56,8 @@ export interface Project {
   setup?: { command: string; startedAt: number };
   // While its Start "installs" the packages that were cleaned.
   installing?: ProjectInfo["installing"];
+  // Its folder was "moved" outside lpm.
+  folderGone?: boolean;
   // On a copy: when it was last used, in Unix seconds; unset for just now.
   usedAt?: number;
 }

@@ -6,15 +6,18 @@
 import { GetServiceLogs } from "../../bridge/commands";
 import {
   branchDiffBlock,
+  captureGitDiff,
   captureGitMention,
   commitBlock,
-  diffBlock,
+  isDiff,
+  uncommittedDiff,
   fencedBlock,
   pullRequestBlock,
   uncommittedFiles,
 } from "../mentionGitCapture";
 import type { MentionItem } from "../mentions";
 import { fileMention, mentionPath } from "../mentionPath";
+import { NOTE_HEADING } from "../noteMentions";
 import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
 import { captureInteractivePaneLog, captureLastCommand } from "./InteractivePane";
@@ -37,6 +40,7 @@ import {
   type Captured,
   type ChipSource,
   type ChipSpec,
+  type DiffFile,
 } from "./composerChips";
 import type { CommandOutput } from "./terminal/commandOutput";
 
@@ -44,6 +48,9 @@ export interface ChipEnv {
   projectName: string;
   cwd: string;
 }
+
+/** A picked note, whole, as the prompt carries it. */
+export const noteBlock = (note: MentionItem) => fencedBlock(NOTE_HEADING, (note.body ?? "").trim());
 
 const PASTE_CHIP_MIN_CHARS = 2_000;
 const QUOTE_CHIP_MIN_LINES = 6;
@@ -139,16 +146,17 @@ function gitChip(text: string): Captured | null {
   return spec ? { text, spec } : null;
 }
 
-// What a git or GitHub pick stands for. A long branch's diff is cut short, so
+// What a git or GitHub pick stands for. A long diff is cut short, so
 // its chip knows the files the text no longer names.
 export async function captureGit(item: MentionItem, cwd: string): Promise<{ text: string; chip: Captured | null }> {
-  if (item.kind !== "branch-diff") {
+  if (!isDiff(item)) {
     const text = await captureGitMention(item, cwd);
     return { text, chip: gitChip(text) };
   }
-  const { text, files } = await branchDiffBlock(cwd);
+  const { text, files: fileLines } = await captureGitDiff(item, cwd);
+  const files = fileLines.map((f) => f.path);
   const chip = gitChip(text);
-  return { text, chip: chip && { text, spec: { ...chip.spec, source: { ...chip.spec.source, files, allFiles: files } } } };
+  return { text, chip: chip && { text, spec: { ...chip.spec, source: { ...chip.spec.source, files, allFiles: files, fileLines } } } };
 }
 
 export function readTerminal(spec: ChipSpec, lines: number): Captured {
@@ -187,11 +195,18 @@ export async function readService(env: ChipEnv, spec: ChipSpec, lines: number, o
 }
 
 // `files` out of `all`, the ones the chip had to choose from.
-export async function readDiff(env: ChipEnv, spec: ChipSpec, files: string[], all: string[]): Promise<Captured> {
-  const text = spec.source?.branch ? (await branchDiffBlock(env.cwd, files)).text : await diffBlock(env.cwd, files);
+export async function readDiff(
+  env: ChipEnv,
+  spec: ChipSpec,
+  files: string[],
+  all: string[],
+  known: DiffFile[] = [],
+): Promise<Captured> {
+  const { text, files: read } = await (spec.source?.branch ? branchDiffBlock(env.cwd, files) : uncommittedDiff(env.cwd, files));
   if (!text) throw new Error("No uncommitted changes in those files");
   const detail = files.length === all.length ? plural(files.length, "file") : `${files.length} of ${plural(all.length, "file")}`;
-  return { text, spec: { ...spec, detail, source: { ...spec.source, files, allFiles: all } } };
+  const fileLines = [...read, ...known.filter((f) => !read.some((r) => r.path === f.path))];
+  return { text, spec: { ...spec, detail, source: { ...spec.source, files, allFiles: all, fileLines } } };
 }
 
 // Changes to be read when the prompt goes out, read at once instead.

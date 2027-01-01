@@ -86,7 +86,7 @@ pub struct JobFields {
     pub cmd: Option<String>,
     #[arg(long, value_name = "NAME", help_heading = RUN, help = "Project action; a --prompt goes to the agent terminal it opens")]
     pub action: Option<String>,
-    #[arg(long, value_name = "TEXT", help_heading = RUN, help = "Task for a headless AI agent")]
+    #[arg(long, value_name = "TEXT", help_heading = RUN, help = "Task for a headless AI agent; \"/name args\" runs one of your skills")]
     pub prompt: Option<String>,
     #[arg(long, value_name = "NAME", help_heading = RUN, help = "claude, codex, gemini or opencode; default: the app's")]
     pub agent: Option<String>,
