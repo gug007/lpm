@@ -818,6 +818,8 @@ mod windowready;
 mod winfocus;
 #[cfg(windows)]
 mod winhandoff;
+#[cfg(any(windows, test))]
+mod winopen;
 #[cfg(windows)]
 mod winpath;
 mod workchoice;
@@ -1343,6 +1345,10 @@ pub fn run() {
     #[cfg(all(any(target_os = "linux", windows), feature = "desktop"))]
     windowcheck::require_window_system();
 
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let context = winopen::leave_to_lpm(context);
+
     let builder = tauri::Builder::<rt::Rt>::new();
     #[cfg(not(target_os = "macos"))]
     let builder = lifecycle::with_single_instance(builder);
@@ -1408,6 +1414,8 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            #[cfg(windows)]
+            winopen::open(app)?;
             firstlaunch::seed_defaults();
             // A narrator picked before explaincast read its settings file.
             video_settings::sync_narrator(&config::load_settings());
@@ -1601,7 +1609,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(ipc_gate::only_app_webviews(crate::all_command_handlers!()))
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => lifecycle::teardown(app, true),
