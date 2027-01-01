@@ -27,7 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.CapsuleTag
@@ -94,6 +96,7 @@ fun TabRow(
 ) {
     val term = tab.terminal
     val agent = tab.agent
+    val command = term.ran.takeIf { agent == null }
     val colors = LpmTheme.colors
     val pinLabel =
         stringResource(if (term.pinned) ProjectsR.string.tab_unpin else ProjectsR.string.tab_pin)
@@ -114,6 +117,8 @@ fun TabRow(
         },
         agent?.stateLabel,
         agent?.reading(System.currentTimeMillis()),
+        command?.line?.takeIf { it.isNotEmpty() },
+        command?.reading(System.currentTimeMillis()),
         stringResource(ProjectsR.string.tab_closes_when_done)
             .takeIf { agent != null && term.closesWhenDone }
     ).joinToString(", ")
@@ -153,6 +158,10 @@ fun TabRow(
                         AgentStatusTrail(it, style = LpmTheme.typography.subheadline)
                         Spacer(Modifier.width(8.dp))
                     }
+                    command?.let {
+                        TabCommandTrail(it, style = LpmTheme.typography.subheadline)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     DisclosureChevron()
                 }
             ) {
@@ -167,15 +176,27 @@ fun TabRow(
                         fontSize = LpmTheme.typography.body.fontSize,
                         modifier = Modifier.weight(1f, fill = false)
                     ) { name ->
-                        AgentToneText(
-                            text = name,
-                            state = agent?.state,
-                            style = LpmTheme.typography.body,
-                            seen = agent?.seen == true,
-                            paused = agent?.pause != null,
-                            limited = agent?.limit != null,
-                            fork = term.fork
-                        )
+                        Column {
+                            AgentToneText(
+                                text = name,
+                                state = agent?.state,
+                                style = LpmTheme.typography.body,
+                                seen = agent?.seen == true,
+                                paused = agent?.pause != null,
+                                limited = agent?.limit != null,
+                                fork = term.fork
+                            )
+                            if (!command?.line.isNullOrEmpty()) {
+                                Text(
+                                    text = command.line,
+                                    style = LpmTheme.typography.caption1
+                                        .copy(fontFamily = FontFamily.Monospace),
+                                    color = colors.secondaryLabel,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                     if (agent != null && agent.shared.isNotEmpty()) {
                         Text(

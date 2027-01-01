@@ -10,13 +10,16 @@ use std::collections::BTreeMap;
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Problem {
-    /// `unreadable`, `approval`, `trust`, `differs`, `accounts`, `secret`,
-    /// `shadowed` or `twice`.
+    /// `unreadable`, `missing`, `approval`, `trust`, `differs`, `accounts`,
+    /// `secret`, `shadowed` or `twice`.
     pub kind: &'static str,
     pub text: String,
     /// `approval`: refused in Claude Code, rather than not answered yet.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub turned_down: bool,
+    /// `missing`: the program that isn't on this computer, as the file names it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -192,6 +195,7 @@ fn problem(sources: &[&Found], shadowed_by_project: bool, places: &Places) -> Op
             kind,
             text,
             turned_down: false,
+            program: None,
         })
     };
     if let Some(f) = sources.iter().find(|f| f.def.is_err()) {
@@ -200,6 +204,18 @@ fn problem(sources: &[&Found], shadowed_by_project: bool, places: &Places) -> Op
             "unreadable",
             format!("{why}, so it can only be switched or removed here."),
         );
+    }
+    if let Some(program) = super::program::missing(sources, places) {
+        let (state, way_out) = match program.contains(['/', '\\']) {
+            true => ("isn't there", "Check the command."),
+            false => ("isn't installed", "Install it, or change the command."),
+        };
+        return Some(Problem {
+            kind: "missing",
+            text: format!("{program} {state}, so no agent can start this server. {way_out}"),
+            turned_down: false,
+            program: Some(program),
+        });
     }
     let claude_scopes: Vec<Scope> = sources
         .iter()
@@ -223,6 +239,7 @@ fn problem(sources: &[&Found], shadowed_by_project: bool, places: &Places) -> Op
             kind: if f.pending { "approval" } else { "trust" },
             text: f.problem.clone().unwrap_or_default(),
             turned_down: f.rejected,
+            program: None,
         });
     }
     let main = main_def(sources).and_then(|f| f.def.as_ref().ok());

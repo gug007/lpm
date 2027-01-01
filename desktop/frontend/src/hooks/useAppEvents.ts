@@ -32,6 +32,7 @@ import { answerTaskChecks } from "../taskCheck";
 import { useAccountsStore } from "../store/accounts";
 import { useClaudePoolStore } from "../store/claudePool";
 import { useCodexAccountsStore } from "../store/codexAccounts";
+import { hydrateComposerActions } from "../store/composerActions";
 import { getSettings, useSettingsStore } from "../store/settings";
 import { applySettingsOutsideStore } from "../settingsEffects";
 import { useTalkStore } from "../store/talk";
@@ -157,12 +158,13 @@ export function useAmbientAppEvents(
         .then(() => applySettingsOutsideStore(getSettings()));
     // A paired Mac changed some of this machine's settings on disk.
     const cancelPeerSettings = EventsOn("peer-settings-changed", () => void reloadSettings());
-    // An imported file brought settings and Claude and Codex accounts.
+    // An imported file brought settings, Claude and Codex accounts, and maybe rewrites.
     const cancelImported = EventsOn("config-imported", () => {
       void reloadSettings();
       void useAccountsStore.getState().hydrate();
       void useClaudePoolStore.getState().hydrate();
       void useCodexAccountsStore.getState().load(null);
+      void hydrateComposerActions();
     });
 
     return () => {

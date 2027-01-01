@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.actions.editor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.config.ConfigDelete
 import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -146,7 +147,7 @@ class ActionEditorViewModel @AssistedInject constructor(
         val store = config ?: return
         val key = editingKey ?: return
         pendingToken = store.state.value.mutationDoneToken
-        store.deleteAction(project, key)
+        store.deleteHeld(ConfigDelete.Kind.Action, project, key)
     }
 
     fun dismissMutationError() = config?.dismissMutationError()

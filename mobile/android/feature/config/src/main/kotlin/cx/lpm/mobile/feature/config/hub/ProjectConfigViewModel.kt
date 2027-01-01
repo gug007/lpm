@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.config.hub
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.config.ConfigDelete
 import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -35,7 +36,9 @@ data class ProjectConfigUiState(
     val actionErrors: List<String> = emptyList(),
     /** Why the repo's .lpm.yml doesn't load; null while it does. */
     val repoConfigError: RepoConfigError? = null,
-    val mutationError: String? = null
+    val mutationError: String? = null,
+    /** The name of what was just deleted, while Undo is offered. */
+    val deleted: String? = null
 )
 
 /**
@@ -52,21 +55,24 @@ class ProjectConfigViewModel @AssistedInject constructor(
     private val config: ProjectConfigStore? = session?.store()
 
     // The project as last seen, so the lists stay put if it drops out of a push.
-    private val live = (session?.store<ProjectsStore>()?.state ?: flowOf(null))
+    private val projects = session?.store<ProjectsStore>()?.state ?: flowOf(null)
+    private val live = projects
         .map { it?.project(key.project) }
         .runningFold(null as Project?) { last, next -> next ?: last }
 
     val uiState: StateFlow<ProjectConfigUiState> = combine(
         live,
-        config?.state ?: flowOf(ProjectConfigState())
-    ) { p, c ->
+        config?.state ?: flowOf(ProjectConfigState()),
+        projects.map { it?.heldDelete?.label }
+    ) { p, c, deleted ->
         ProjectConfigUiState(
             services = p?.allServices.orEmpty(),
             profiles = p?.profiles.orEmpty(),
             actions = p?.actions.orEmpty(),
             actionErrors = p?.actionErrors.orEmpty(),
             repoConfigError = p?.repoConfigError,
-            mutationError = c.mutationError
+            mutationError = c.mutationError,
+            deleted = deleted
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectConfigUiState())
 
@@ -78,11 +84,17 @@ class ProjectConfigViewModel @AssistedInject constructor(
             ?: ServiceRemoval(name)
     }
 
-    fun deleteService(name: String) = config?.deleteService(key.project, name)
+    fun deleteService(name: String) = delete(ConfigDelete.Kind.Service, name)
 
-    fun deleteProfile(name: String) = config?.deleteProfile(key.project, name)
+    fun deleteProfile(name: String) = delete(ConfigDelete.Kind.Profile, name)
 
-    fun deleteAction(name: String) = config?.deleteAction(key.project, name)
+    fun deleteAction(name: String) = delete(ConfigDelete.Kind.Action, name)
+
+    private fun delete(kind: ConfigDelete.Kind, name: String) {
+        config?.deleteHeld(kind, key.project, name)
+    }
+
+    fun undoDelete() = config?.undoDelete()
 
     fun dismissMutationError() = config?.dismissMutationError()
 

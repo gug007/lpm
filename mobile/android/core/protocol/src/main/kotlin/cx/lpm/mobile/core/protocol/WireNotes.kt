@@ -96,6 +96,18 @@ sealed interface WireNotes {
             put("limit", limit)
         }
 
+    /**
+     * The newest notes, or those with every word of [query], each with its whole text:
+     * a Mac whose `features` has "notesMentions".
+     */
+    fun notesMentions(project: String, query: String, limit: Int, reqId: String): String =
+        frame("notesMentions") {
+            put("project", project)
+            put("query", query)
+            put("limit", limit)
+            put("reqId", reqId)
+        }
+
     fun notesAttachment(project: String, hash: String): String = frame("notesAttachment") {
         put("project", project)
         put("hash", hash)

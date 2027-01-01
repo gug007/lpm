@@ -476,6 +476,15 @@ class LpmClient internal constructor(
         // The Mac pauses every automation at once: `pauseJobs` and `resumeJobs`.
         const val PAUSE_JOBS_FEATURE = "pauseJobs"
 
+        // The Mac leaves out one run of an automation: `skipJobRun`.
+        const val SKIP_JOB_RUN_FEATURE = "skipJobRun"
+
+        // What recent mail would have started an automation: `mailPreview`.
+        const val MAIL_PREVIEW_FEATURE = "mailPreview"
+
+        // A skill an automation's prompt starts with is filled in on each run.
+        const val JOB_SKILLS_FEATURE = "jobSkills"
+
         // `limitReminders`, `setLimitReminder` and `clearLimitReminder`.
         const val LIMIT_REMINDERS_FEATURE = "limitReminders"
 
@@ -511,6 +520,9 @@ class LpmClient internal constructor(
 
         // `notesSearchOthers`: searching the notes of the other projects too.
         const val NOTES_SEARCH_OTHERS_FEATURE = "notesSearchOthers"
+
+        // `notesMentions`: notes with their whole text, for the composer's "@" list.
+        const val NOTES_MENTIONS_FEATURE = "notesMentions"
 
         // The Mac looks through the whole text of the memory sessions: `memorySearch`.
         const val MEMORY_SEARCH_FEATURE = "memorySearch"
@@ -570,6 +582,7 @@ class LpmClient internal constructor(
 
         // `answers`: an agent tab's newest answers.
         const val AGENT_ANSWERS_FEATURE = "agentAnswers"
+        const val SESSION_ANSWERS_FEATURE = "sessionAnswers"
 
         // `conversationWatch` and its requests: an agent tab's conversation as a list.
         const val AGENT_CONVERSATION_FEATURE = "agentConversation"
@@ -710,6 +723,9 @@ class LpmClient internal constructor(
 
         // `todoResult`: what the run of a to-do to review left.
         const val TODO_RESULT_FEATURE = "todoResult"
+
+        // `profiles` on `saveService`: the profiles the service starts with.
+        const val SERVICE_PROFILES_FEATURE = "serviceProfiles"
 
         // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
         // push: prompts sent while an agent works wait on the Mac for it to finish.

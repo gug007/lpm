@@ -34,12 +34,12 @@ class MemoryStoreDemoTest {
     @Test
     fun `a project with no folder yet is the empty state, not a failure`() = runTest {
         val t = demoSession()
-        t.memory.load("blog")
+        t.memory.load("design-system")
         t.settle()
         val s = t.memory.state.value
-        assertTrue(s.sessions("blog").isEmpty())
-        assertFalse(s.folderExists("blog"))
-        assertNull(s.listError["blog"])
+        assertTrue(s.sessions("design-system").isEmpty())
+        assertFalse(s.folderExists("design-system"))
+        assertNull(s.listError["design-system"])
     }
 
     @Test

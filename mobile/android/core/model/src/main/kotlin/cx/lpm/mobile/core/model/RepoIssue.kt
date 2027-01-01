@@ -58,5 +58,5 @@ private const val MATCHING_ISSUES = 20
 fun List<RepoIssue>.matching(fragment: String): List<RepoIssue> = if (fragment.isEmpty()) {
     take(NEWEST_ISSUES)
 } else {
-    filter { it.matches(fragment) }.take(MATCHING_ISSUES)
+    found(fragment, MentionWord.Issues) { it.matches(fragment) }.take(MATCHING_ISSUES)
 }

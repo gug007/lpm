@@ -11,12 +11,15 @@ const bridge = vi.hoisted(() => ({
   toasts: [] as { kind: string; message: unknown; options?: ToastOptions }[],
   dismissed: [] as unknown[],
   revealed: vi.fn(() => Promise.resolve("main")),
+  settings: {} as Record<string, unknown>,
 }));
 
 vi.mock("../bridge/commands", () => ({
   QuitApp: bridge.quit,
   TerminalsSurviveQuit: bridge.survives,
   RunningCommands: () => Promise.resolve(bridge.running),
+  LoadSettings: () => Promise.resolve(bridge.settings),
+  SaveSettings: async (settings: Record<string, unknown>) => void (bridge.settings = settings),
 }));
 vi.mock("../bridge/runtime", () => ({ EventsOn: () => () => {}, EventsEmit: vi.fn() }));
 vi.mock("./store/app", () => ({
@@ -46,6 +49,7 @@ import {
   quitStoppingEverything,
   quitWhenDone,
   requestQuit,
+  stopServicesOnQuit,
   stopWaitingToQuit,
   useQuitGuard,
   waitingText,
@@ -90,7 +94,7 @@ beforeEach(() => {
   stopWaitingToQuit();
   bridge.dismissed = [];
   bridge.revealed.mockClear();
-  useQuitGuard.setState({ asking: null, questions: [], commands: [], waiting: false, canKeep: false });
+  useQuitGuard.setState({ asking: null, questions: [], commands: [], waiting: false, canKeep: false, services: [] });
 });
 
 describe("quit guard", () => {
@@ -100,6 +104,27 @@ describe("quit guard", () => {
     await vi.waitFor(() => expect(bridge.quit).toHaveBeenCalledTimes(1));
     expect(bridge.quit).toHaveBeenCalledWith(false);
     expect(useQuitGuard.getState().asking).toBeNull();
+  });
+
+  it("lists this computer's running services with the question", async () => {
+    const up = (name: string, ...names: string[]) => ({
+      ...project(name, []),
+      running: true,
+      services: names.map((service) => ({ name: service })) as ProjectInfo["services"],
+    });
+    bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)]), up("shop", "web", "db"), up("peer-a1b2c3d4-shop", "web")];
+    requestQuit();
+    await asked();
+    expect(useQuitGuard.getState().services).toEqual([{ name: "shop", services: ["web", "db"] }]);
+  });
+
+  it("saves what happens to the services before it quits", async () => {
+    bridge.quit.mockImplementationOnce(async () => expect(bridge.settings.stopServicesOnQuit).toBe(true));
+    stopServicesOnQuit(true);
+    quitNow();
+    expect(bridge.quit).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(bridge.quit).toHaveBeenCalledTimes(1));
+    await bridge.quit.mock.results[0].value;
   });
 
   it("stays in lpm and opens the question when you answer instead", async () => {

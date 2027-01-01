@@ -5,6 +5,7 @@ import type { AgentStatus } from "../agents/api";
 import { parseLaunch } from "../agents/parse";
 import { startAgent } from "../agents/session";
 import { noteTerminalSession } from "../agents/turnFiles";
+import { copyConversation } from "../agents/transcript";
 import type { CommandMap } from "../backend";
 import { emitEvent, replayOnListen } from "../ipc";
 import type { AgentKind, SeedSession } from "../seed/types";
@@ -152,6 +153,7 @@ function spawn({ projectName, cwd: start }: Record<string, unknown>): string {
       },
       busy: (line) => {
         t.command = line === null ? undefined : { line, since: Date.now() };
+        if (line === null) told.delete(id);
         if (line === null) emitEvent("terminal-command", { id, code: 130, folder: t.folder, at: Date.now() });
       },
       services: () => project(name)?.services ?? [],
@@ -162,8 +164,13 @@ function spawn({ projectName, cwd: start }: Record<string, unknown>): string {
         const cmd = parseLaunch(input);
         if (!cmd) return null;
         const p = project(name);
-        const sessionId = cmd.resumeId ?? cmd.sessionId ?? crypto.randomUUID();
+        const fork = cmd.resumeId && cmd.sessionId !== cmd.resumeId ? cmd.sessionId : undefined;
+        const sessionId = fork ?? cmd.resumeId ?? cmd.sessionId ?? crypto.randomUUID();
         const resumed = cmd.resumeId ? seeded.get(cmd.resumeId) : undefined;
+        if (fork && cmd.resumeId) {
+          copyConversation(cmd.resumeId, fork);
+          if (resumed) seeded.set(fork, { pane: id, session: resumed.session });
+        }
         if (resumed) {
           movePaneStatus(name, resumed.pane, id);
           attachSeededTodoTab(name, id, `${cmd.kind}/${sessionId}`);
@@ -214,6 +221,9 @@ function spawn({ projectName, cwd: start }: Record<string, unknown>): string {
   t.shell.start();
   return id;
 }
+
+// The terminals whose command was asked to say when it ends.
+const told = new Set<string>();
 
 // Input with any non-ASCII character arrives hex-encoded after this marker
 // (terminal-io.ts), which the real backend decodes in pty.rs.
@@ -276,6 +286,12 @@ export const terminalCommands: CommandMap = {
     [...terminals].flatMap(([id, { project, command }]) =>
       command ? [{ id, project, command: command.line, since: command.since, told: true }] : [],
     ),
+  set_tell_when: ({ terminalId, on }) => {
+    if (on) told.add(String(terminalId));
+    else told.delete(String(terminalId));
+    return null;
+  },
+  tell_when_waiting: ({ terminalId }) => told.has(String(terminalId)),
   terminal_exists: ({ id }) => terminals.has(String(id)),
   load_terminals: () => saved,
   save_terminals: ({ c }) => {

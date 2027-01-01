@@ -11,6 +11,7 @@ import { StatsSkeleton } from "./stats/StatsSkeleton";
 import { ComputerMenu } from "./stats/ComputerMenu";
 import { StatsScopeChip } from "./stats/StatsScopeChip";
 import { DEFAULT_DAYS } from "./stats/statsChoice";
+import { providerMeta } from "./stats/statsDerive";
 import { countProjects } from "./stats/statsGroups";
 import { useStatsChoice } from "./stats/useStatsChoice";
 import { useStatsScope } from "./stats/useStatsScope";
@@ -107,13 +108,20 @@ export function StatsView() {
         wide
         title="Stats"
         badge={
-          (scope.project || view.rangeText) && (
+          (scope.project || scope.tool || view.rangeText) && (
             <span className="flex min-w-0 items-center gap-1.5">
               {scope.project && (
                 <StatsScopeChip
                   label={displayNameForProjectName(scope.project, allProjects)}
                   clearLabel="Show every project"
                   onClear={() => view.focusProject(null)}
+                />
+              )}
+              {scope.tool && (
+                <StatsScopeChip
+                  label={providerMeta(scope.tool).label}
+                  clearLabel="Show both tools"
+                  onClear={() => view.showTool(null)}
                 />
               )}
               {view.rangeText && (
@@ -186,7 +194,7 @@ export function StatsView() {
               modelCount={models.length}
               days={view.tileDayCount}
               singleDayCaption={view.singleDayCaption}
-              previous={scope.project || scope.range ? undefined : stats.previous}
+              previous={scope.project || scope.range || scope.tool ? undefined : stats.previous}
               changeLabel={view.changeLabel}
             />
 
@@ -205,6 +213,8 @@ export function StatsView() {
                     daily={view.chartDaily}
                     hours={view.chartHours}
                     pinned={scope.range}
+                    tool={scope.tool}
+                    onTool={view.showTool}
                     onPin={view.pin}
                   />
                   <BreakdownPanel
@@ -218,8 +228,8 @@ export function StatsView() {
                   <ProjectsPanel
                     days={view.rangeDays}
                     periodDays={view.periodDays}
-                    fallback={stats.projects}
-                    previous={scope.range ? undefined : stats.previous}
+                    fallback={view.projectRows}
+                    previous={scope.range || scope.tool ? undefined : stats.previous}
                     copies={stats.copies}
                     changeLabel={view.changeLabel}
                     emptyLabel={view.emptyLabel}

@@ -16,6 +16,15 @@ extension DemoServer {
             }
         }
 
+        register("notesMentions") { [weak self] o in
+            guard let self, let project = o["project"] as? String else { return }
+            let query = o["query"] as? String ?? ""
+            let limit = (o["limit"] as? NSNumber)?.intValue ?? 20
+            self.pushAfter(0.2, ["t": "notesMentions", "project": project, "query": query,
+                                 "reqId": o["reqId"] ?? "", "ok": true,
+                                 "notes": self.mentionNotes(self.world.originalName(of: project), query: query, limit: limit)])
+        }
+
         register("notesSearchOthers") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let query = o["query"] as? String else { return }
@@ -33,6 +42,18 @@ extension DemoServer {
                         "hits": Array(hits.prefix(max(limit, 1)))]
             }
         }
+    }
+
+    private func mentionNotes(_ project: String, query: String, limit: Int) -> [[String: Any]] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        let titles = Dictionary(uniqueKeysWithValues: (world.noteChats[project] ?? []).map { ($0.id, $0.title) })
+        return (world.noteMessages[project] ?? [])
+            .filter { note in
+                !note.text.isEmpty && words.allSatisfy { note.text.range(of: $0, options: .caseInsensitive) != nil }
+            }
+            .sorted { $0.ts == $1.ts ? $0.seq > $1.seq : $0.ts > $1.ts }
+            .prefix(max(limit, 1))
+            .map { ["id": $0.id, "chatTitle": titles[$0.chatId] ?? "", "ts": $0.ts, "text": $0.text] }
     }
 
     private func noteHits(_ project: String, query: String, limit: Int) -> [[String: Any]] {

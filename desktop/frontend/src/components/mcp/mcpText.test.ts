@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { McpAgent, McpServerRow, McpSource } from "../../mcpServers";
-import { blockedText, removeBody, removeTitle, restartOffer, serverFiles, switchedText } from "./mcpText";
+import { blockedText, notFound, removeBody, removeTitle, restartOffer, serverFiles, switchedText } from "./mcpText";
 
 const source = (agent: McpAgent, scope: McpSource["scope"], path: string, account = ""): McpSource =>
   ({ id: `${agent}:${scope}:${account}`, agent, scope, account, path, on: true, fingerprint: "f" }) as McpSource;
@@ -94,12 +94,30 @@ describe("restarting the agents a change reaches", () => {
 describe("why a server isn't used", () => {
   it("says what to check before allowing one that came with the project", () => {
     const waiting = { kind: "approval" as const, text: "Waiting to be allowed in Claude Code. Switch it on to allow it." };
-    expect(blockedText(waiting, true)).toContain("until you allow it. Check the command below first.");
-    expect(blockedText(waiting, false)).toContain("Check the address below first.");
-    expect(blockedText({ ...waiting, turnedDown: true }, true)).toContain("turned down");
+    expect(blockedText(waiting, true, null)).toContain("until you allow it. Check the command below first.");
+    expect(blockedText(waiting, false, null)).toContain("Check the address below first.");
+    expect(blockedText({ ...waiting, turnedDown: true }, true, null)).toContain("turned down");
   });
 
   it("sends a folder Codex doesn't trust to Codex", () => {
-    expect(blockedText({ kind: "trust", text: "" }, true)).toContain("trust this folder");
+    expect(blockedText({ kind: "trust", text: "" }, true, null)).toContain("trust this folder");
+  });
+});
+
+describe("a program that isn't there", () => {
+  const missing = (program: string) => ({ kind: "missing" as const, text: "", program });
+
+  it("is named on the row without its folder", () => {
+    expect(notFound("uvx")).toBe("uvx not found");
+    expect(notFound("/opt/tools/mcp-db")).toBe("mcp-db not found");
+    expect(notFound("C:\\tools\\mcp.exe")).toBe("mcp.exe not found");
+  });
+
+  it("says on the page which computer lacks it", () => {
+    expect(blockedText(missing("uvx"), true, null)).toBe(
+      "uvx isn't installed on this computer, so no agent can start this server. Install it, or change the command below.",
+    );
+    expect(blockedText(missing("uvx"), true, "Studio")).toContain("uvx isn't installed on Studio,");
+    expect(blockedText(missing("/opt/tools/mcp-db"), true, null)).toContain("/opt/tools/mcp-db isn't on this computer,");
   });
 });

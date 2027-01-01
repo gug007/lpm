@@ -33,13 +33,15 @@ export function usePaneFind({ columnsOf, viewOf }: PaneFindProps) {
 
   const open = useCallback(
     (id: string) => {
+      // A tab with nothing of a terminal in it, whose text couldn't be looked through.
+      if (columnsOf(id).length === 0) return;
       const seed = finderOf(id).selectedText();
       setPaneId(id);
       setRequest(({ n }) => ({ n: n + 1, seed }));
       setFilterMode(getSettings().searchFilterMode ?? false);
       setMatchCount(0);
     },
-    [finderOf],
+    [finderOf, columnsOf],
   );
 
   const close = useCallback(() => {

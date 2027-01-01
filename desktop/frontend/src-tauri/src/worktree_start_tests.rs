@@ -69,7 +69,7 @@ fn only_a_branch_is_a_start() {
 }
 
 #[test]
-fn the_phones_list_says_how_far_the_default_branch_is_behind() {
+fn the_phones_list_says_how_far_a_branch_is_behind_origins() {
     let (dir, _) = repo();
     let at = dir.path();
     let cwd = at.to_string_lossy();
@@ -90,4 +90,35 @@ fn the_phones_list_says_how_far_the_default_branch_is_behind() {
     };
     assert_eq!(behind("main"), 1);
     assert!(behind("feat/billing").is_null());
+
+    let ahead = git(at, &["rev-parse", "HEAD"]).trim().to_string();
+    git(at, &["update-ref", "refs/remotes/origin/fix", &ahead]);
+    git(at, &["branch", "fix", "HEAD~1"]);
+    git(
+        at,
+        &["config", "remote.origin.url", "https://example.com/a.git"],
+    );
+    git(
+        at,
+        &[
+            "config",
+            "remote.origin.fetch",
+            "+refs/heads/*:refs/remotes/origin/*",
+        ],
+    );
+    git(at, &["branch", "-q", "--set-upstream-to=origin/fix", "fix"]);
+    assert_eq!(behind("fix"), 1, "one that tracks origin's of its name");
+    git(
+        at,
+        &[
+            "branch",
+            "-q",
+            "--set-upstream-to=origin/main",
+            "feat/billing",
+        ],
+    );
+    assert!(
+        behind("feat/billing").is_null(),
+        "tracking another branch says nothing of origin's"
+    );
 }

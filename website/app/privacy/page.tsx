@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-        Last updated: December 29, 2026
+        Last updated: January 1, 2027
       </p>
 
       <section className="mt-10 space-y-4 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
@@ -155,13 +155,16 @@ export default function PrivacyPage() {
           <li>
             <strong>Gmail, Linear and Telegram</strong>: only if you set them
             up for automations. An automation that starts on email holds one
-            encrypted connection to Gmail&rsquo;s mail server; one that starts
-            on Linear issues asks Linear&rsquo;s API every two minutes; with a
-            Telegram bot added under Settings &rsaquo; Notifications, results go
-            to your chat through Telegram&rsquo;s Bot API, and the app asks it
-            for your replies. Each password, key or token stays in your
-            computer&rsquo;s secret store, and what is read goes only to the
-            automation&rsquo;s run on your computer.
+            encrypted connection to Gmail&rsquo;s mail server, and while you
+            write or test one, the app searches the last 30 days of your mail
+            and shows you the sender, subject and date of what would start it,
+            on your computer or on a phone or computer paired with it. One that
+            starts on Linear issues asks Linear&rsquo;s API every two minutes.
+            With a Telegram bot added under Settings &rsaquo; Notifications,
+            results go to your chat through Telegram&rsquo;s Bot API, and the
+            app asks it for your replies. Each password, key or token stays in
+            your computer&rsquo;s secret store, and what is read for a run goes
+            only to that run on your computer.
           </li>
           <li>
             <strong>Shared tabs</strong>: only when you share a terminal tab

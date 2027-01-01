@@ -22,6 +22,8 @@ import type { ActionInfo, ActionsLayout, ZoneInfo } from "../types";
 interface TerminalFooterProps {
   projectName: string;
   projectPath: string;
+  // Nothing can run: the project's folder is gone.
+  off?: boolean;
   items: RowItem[];
   layout: ActionsLayout;
   onRunAction: (action: ActionInfo) => void;
@@ -36,6 +38,7 @@ interface TerminalFooterProps {
 export function TerminalFooter({
   projectName,
   projectPath,
+  off,
   items,
   layout,
   onRunAction,
@@ -78,6 +81,7 @@ export function TerminalFooter({
         items={items}
         layout={layout}
         projectName={projectName}
+        off={off}
         className={`flex flex-wrap ${alignTop ? "items-start" : "items-center"} justify-end gap-1 ml-auto`}
         onRun={onRunAction}
         onContextMenu={onActionContextMenu}

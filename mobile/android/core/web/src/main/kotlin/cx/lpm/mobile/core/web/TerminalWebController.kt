@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import java.io.ByteArrayOutputStream
@@ -97,6 +98,10 @@ class TerminalWebController internal constructor(
     var findIndex by mutableIntStateOf(-1)
         private set
     var findCount by mutableIntStateOf(0)
+        private set
+
+    /** The last command the shell finished, whose output [lastOutput] gives; empty without one. */
+    var lastCommand by mutableStateOf("")
         private set
 
     /**
@@ -233,12 +238,17 @@ class TerminalWebController internal constructor(
      * The last [lines] of the terminal buffer as text, for the composer's
      * "@ terminal output" mention; "" if the page isn't up.
      */
-    suspend fun capture(lines: Int): String = suspendCancellableCoroutine { continuation ->
+    suspend fun capture(lines: Int): String = read(TerminalScripts.capture(lines))
+
+    /** [lastCommand] and all of its output still kept; "" without one. */
+    suspend fun lastOutput(): String = read(TerminalScripts.LAST_OUTPUT)
+
+    private suspend fun read(script: String): String = suspendCancellableCoroutine { continuation ->
         val surface = surface
         if (surface == null) {
             continuation.resume("")
         } else {
-            surface.evaluate(TerminalScripts.capture(lines)) {
+            surface.evaluate(script) {
                 continuation.resume(TerminalScripts.captured(it))
             }
         }
@@ -286,6 +296,7 @@ class TerminalWebController internal constructor(
         if (left) unsent.clear()
         forgetDelivering()
         shownSaved = null
+        lastCommand = ""
         feedBuffer.reset()
         pendingSeed = null
         lastAppliedInsets = null
@@ -403,6 +414,8 @@ class TerminalWebController internal constructor(
                 findIndex = message.int("index") ?: -1
                 findCount = message.int("count") ?: 0
             }
+
+            "lastCommand" -> lastCommand = message.string.orEmpty()
 
             "selection" -> TerminalSelection.from(message)?.let(callbacks.onSelection)
         }

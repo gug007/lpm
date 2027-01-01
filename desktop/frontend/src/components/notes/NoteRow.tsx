@@ -9,22 +9,26 @@ import { MessageMarkdown } from "../MessageMarkdown";
 import { BTN_PRIMARY, BTN_SECONDARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
 import { CopyNoteButton } from "./CopyNoteButton";
 import { NoteAttachment } from "./NoteAttachment";
+import { NoteTodoButton } from "./NoteTodoButton";
 import { TEXTAREA_MAX_HEIGHT_PX, formatTime } from "./notesFormat";
 
 interface NoteRowProps {
   message: notes.Message;
   projectName: string;
+  // The project the tab belongs to: a copy's own, whose notes are its original's.
+  tabProject: string;
   highlight: boolean;
   onSave: (id: string, chatID: string, text: string) => void;
   onDelete: (id: string, chatID: string) => void;
 }
 
 // One note: its time in a fixed column so the text lines up, the note, and
-// Copy / Edit / Delete over its corner on hover, or while the keyboard is on
-// them. A note of files alone has nothing to copy.
+// Copy / Save as to-do / Edit / Delete over its corner on hover, or while the
+// keyboard is on them. A note of files alone has nothing to copy or to do.
 export const NoteRow = memo(function NoteRow({
   message,
   projectName,
+  tabProject,
   highlight,
   onSave,
   onDelete,
@@ -94,7 +98,12 @@ export const NoteRow = memo(function NoteRow({
       </div>
       {!editing && (
         <div className="pointer-events-none absolute -top-3 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100">
-          {message.text.trim() !== "" && <CopyNoteButton text={message.text} />}
+          {message.text.trim() !== "" && (
+            <>
+              <CopyNoteButton text={message.text} />
+              <NoteTodoButton projectName={projectName} tabProject={tabProject} note={message} />
+            </>
+          )}
           <button
             onClick={() => setDraft(message.text)}
             className={ICON_ACTION}

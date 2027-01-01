@@ -8,9 +8,13 @@ import { MenuSplitRow } from "./MenuSplitRow";
 import { formatShortcut, parseShortcut } from "../shortcutParse";
 import { useActionsActiveId, useActionsSettlingId, useMenuDrop } from "./ActionsDnd";
 import { runsOnClick } from "../popup/appTab";
+import { useOptionMenu } from "../hooks/useOptionMenu";
 
 const leafClass =
   "flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
+
+// Its own menu is open: the row it is about stays lit.
+const MENU_OPEN = "bg-[var(--bg-hover)] text-[var(--text-primary)]";
 
 const insertionLine =
   "pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-[var(--accent-blue)]";
@@ -36,6 +40,8 @@ export function ActionMenuRow({ child, onRun, onDrill }: Props) {
     [setDragRef, setDropRef],
   );
 
+  const optionMenu = useOptionMenu();
+  const menuOpen = optionMenu?.shown === child.name;
   const activeId = useActionsActiveId();
   const isDragging = activeId === child.name;
   const settling = useActionsSettlingId() === child.name;
@@ -51,7 +57,7 @@ export function ActionMenuRow({ child, onRun, onDrill }: Props) {
   let row;
   if (!hasChildren) {
     row = (
-      <button onClick={() => onRun(child)} className={`${leafClass} cursor-grab`}>
+      <button onClick={() => onRun(child)} className={`${leafClass} cursor-grab ${menuOpen ? MENU_OPEN : ""}`}>
         <span
           className="min-w-0 flex-1 truncate"
           style={{ color: actionTextColor(child.color) }}
@@ -84,7 +90,20 @@ export function ActionMenuRow({ child, onRun, onDrill }: Props) {
   }
 
   return (
-    <div ref={setNodeRef} style={style} {...listeners} className="relative cursor-grab">
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...listeners}
+      onContextMenu={
+        optionMenu
+          ? (e) => {
+              e.stopPropagation();
+              optionMenu.open(e, child);
+            }
+          : undefined
+      }
+      className={`relative cursor-grab ${menuOpen && hasChildren ? MENU_OPEN : ""}`}
+    >
       {row}
       {mode === "before" && <div className={`${insertionLine} top-0 -translate-y-1/2`} />}
       {mode === "after" && <div className={`${insertionLine} bottom-0 translate-y-1/2`} />}

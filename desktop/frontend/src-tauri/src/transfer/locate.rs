@@ -13,7 +13,7 @@ pub(super) fn missing() -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = config::project_names()
         .into_iter()
         .filter_map(|name| Some((config::local_root(&name)?, name)))
-        .filter(|(root, _)| !root.is_empty() && !Path::new(root).is_dir())
+        .filter(|(root, _)| crate::project_folder::is_gone(root, false))
         .map(|(root, name)| (name, root))
         .collect();
     out.sort();
@@ -46,10 +46,15 @@ pub fn locate_imported_project(
     for (project, root) in found {
         let root = root.to_string_lossy();
         match projects_crud::rewrite_project_root(&project, &root) {
-            Ok(()) => out.push(MissingRoot {
-                project,
-                root: config::collapse_home(&root),
-            }),
+            Ok(()) => {
+                // A moved worktree and the repository it's from each hold the
+                // other's path.
+                let _ = crate::git::git_out(&root, &["worktree", "repair"]);
+                out.push(MissingRoot {
+                    project,
+                    root: config::collapse_home(&root),
+                });
+            }
             // The one that was asked for has to be saved; the rest stay listed.
             Err(e) if out.is_empty() => return Err(e),
             Err(_) => {}

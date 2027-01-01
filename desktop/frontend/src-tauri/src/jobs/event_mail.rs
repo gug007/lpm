@@ -6,7 +6,7 @@ use super::event_runs::{deliver, is_wanted};
 use super::events::{EventKind, EventSpec};
 
 /// Whether an automation's `account` ("" for any) is the one called this.
-pub(super) fn names_account(account: &str, name: &str, address: &str) -> bool {
+pub(crate) fn names_account(account: &str, name: &str, address: &str) -> bool {
     account.is_empty()
         || account.eq_ignore_ascii_case(name)
         || account.eq_ignore_ascii_case(address)

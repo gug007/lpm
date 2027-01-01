@@ -313,7 +313,9 @@ func automationStatusText(_ job: AutomationJob, machines: [AutomationMachine] = 
     if !job.enabled { return "Off · \(automationScheduleText(job))" }
     if automationLastRunFailed(job) { return automationFailureText(job) }
     if job.isPaused() { return "\(automationScheduleText(job)) · Paused" }
-    if let next = AutomationNextRun(job, known: machines) { return "\(automationScheduleText(job)) · \(next.inList())" }
+    if let next = AutomationNextRun(job, known: machines) {
+        return [automationScheduleText(job), next.skipsText(), next.inList()].compactMap { $0 }.joined(separator: " · ")
+    }
     return automationScheduleText(job)
 }
 

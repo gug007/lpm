@@ -7,6 +7,7 @@
 
 import { findAgentMentions } from "../agentMentions";
 import { formatDisk } from "../formatDisk";
+import { noteName } from "../noteMentions";
 import { folderName } from "../path";
 import { plural } from "../projectArchive";
 import { findFreshChanges } from "./freshChanges";
@@ -22,6 +23,7 @@ export type ChipKind =
   | "commit"
   | "pr"
   | "issue"
+  | "note"
   | "paste"
   | "quote"
   | "file"
@@ -42,6 +44,8 @@ export interface ChipSource {
   capturedAt?: number;
   files?: string[];
   allFiles?: string[];
+  // The lines of each of a diff's files, those left out included.
+  fileLines?: DiffFile[];
   sha?: string;
   withDiff?: boolean;
   description?: boolean;
@@ -99,6 +103,7 @@ export const CHIP_KINDS: Record<ChipKind, ChipKindInfo> = {
   commit: { noun: "commit", hint: "Click for the whole message", hue: "git" },
   pr: { noun: "pull request", hint: "Click to choose what goes along", hue: "git" },
   issue: { noun: "issue", hint: "Click to read it all", hue: "git" },
+  note: { noun: "note", hint: "Click to read it all" },
   paste: { noun: "paste", hint: READ_OR_EDIT },
   quote: { noun: "quote", hint: READ_OR_EDIT, hue: "output" },
   file: { noun: "file", hint: "Click to open it", short: true },
@@ -214,6 +219,13 @@ export function diffFiles(diff: string): DiffFile[] {
   return files;
 }
 
+// The files a diff's chip sends, with their lines. Its text is cut short when it's
+// long, so what was counted as it was read comes first.
+export function chipDiffFiles(spec: ChipSpec, body: string): DiffFile[] {
+  const { files, fileLines } = spec.source ?? {};
+  return fileLines ? fileLines.filter((f) => !files || files.includes(f.path)) : diffFiles(body);
+}
+
 export interface CommitInfo {
   author: string;
   date: string;
@@ -298,6 +310,7 @@ const BLOCKS: Array<[heading: RegExp, spec: (m: RegExpExecArray, body: string) =
   ],
   [/Pull request #(\d+)/, (m, body) => ({ kind: "pr", label: `#${m[1]}`, detail: threadDetail(threadInfo(body)) })],
   [/Issue #(\d+)/, (m, body) => ({ kind: "issue", label: `#${m[1]}`, detail: threadInfo(body).title })],
+  [/Project note/, (_, body) => ({ kind: "note", label: noteName(body) })],
 ];
 const HEADING_RE = new RegExp(`(?:${BLOCKS.map(([re]) => re.source).join("|")})$`);
 const WHOLE_HEADING = BLOCKS.map(([re, spec]) => [new RegExp(`^${re.source}$`), spec] as const);

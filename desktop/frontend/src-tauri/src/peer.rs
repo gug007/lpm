@@ -125,6 +125,7 @@ const HOST_FEATURES: &[&str] = &[
     crate::hostfolders::HOST_FOLDERS_FEATURE,
     crate::hostfolders::HOST_FOLDER_FOLDS_FEATURE,
     crate::hostjobs::HOST_JOBS_FEATURE,
+    crate::jobs::skill::FEATURE,
     crate::remote::relayed::PHONE_RELAY_FEATURE,
     crate::agent_limits_share::LIMITS_FEATURE,
     crate::tabshare::TAB_SHARE_FEATURE,
@@ -1305,6 +1306,7 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
         let _ = teller.emit(presence::CHANGED_EVENT, ());
     });
     here.carried_by(ws.get_ref().tcp());
+    crate::tell_when::desktop::back(&app, &device_id);
     // The loop sleeps until a frame is queued for the machine, the machine sends
     // something (`watch`), or a second passes. What auth left buffered is read
     // first.
@@ -2386,6 +2388,14 @@ fn dispatch_invoke(
         });
         return;
     }
+    // A paired Mac asking to be told when a command here ends.
+    if crate::tell_when::desktop::is_cmd(cmd) {
+        let (app, cmd, device) = (app.clone(), cmd.to_string(), device_id.to_string());
+        answer_on_worker(out, req_id, move || {
+            crate::tell_when::desktop::serve(&app, &device, &cmd, &args)
+        });
+        return;
+    }
     if let Some(r) = fast_path(app, device_id, cmd, &args) {
         let _ = out.try_send(answer_frame(&req_id, r));
         return;
@@ -2569,7 +2579,12 @@ fn fast_path(
                 Some(again) => {
                     crate::remote::press_message_enter(app, &s("id"), &s("data"), again)
                 }
-                None => pty::remote_input(app, args),
+                None => {
+                    if args.get("copy") != Some(&Value::Bool(true)) {
+                        crate::tell_when::desktop::typed_from(device_id, &s("id"), &s("data"));
+                    }
+                    pty::remote_input(app, args)
+                }
             };
             Some(written.map(|()| Value::Null))
         }
@@ -2618,6 +2633,7 @@ fn fast_path(
         crate::hostjobs::DELETE_CMD => Some(crate::hostjobs::delete(app, args)),
         // Whether this machine has, runs or ran a job another one is about to.
         crate::jobs::machines::RUNS_CMD => Some(crate::jobs::machines::answer(args)),
+        crate::jobs::skip_next::HOST_CMD => Some(crate::jobs::skip_next::answer(app, args)),
         "stop_terminal" => {
             let id = s("id");
             Some(pty::stop_terminal(app.clone(), state, id.clone()).map(|_| {
@@ -2705,7 +2721,6 @@ fn is_denied(cmd: &str) -> bool {
             | "save_settings"
             | "preview_import"
             | "import_config"
-            | "locate_imported_project"
             | "export_config"
             // updater / installers
             | "check_for_update"
@@ -2766,6 +2781,7 @@ fn is_denied(cmd: &str) -> bool {
             | "browser_back"
             | "browser_forward"
             | "browser_reload"
+            | "clear_site_data"
             | "stop_browser"
             | "pick_in_browser"
             | "name_browser_pick"

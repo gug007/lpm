@@ -68,7 +68,8 @@ class NotesComposerActions(
     val takePhoto: (() -> Unit)? = null,
     val chooseFiles: () -> Unit = {},
     val remove: (Long) -> Unit = {},
-    val dismissWarning: () -> Unit = {}
+    val dismissToast: () -> Unit = {},
+    val openTodos: () -> Unit = {}
 )
 
 /**
@@ -211,9 +212,13 @@ internal fun NotesComposer(
             }
         }
         ComposerToast(
-            text = draft.warning,
-            onDismiss = actions.dismissWarning,
-            modifier = Modifier.align(Alignment.TopCenter)
+            text = draft.warning
+                ?: draft.savedTo?.let { stringResource(R.string.notes_todo_saved, it) },
+            onDismiss = actions.dismissToast,
+            modifier = Modifier.align(Alignment.TopCenter),
+            action = stringResource(R.string.notes_todo_open)
+                .takeIf { draft.warning == null && draft.savedTo != null },
+            onAction = actions.openTodos
         )
     }
 }

@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.ActionErrorsNotice
+import cx.lpm.mobile.core.ui.DeletedUndoBar
 import cx.lpm.mobile.feature.actions.R as ActionsR
 import cx.lpm.mobile.feature.actions.button.ActionCallbacks
 import cx.lpm.mobile.feature.actions.button.DesktopActionButton
@@ -41,6 +42,7 @@ fun ProjectActionsSheet(
     callbacks: ActionCallbacks,
     onShowLayer: (zone: String, layer: String) -> Unit,
     onNew: () -> Unit,
+    onUndoDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize()) {
@@ -59,6 +61,7 @@ fun ProjectActionsSheet(
         )
         Column(
             Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 // iOS's bar under the grabber ends 7 dp lower than ours; its
@@ -93,6 +96,7 @@ fun ProjectActionsSheet(
                 onShowLayer
             )
         }
+        DeletedUndoBar(state.deleted, onUndoDelete)
     }
 }
 

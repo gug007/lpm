@@ -45,7 +45,9 @@ data class TerminalInfo(
     val fork: Int? = null,
     // The desktop tab's own identity, the same across the new ids a restart or a move
     // to another Claude account gives it; the id from an older server.
-    val tabKey: String = id
+    val tabKey: String = id,
+    // What a plain shell runs or last ran; null when nothing did, and from an older Mac.
+    val ran: TabCommand? = null
 ) {
     /** The tab's name as its row shows it, led by the tab's emoji. */
     val title: String get() = if (emoji.isEmpty()) label else "$emoji $label"
@@ -81,7 +83,8 @@ data class TerminalInfo(
             limitStop = LimitStop.parse(o.obj("limitStop")),
             forks = ConversationForkMark.list(o),
             fork = o.int("fork"),
-            tabKey = o.string("tabKey")?.takeIf { it.isNotEmpty() } ?: o.string("id").orEmpty()
+            tabKey = o.string("tabKey")?.takeIf { it.isNotEmpty() } ?: o.string("id").orEmpty(),
+            ran = TabCommand.parse(o.obj("ran"))
         )
     }
 }

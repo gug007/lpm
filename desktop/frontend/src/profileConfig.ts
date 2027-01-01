@@ -1,11 +1,14 @@
 import YAML from "yaml";
 import {
   type ConfigLayer,
+  type LayerEdit,
   editFirstLayer,
   editProjectDoc,
   projectLayer,
   repoLayer,
+  revertEdits,
 } from "./yamlQueue";
+import { restoreEntry } from "./yamlRestore";
 import { renameEntry } from "./yamlSync";
 
 // The runtime treats the top-level `profiles:` map as the source of truth
@@ -54,12 +57,19 @@ export async function renameProfile(projectName: string, oldName: string, newNam
   });
 }
 
-export async function deleteProfile(projectName: string, name: string) {
-  await editFirstLayer(profileLayers(projectName), (doc) => {
-    const profiles = getProfilesMap(doc);
-    if (!profiles?.has(name)) return false;
-    profiles.delete(name);
-    if (profiles.items.length === 0) doc.delete("profiles");
-    return true;
-  });
+/** Deletes it and returns what puts it back. */
+export async function deleteProfile(projectName: string, name: string): Promise<() => Promise<void>> {
+  const edits: LayerEdit[] = [];
+  await editFirstLayer(
+    profileLayers(projectName),
+    (doc) => {
+      const profiles = getProfilesMap(doc);
+      if (!profiles?.has(name)) return false;
+      profiles.delete(name);
+      if (profiles.items.length === 0) doc.delete("profiles");
+      return true;
+    },
+    edits,
+  );
+  return () => revertEdits(edits, (doc, before) => restoreEntry(doc, before, "profiles", name));
 }

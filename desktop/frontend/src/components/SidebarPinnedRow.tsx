@@ -3,7 +3,6 @@ import type { SidebarAgentRow } from "../sidebarAgents";
 import type { ProjectInfo } from "../types";
 import type { ProjectWindow } from "../windowFocus";
 import { projectDisplayName } from "./ProjectNameDisplay";
-import { ProjectStatusLight } from "./ProjectStatusLight";
 import { RowMenuButton } from "./RowMenuButton";
 import { SidebarAgentChevron } from "./SidebarAgentChevron";
 import { SidebarAgentSummary } from "./SidebarAgentSummary";
@@ -24,6 +23,7 @@ import { SidebarNotifyMark } from "./SidebarNotifyMark";
 import { COPY_NAME_CLASS, ON_ROW_HOVER_CLASS, ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
 import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingDot } from "./SidebarReadingDot";
+import { SidebarRowLight } from "./SidebarRowLight";
 
 const MUTED_STYLE = { color: "var(--text-muted)" } as const;
 
@@ -145,7 +145,7 @@ export function SidebarPinnedRow({
         }`}
       >
         <span className="flex h-5 shrink-0 items-center">
-          {reading ? <SidebarReadingDot terminalId={reading} /> : <ProjectStatusLight project={project} />}
+          {reading ? <SidebarReadingDot terminalId={reading} /> : <SidebarRowLight project={project} listed={listed} />}
         </span>
         {twoLine ? (
           <span className="flex min-w-0 flex-1 flex-col">

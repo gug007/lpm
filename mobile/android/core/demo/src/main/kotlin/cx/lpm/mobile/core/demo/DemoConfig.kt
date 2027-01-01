@@ -172,6 +172,7 @@ private fun DemoServer.registerServiceConfigHandlers() {
         } else {
             world.serviceExtras["$project\n$key"] = extras
         }
+        o.strings("profiles")?.let { setServiceProfiles(p, key, it) }
         reflowProjectLayer(project)
         writeReply("saveService", project, "key", key)
     }

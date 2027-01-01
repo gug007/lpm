@@ -4,8 +4,8 @@ import { TodoDayCalendar } from "./TodoDayCalendar";
 export const DAY_CHOICES_WIDTH = 432;
 
 interface TodoDayChoicesProps {
-  // "YYYY-MM-DD", or "" for any day.
-  value: string;
+  // "YYYY-MM-DD", or "" for any day; null for several to-dos that differ.
+  value: string | null;
   onPick: (day: string) => void;
 }
 
@@ -37,7 +37,7 @@ export function TodoDayChoices({ value, onPick }: TodoDayChoicesProps) {
         </p>
       </div>
       <div className="min-w-0 flex-1 p-2.5 pt-[9px]">
-        <TodoDayCalendar value={value} onPick={onPick} />
+        <TodoDayCalendar value={value ?? ""} onPick={onPick} />
       </div>
     </>
   );

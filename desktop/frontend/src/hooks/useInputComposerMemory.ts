@@ -25,8 +25,7 @@ export interface InputComposerMemoryState {
   preview: { id: string; rect: DOMRect } | null;
 }
 
-// "/lpm-memory" is the only slash command this composer knows; highlightCommand
-// recognizes the "$lpm-memory" skill mention itself.
+// highlightCommand recognizes the "$lpm-memory" skill mention itself.
 const isMemoryCommand = (name: string) => name.toLowerCase() === "lpm-memory";
 
 // The terminal composer's memory treatment for a plain prompt box: the session
@@ -34,6 +33,8 @@ const isMemoryCommand = (name: string) => name.toLowerCase() === "lpm-memory";
 export function useInputComposerMemory(
   source: InputComposerMemorySource | undefined,
   editorRef: RefObject<HTMLDivElement | null>,
+  // The user's other skills the prompt can start with, colored like it.
+  isSkill?: (name: string) => boolean,
 ): InputComposerMemoryState {
   const on = source !== undefined;
   const { items, byId, enabled, reload } = useMemorySessions(source?.project ?? "", on);
@@ -43,13 +44,13 @@ export function useInputComposerMemory(
 
   const highlight = useCallback(() => {
     const editor = editorRef.current;
-    if (!editor || !on) return;
-    highlightCommand(editor, isMemoryCommand, ids);
+    if (!editor || (!on && !isSkill)) return;
+    highlightCommand(editor, (name) => (on && isMemoryCommand(name)) || (isSkill?.(name) ?? false), ids);
     if (hovered.current && !hovered.current.isConnected) {
       hovered.current = null;
       setPreview(null);
     }
-  }, [editorRef, on, ids]);
+  }, [editorRef, on, ids, isSkill]);
 
   // The session list arrives after the prompt was seeded, so the pill does too.
   useEffect(() => highlight(), [highlight]);

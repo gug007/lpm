@@ -6,6 +6,11 @@ package cx.lpm.mobile.core.demo
  */
 internal fun DemoServer.registerAnswersHandlers() {
     register("answers") { o ->
+        val past = o.dict("session")
+        if (past != null) {
+            answerPastSession(past, o.string("project").orEmpty(), o["reqId"] ?: "")
+            return@register
+        }
         val id = o.string("id").orEmpty()
         val limit = (o.int("limit") ?: 1).coerceIn(1, 20)
         val answers = world.agentAnswers[id].orEmpty()
@@ -27,6 +32,20 @@ internal fun DemoServer.registerAnswersHandlers() {
             )
         )
     }
+}
+
+private fun DemoServer.answerPastSession(past: Dict, project: String, reqId: Any) {
+    val reply = mutableMapOf<String, Any?>("t" to "answers", "id" to "", "reqId" to reqId)
+    if (past.string("provider") in listOf("claude", "codex", "opencode")) {
+        val answer = demoSessions(project)
+            .firstOrNull { it.sessionId == past.string("sessionId") }?.answer
+        reply["ok"] = true
+        reply["answers"] = listOfNotNull(answer?.let { mapOf("text" to it) })
+    } else {
+        reply["ok"] = false
+        reply["error"] = "unsupported agent provider"
+    }
+    pushAfter(0.25, reply)
 }
 
 /**

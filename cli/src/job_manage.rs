@@ -6,6 +6,7 @@ use crate::control;
 use crate::error::RunError;
 use crate::job::{ensure_ok, request_value, request_value_within, value_text};
 use crate::job_edit::{copies_opts, locate, read_body, reply_time, Locate};
+use crate::job_mail_preview;
 use crate::job_runtime::{load_history, projects, target_project, verb_line, Target};
 use crate::statussock::{hex_encode, quote_arg, request_lines};
 use crate::util::print_json;
@@ -141,10 +142,28 @@ pub fn mark_read(ctx: &Ctx, args: MarkReadArgs) -> Result<(), RunError> {
 
 pub fn test_check(ctx: &Ctx, args: TestCheckArgs) -> Result<(), RunError> {
     let target = &args.target;
-    let check = match &args.check {
-        Some(check) => check.trim().to_string(),
-        None => own_check(ctx, target)?,
+    let (check, mail) = match &args.check {
+        Some(check) => (check.trim().to_string(), None),
+        None => {
+            let body = own_body(ctx, target)?;
+            let mail = match job_mail_preview::starts_from_mail(&body) {
+                true => Some(job_mail_preview::ask(ctx, target)?),
+                false => None,
+            };
+            (own_check(&body), mail)
+        }
     };
+    if let Some(mail) = &mail {
+        if check.is_empty() && args.json {
+            print_json(&json!({ "ok": true, "mail": mail }));
+        }
+        if !args.json {
+            job_mail_preview::print(mail);
+        }
+        if check.is_empty() {
+            return Ok(());
+        }
+    }
     if check.is_empty() {
         return Err(RunError::NotFound(format!(
             "automation {} has no check; pass one with --check",
@@ -177,9 +196,11 @@ pub fn test_check(ctx: &Ctx, args: TestCheckArgs) -> Result<(), RunError> {
     let output = value_text(&reply, "output").to_string();
     ensure_ok(reply)?;
     if args.json {
-        print_json(
-            &json!({ "ok": true, "project": project, "check": check, "work": work, "output": output }),
-        );
+        let mut out = json!({ "ok": true, "project": project, "check": check, "work": work, "output": output });
+        if let Some(mail) = mail {
+            out["mail"] = mail;
+        }
+        print_json(&out);
         return Ok(());
     }
     if work == Some(true) {
@@ -195,8 +216,7 @@ pub fn test_check(ctx: &Ctx, args: TestCheckArgs) -> Result<(), RunError> {
     Ok(())
 }
 
-/// The automation's own `check`, from its definition.
-fn own_check(ctx: &Ctx, target: &Target) -> Result<String, RunError> {
+fn own_body(ctx: &Ctx, target: &Target) -> Result<serde_norway::Mapping, RunError> {
     let def = locate(
         ctx,
         &Locate {
@@ -205,13 +225,16 @@ fn own_check(ctx: &Ctx, target: &Target) -> Result<String, RunError> {
             global: target.global,
         },
     )?;
-    let body = read_body(ctx, &def)?;
-    Ok(body
-        .get("check")
+    read_body(ctx, &def)
+}
+
+/// The automation's own `check`, from its definition.
+fn own_check(body: &serde_norway::Mapping) -> String {
+    body.get("check")
         .and_then(serde_norway::Value::as_str)
         .unwrap_or_default()
         .trim()
-        .to_string())
+        .to_string()
 }
 
 fn done(as_json: bool, out: Value, text: &str) -> Result<(), RunError> {

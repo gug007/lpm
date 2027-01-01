@@ -1,6 +1,6 @@
 import { checkState, type CheckState } from "./components/checkState";
 import { listNames } from "./components/ignored/syncWords";
-import { GROUPS, isProjectCopy, type DiskGroup, type DiskGroupId } from "./diskGroups";
+import { DISK_GROUP_NAMES, GROUPS, isProjectCopy, type DiskGroup, type DiskGroupId } from "./diskGroups";
 import { goingPart } from "./diskAge";
 import { isTicked, type DiskPicks } from "./diskPicks";
 import { formatDisk } from "./formatDisk";
@@ -126,12 +126,27 @@ function toolsOf(caches: readonly DiskItem[]): string {
   return listNames([...shown, `${names.length - shown.length} more`]);
 }
 
+// Which list a group is in, and there, whether it can't be restored.
+const partOf = ({ safe, gone }: DiskGroup) => (safe ? 0 : gone ? 2 : 1);
+
+/** The groups as `order` has them, in their part of the page. One that isn't in
+ *  it comes last there. */
+function inOrder(order: readonly DiskGroupId[]): readonly DiskGroup[] {
+  if (order.length === 0) return GROUPS;
+  const at = (id: DiskGroupId) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return [...GROUPS].sort((a, b) => partOf(a) - partOf(b) || at(a.id) - at(b.id));
+}
+
+/** The groups by what they take now, biggest first. */
+export const sizeOrder = (groups: readonly DiskGroupRow[]): DiskGroupId[] =>
+  [...groups].sort((a, b) => b.bytes - a.bytes).map((g) => g.id);
+
 /** The groups that have something in them, biggest item first. What goes with a
  *  picked copy or simulator isn't listed on its own as well. */
-export function groupRows(items: readonly DiskItem[], picks: DiskPicks): DiskGroupRow[] {
+export function groupRows(items: readonly DiskItem[], picks: DiskPicks, order: readonly DiskGroupId[] = []): DiskGroupRow[] {
   const isPicked = (item: DiskItem) => !item.busy && isTicked(item, picks);
   const isCovered = goesWith(items.filter(isPicked));
-  return GROUPS.flatMap((group) => {
+  return inOrder(order).flatMap((group) => {
     const own = items
       .filter((i) => i.group === group.id && !isCovered(i))
       .map((i) => ({ ...i, checked: isPicked(i), going: goingPart(i, picks) }))
@@ -195,16 +210,16 @@ export interface CleaningStep {
   tone: "freed" | "now" | "quiet";
 }
 
-/** How far each group of `plan` is, given what happened to its items so far. */
+/** How far each group of `plan` is, in its order, given what happened to its items so far. */
 export function cleaningSteps(
   plan: readonly DiskItem[],
   results: Readonly<Record<string, DiskCleaned>>,
   over: boolean,
 ): CleaningStep[] {
   const next = plan.find((item) => !results[item.id]);
-  return GROUPS.flatMap(({ id, name }): CleaningStep[] => {
+  return [...new Set(plan.map((item) => item.group))].flatMap((id): CleaningStep[] => {
+    const name = DISK_GROUP_NAMES[id];
     const own = plan.filter((item) => item.group === id);
-    if (own.length === 0) return [];
     if (!over && next?.group === id) return [{ id, name, status: "Cleaning…", tone: "now" }];
     if (!over && own.some((item) => !results[item.id])) return [{ id, name, status: "Waiting", tone: "quiet" }];
     const freed = own.reduce((n, item) => n + (results[item.id]?.freed ?? 0), 0);

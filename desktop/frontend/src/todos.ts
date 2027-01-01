@@ -121,12 +121,16 @@ export function moveAnchor(ordered: Todo[], id: string, index: number): { before
   return at < rest.length ? { before: rest[at].id } : { after: rest[rest.length - 1]?.id };
 }
 
-// Done in the last week, most recent first.
-export function recentlyDone(todos: Todo[], scope: TodoScope, now = Date.now()): Todo[] {
-  const week = 7 * 24 * 60 * 60 * 1000;
-  return todos
-    .filter((t) => t.status === "done" && inScope(t, scope) && now - t.doneAt < week)
-    .sort((a, b) => b.doneAt - a.doneAt);
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+export const doneThisWeek = (todo: Todo, now = Date.now()) => now - todo.doneAt < WEEK;
+
+// Every done one the backend still has (todos_model.rs keeps them 30 days), most
+// recent first: the last week's, and those from before it.
+export function doneTodos(todos: Todo[], scope: TodoScope, now = Date.now()): { week: Todo[]; earlier: Todo[] } {
+  const done = todos.filter((t) => t.status === "done" && inScope(t, scope)).sort((a, b) => b.doneAt - a.doneAt);
+  const from = done.findIndex((t) => !doneThisWeek(t, now));
+  return from < 0 ? { week: done, earlier: [] } : { week: done.slice(0, from), earlier: done.slice(from) };
 }
 
 export function openCount(todos: Todo[], scope: TodoScope = ALL_TODOS): number {

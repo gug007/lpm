@@ -40,6 +40,8 @@ vi.mock("./TabClaudeAccountList", () => ({
   ),
 }));
 
+import { useTellLimitCard } from "../../conversation/limitCard";
+import type { ConversationItem } from "../../conversation/types";
 import { whileSwitching } from "../../hooks/modelSwitchLock";
 import { whenWords } from "../../sendLater/limitContinue";
 import { useSendLater, type ScheduledPrompt } from "../../store/sendLater";
@@ -68,7 +70,7 @@ const button = (text: string) =>
 const continueAt = () =>
   [...host.querySelectorAll("button")].find((b) => b.title.startsWith("Tells Claude to continue"));
 
-async function render(withContinue = true, withAgents = false) {
+async function render(withContinue = true, withAgents = false, inConversation = false) {
   await act(async () => {
     root.render(
       <LimitStopBar
@@ -77,6 +79,7 @@ async function render(withContinue = true, withAgents = false) {
         terminalId="pty-1"
         onContinue={withContinue ? onContinue : undefined}
         onContinueIn={withAgents ? onContinueIn : undefined}
+        inConversation={inConversation}
       />,
     );
   });
@@ -274,6 +277,37 @@ describe("LimitStopBar", () => {
     act(() => button("Other agent")!.click());
     act(() => button("Continue in OpenCode")!.click());
     expect(onContinueIn).toHaveBeenCalledWith("opencode");
+  });
+
+  it("leaves a plan's limit to the chat's card, and only that", async () => {
+    bridge.ClaudeLimitStop.mockResolvedValue(allOut());
+    await render(true, true, true);
+    expect(bar()).toBeNull();
+    await render(true, true);
+    expect(button("Continue in Codex")).toBeDefined();
+  });
+
+  it("comes back over the chat once something follows the card there", async () => {
+    bridge.ClaudeLimitStop.mockResolvedValue(allOut());
+    const Chat = ({ last }: { last: ConversationItem }) => {
+      useTellLimitCard("pty-1", true, last);
+      return null;
+    };
+    const other = createRoot(document.createElement("div"));
+    const card: ConversationItem = { id: "l", kind: "notice", notice: "error", text: "You've hit your session limit" };
+    await render(true, true, true);
+    act(() => other.render(<Chat last={card} />));
+    expect(bar()).toBeNull();
+    act(() => other.render(<Chat last={{ id: "m", kind: "prompt", text: "/model" } as ConversationItem} />));
+    expect(button("Continue in Codex")).toBeDefined();
+    act(() => other.unmount());
+    expect(bar()).toBeNull();
+  });
+
+  it("stays over the chat for one model's limit", async () => {
+    bridge.ClaudeLimitStop.mockResolvedValue(opusOut());
+    await render(true, true, true);
+    expect(bar()).not.toBeNull();
   });
 
   it("keeps the account with room first, and no agent beside it", async () => {

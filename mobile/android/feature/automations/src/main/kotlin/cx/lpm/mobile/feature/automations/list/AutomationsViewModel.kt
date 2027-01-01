@@ -86,6 +86,10 @@ class AutomationsViewModel @AssistedInject constructor(
         store?.setEnabled(job, !job.enabled)
     }
 
+    fun skipNext(job: AutomationJob, skip: Boolean) {
+        store?.skipNext(job, skip)
+    }
+
     fun run(job: AutomationJob) {
         store?.run(job)
     }

@@ -4,20 +4,18 @@ import { MAIN_LOGIN, accountLabel, skipChip } from "../claudePoolText";
 import { MAIN_POOL, pendingSuggestion, poolForProjectKey, type ClaudePool } from "../store/claudePool";
 import { AccountListRow, type AccountChip } from "./AccountListRow";
 import { ClaudeSortableAccountRow } from "./ClaudeSortableAccountRow";
-import { SettingsRow } from "./SettingsRow";
 import type { ClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { SortableList } from "./ui/SortableList";
 import { Toggle } from "./ui/Toggle";
 
-export type ClaudeAccountSummary = Pick<
+export type ClaudeAccountRowProps = Omit<
   ComponentProps<typeof AccountListRow>,
-  "label" | "signedIn" | "planLabel" | "detail"
+  "order" | "handle" | "indent" | "actions"
 >;
 
 const ORG_NOTE =
   "Not a personal Pro or Max plan. Its use counts against, and can be billed to, the organization that owns it.";
-const HEADING = "px-4 pt-3 pb-1 text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)]";
 
 function chipsFor(id: string, pool: ClaudePool, dismissed: Record<string, string>): AccountChip[] {
   if (!pool.active) return [];
@@ -36,12 +34,12 @@ interface ClaudeTurnOrderProps {
   source: ClaudeAccountsSource;
   busy: boolean;
   run: (fn: () => Promise<void>) => Promise<void>;
-  account: (id: string) => ClaudeAccountSummary;
+  account: (id: string) => ClaudeAccountRowProps;
   signInButton: (id: string) => ReactNode;
 }
 
-/** Settings › Accounts & usage › Turn order: which accounts new sessions take
- *  turns across, first to last. */
+/** Settings › Accounts & usage › Claude accounts while switching is on: the ones
+ *  new sessions take turns across, first to last, then the rest. */
 export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton }: ClaudeTurnOrderProps) {
   const { accounts, dismissed, askConsent } = source;
   const [pendingMain, setPendingMain] = useState<string[] | null>(null);
@@ -55,9 +53,18 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
   };
 
   const poolAccount = (id: string) => pool.accounts.find((a) => a.id === id);
-  const summary = (id: string): ClaudeAccountSummary => {
+  const row = (id: string): ClaudeAccountRowProps => {
     const base = account(id);
-    return base.signedIn && needsAllowing(pool, id) ? { ...base, detail: ORG_NOTE } : base;
+    if (!base.signedIn || !needsAllowing(pool, id)) return base;
+    return {
+      ...base,
+      detail: (
+        <>
+          {base.detail}
+          <span className="block">{ORG_NOTE}</span>
+        </>
+      ),
+    };
   };
   const toggleLabel = (id: string) => `${accountLabel(id, pool, accounts)} takes turns`;
 
@@ -126,43 +133,27 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
   };
 
   return (
-    <>
-      <SettingsRow
-        label="Turn order"
-        description="Drag to choose which account goes next. Turn one off to leave it out"
-      >
-        {null}
-      </SettingsRow>
-      <div>
-        <SortableList ids={main} onReorder={setMain}>
-          {main.map((id, i) => (
+    <div>
+      <SortableList ids={main} onReorder={setMain}>
+        {main.map((id, i) => {
+          const shown = row(id);
+          return (
             <ClaudeSortableAccountRow
               key={id}
               id={id}
-              {...summary(id)}
+              {...shown}
               order={i + 1}
-              chips={chipsFor(id, pool, dismissed)}
+              chips={[...shown.chips, ...chipsFor(id, pool, dismissed)]}
               actions={memberActions(id)}
               onMove={(delta) => move(i, delta)}
               disabled={main.length < 2}
             />
-          ))}
-        </SortableList>
-        {others.length > 0 && (
-          <div>
-            <div className={HEADING}>Not taking turns</div>
-            {others.map((id) => (
-              <AccountListRow
-                key={id}
-                {...summary(id)}
-                chips={[]}
-                indent
-                actions={otherActions(id)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </>
+          );
+        })}
+      </SortableList>
+      {others.map((id) => (
+        <AccountListRow key={id} {...row(id)} indent actions={otherActions(id)} />
+      ))}
+    </div>
   );
 }

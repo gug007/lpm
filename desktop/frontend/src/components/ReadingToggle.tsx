@@ -3,12 +3,12 @@ import { Pause, Play } from "lucide-react";
 import { useTTSStore } from "../store/tts";
 import { stopPointer } from "./sidebarRowClass";
 
-/** Pauses or plays the reading aloud, showing `children`, or Pause or Play
+/** Pauses or resumes the reading aloud, showing `children`, or Pause or Play
  *  when there are none. It waits while the voice is prepared. */
 export function ReadingToggle({ className, children }: { className: string; children?: ReactNode }) {
   const status = useTTSStore((s) => s.status);
   const togglePause = useTTSStore((s) => s.togglePause);
-  const label = status === "loading" ? "Preparing voice" : status === "playing" ? "Pause reading" : "Play reading";
+  const label = status === "loading" ? "Preparing voice" : status === "playing" ? "Pause reading" : "Resume reading";
   return (
     <button
       type="button"

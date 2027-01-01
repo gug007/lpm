@@ -11,6 +11,7 @@ struct MarkdownWebView: UIViewRepresentable {
     let project: String
     /// The Markdown file's own path on the Mac, which relative links resolve against.
     let path: String
+    var handle: PreviewTextHandle? = nil
     var onOpenFile: ([String]) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -30,7 +31,10 @@ struct MarkdownWebView: UIViewRepresentable {
         web.backgroundColor = .clear
         web.scrollView.backgroundColor = .clear
         web.navigationDelegate = coordinator
+        web.isFindInteractionEnabled = true
         coordinator.web = web
+        coordinator.handle = handle
+        handle?.attach(web)
         update(coordinator)
 
         let dir = TerminalWebPool.webDir
@@ -46,6 +50,7 @@ struct MarkdownWebView: UIViewRepresentable {
         let controller = web.configuration.userContentController
         ["link", "copy"].forEach { controller.removeScriptMessageHandler(forName: $0) }
         coordinator.images.cancelAll()
+        coordinator.handle?.detach(web)
     }
 
     private func update(_ coordinator: Coordinator) {
@@ -60,6 +65,7 @@ struct MarkdownWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let images = MarkdownImageLoader()
         weak var web: WKWebView?
+        var handle: PreviewTextHandle?
         var onOpenFile: (([String]) -> Void)?
         private var text: String?
         private var rendered: String?

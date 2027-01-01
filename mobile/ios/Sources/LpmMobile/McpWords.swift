@@ -30,8 +30,9 @@ enum McpWords {
     /// Under pasted text with no server in it.
     static let nothingPasted = "No server found in that. Paste its JSON or its mcp add command."
 
-    /// Why a server that is set up right isn't used, for the top of its screen.
+    /// Why no agent uses a server, for the top of its screen.
     static func blocked(_ problem: McpProblem, runsCommand: Bool) -> String {
+        if problem.kind == "missing" { return problem.text }
         if problem.kind == "trust" {
             return "Codex doesn't use it until you trust this folder. Open Codex here and say yes when it asks."
         }

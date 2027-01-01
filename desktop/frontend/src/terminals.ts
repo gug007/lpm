@@ -152,6 +152,12 @@ export function countPersistedTabs(node: PersistedPaneNode | undefined): number 
   return countPersistedTabs(node.a) + countPersistedTabs(node.b);
 }
 
+/** How many terminals the project's saved tabs have. */
+export function countSavedTerminals(projectName: string): number {
+  const { panes, terminals } = getProjectTerminals(projectName);
+  return countPersistedTabs(panes) || (terminals?.length ?? 0);
+}
+
 export async function saveProjectTerminals(
   projectName: string,
   state: ProjectTerminalState,

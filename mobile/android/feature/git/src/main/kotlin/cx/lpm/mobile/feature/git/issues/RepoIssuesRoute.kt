@@ -104,6 +104,7 @@ private fun IssueStartSheet(
                         setPlace = viewModel::setPlace,
                         setClosesIssue = viewModel::setClosesIssue,
                         openStartFrom = { pages.push(IssueStartPage.StartFrom) },
+                        startFrom = viewModel::startFrom,
                         setPrompt = viewModel::setPrompt
                     )
                 )

@@ -1,5 +1,6 @@
 // What an archive would bring in, read before anything changes: what is new, what
 // exists already and which side changed last, and what is replaced either way.
+use super::extras::{Added, Plan};
 use super::{open_archive, yml_files, PROJECTS, TEMPLATES};
 use crate::rt::AppHandle;
 use crate::{config, files};
@@ -15,6 +16,8 @@ pub struct ImportPreview {
     pub file: String,
     pub fresh: Vec<ImportItem>,
     pub taken: Vec<ImportItem>,
+    /// What is added to the folders, to-dos and so on there are, never over them.
+    pub adds: Vec<Added>,
     /// What is replaced whatever is chosen, as `always_replaced` names it.
     pub replaces: Vec<&'static str>,
 }
@@ -66,6 +69,7 @@ pub(super) fn item_id(section: &str, name: &str) -> String {
 fn compare(archive: &Path, lpm: &Path) -> ImportPreview {
     let mut preview = ImportPreview {
         replaces: always_replaced(archive),
+        adds: Plan::read(archive, lpm).added(),
         ..Default::default()
     };
     for (section, kind) in [(PROJECTS, "project"), (TEMPLATES, "template")] {

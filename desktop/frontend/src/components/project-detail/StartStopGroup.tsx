@@ -74,7 +74,7 @@ export function StartStopGroup({
     [project.running, project.services],
   );
   const tone = toneOf(run.kind);
-  const waits = startWaits(project);
+  const waits = startWaits(project) !== null;
   return (
     <div ref={profileMenuRef} className="relative flex" style={NO_DRAG_STYLE}>
       {hasServices ? (
@@ -99,7 +99,7 @@ export function StartStopGroup({
       ) : (
         <button
           onClick={onToggleProfileMenu}
-          disabled={loading}
+          disabled={loading || waits}
           aria-label="Services and profiles"
           className={`flex h-8 items-center rounded-lg border border-[var(--border)] px-1.5 transition-all duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 hover:bg-[var(--terminal-header-active)] hover:text-[var(--text-primary)] ${
             showProfileMenu

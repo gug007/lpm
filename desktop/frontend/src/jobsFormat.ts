@@ -144,6 +144,8 @@ export interface JobInfo {
   runsSince?: number;
   // Null (or absent) when nothing is scheduled.
   nextFireAt?: number | null;
+  // The one run left out while it stays on: when it was due, ahead or gone by.
+  skips?: number;
   // Every automation on its computer is paused, until then if it's known when.
   paused?: { until?: number };
   running?: boolean;
@@ -152,6 +154,9 @@ export interface JobInfo {
   // the project to carry it on in a terminal from: a shared job's row stands for
   // every project it runs in. Absent from older machines.
   runningStep?: JobRunStep;
+  // The lpm-memory session its runs read and save, and when one last saved it
+  // (unix seconds) in each project; absent when they keep none.
+  memory?: { session: string; saved: { project: string; at: number }[] };
   runningIn?: string;
   runningInName?: string;
   takeOverIn?: string;

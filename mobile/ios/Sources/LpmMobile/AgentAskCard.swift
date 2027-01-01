@@ -106,6 +106,7 @@ struct AgentAskCard: View {
                 if let path = step?.path ?? summary.path {
                     ConversationAskFile(path: path, project: read.project, opens: !summary.isNew,
                                         wraps: shown?.wraps ?? summary.code?.offersWrap ?? false,
+                                        changedAt: step?.changedAt ?? { 0 },
                                         onOpenPath: onOpenPath)
                 }
             }
@@ -124,6 +125,9 @@ struct AgentAskCard: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            }
+            if let risk = (shown == nil ? summary.command : shown?.command).flatMap(CommandRisk.init) {
+                CommandRiskLine(risk: risk)
             }
             let inBox = inBox
             let amends = amends

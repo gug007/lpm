@@ -62,6 +62,8 @@ function statePhrase(occurrence: JobOccurrence, now: number): string {
       return "Was due — no run recorded";
     case "paused":
       return "Paused — won't run here";
+    case "skipped":
+      return occurrence.at > now ? "Skipped — won't run here" : "Skipped — didn't run here";
     case "off":
       return "Off — would have run here";
   }
@@ -73,7 +75,7 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
   // read as one wherever it sits on the board.
   const { dot, failed } = slotOutcome(occurrence, now);
   const checksFailed = state === "ran" && runTrouble(occurrence.result, occurrence.verified) === "checks-failed";
-  const inert = state === "paused" || state === "off";
+  const inert = state === "paused" || state === "skipped" || state === "off";
 
   const accent = failed
     ? "var(--accent-red)"
@@ -110,7 +112,8 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
     borderLeftColor: accent,
   } as CSSProperties;
 
-  // Too long for a badge beside the time, a failed check has a line of its own.
+  // Too long for a badge beside the time, these have a line of their own.
+  const below = checksFailed ? CHECKS_FAILED_LABEL : state === "skipped" ? "Skipped" : "";
   const badge = failed
     ? checksFailed
       ? ""
@@ -118,7 +121,9 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
     : state === "running"
       ? "running"
       : inert
-        ? state
+        ? below
+          ? ""
+          : state
         : state === "ran" && runOutcomeTone(occurrence.result, occurrence.verified) === "warning"
           ? "held"
           : "";
@@ -170,9 +175,9 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
         {job.emoji && <span className="mr-1 text-[10px]">{job.emoji}</span>}
         {jobName(job)}
       </span>
-      {checksFailed && (
+      {below && (
         <span className="block truncate text-[10px] font-semibold leading-tight text-[var(--blk-text)]">
-          {CHECKS_FAILED_LABEL}
+          {below}
         </span>
       )}
     </button>

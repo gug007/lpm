@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.data.client.stopProject
 import cx.lpm.mobile.core.data.client.stopRestarting
 import cx.lpm.mobile.core.data.client.stopService
 import cx.lpm.mobile.core.data.client.toggleService
+import cx.lpm.mobile.core.data.config.ConfigDelete
 import cx.lpm.mobile.core.data.mac.ProjectSnapshots
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -191,7 +192,8 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         pins: List<String>?
     ) = mutable.update { it.copy(sidebarOrder = order, groups = groups, pins = pins.orEmpty()) }
 
-    private fun applyProjects(projects: List<Project>) {
+    private fun applyProjects(all: List<Project>) {
+        val projects = state.value.heldDelete?.hiddenFrom(all) ?: all
         mutable.update { it.copy(projects = projects, projectsLoaded = true) }
         session.link.update { it.copy(listAsOf = null) }
         // Waiting actions go out against the live list, not the saved one.
@@ -232,6 +234,11 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         )
     }
 
+    /** Takes what was deleted out of sight until its undo passes; null once it has. */
+    internal fun holdDelete(held: ConfigDelete?) = mutable.update {
+        it.copy(heldDelete = held, projects = held?.hiddenFrom(it.projects) ?: it.projects)
+    }
+
     /** Wear a change the Mac hasn't confirmed yet; its projects push replaces it. */
     fun updateProject(name: String, change: (Project) -> Project) = mutable.update { s ->
         s.copy(projects = s.projects.map { if (it.name == name) change(it) else it })
@@ -239,7 +246,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
 
     /** Waits, in a sheet, while something its services need is missing. */
     fun startProject(project: Project, profile: String = "") {
-        if (heldBySetup(project.name)) return
+        if (startHeld(project.name)) return
         session.whenConnected(startVerb(profile), project.name) {
             session.store<StartCheckStore>().begin(project, profile)
         }
@@ -263,11 +270,15 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         }
     }
 
-    /** Says that the copy has to be set up first, when it does. */
-    private fun heldBySetup(name: String): Boolean {
-        val copy = state.value.project(name)?.takeIf { it.startWaits } ?: return false
+    /**
+     * Says why the project can't start yet, when it can't: its folder is gone, or it's a
+     * copy that has to be set up first.
+     */
+    private fun startHeld(name: String): Boolean {
+        val project = state.value.project(name)?.takeIf { it.startWaits } ?: return false
         session.alerts.showNotice(
-            "${copy.label} is still being set up. Start it once that's done."
+            project.folderGone?.let { "lpm can't find $it. It may have been moved or deleted." }
+                ?: "${project.label} is still being set up. Start it once that's done."
         )
         return true
     }
@@ -298,7 +309,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             moveService(project, service, desired = false)
             return
         }
-        if (heldBySetup(project)) return
+        if (startHeld(project)) return
         session.whenConnected("Start $service", project) {
             val known = state.value.project(project)
             if (known == null) {
@@ -372,6 +383,10 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     /** Deleting a running service stops it first; an older Mac leaves it running. */
     val stopsDeletedServices: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.START_CHECK_SERVICE_FEATURE) == true
+
+    /** Saving a service can also put it in profiles; an older Mac would drop them. */
+    val setsServiceProfiles: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.SERVICE_PROFILES_FEATURE) == true
 
     private fun markServicePending(project: String, service: String, desired: Boolean) {
         setServiceToggle(project, service, desired)

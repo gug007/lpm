@@ -12,6 +12,7 @@ export type PaletteKind =
   | "todo"
   | "awake"
   | "setting"
+  | "file"
   | "chat";
 
 export type PaletteScope =
@@ -87,6 +88,7 @@ export const KIND_TITLES: Record<PaletteKind, string> = {
   todo: "To-dos",
   awake: "Keep awake",
   setting: "Settings",
+  file: "Files",
   chat: "Chats in every project",
 };
 
@@ -100,7 +102,7 @@ export const PALETTE_SCOPES: readonly PaletteScopeDef[] = [
   {
     id: "all",
     label: "All",
-    kinds: ["tab", "project", "service", "action", "git", "command", "skill", "todo", "awake", "setting", "chat"],
+    kinds: ["tab", "project", "service", "action", "git", "command", "skill", "todo", "awake", "setting", "file", "chat"],
   },
   { id: "projects", label: "Projects", kinds: ["project"] },
   { id: "tabs", label: "Tabs", kinds: ["tab"] },

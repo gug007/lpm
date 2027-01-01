@@ -285,3 +285,29 @@ fn a_run_that_comes_back_keeps_its_place() {
     apply(&mut items[1], to(TodoStatus::Todo), 6).unwrap();
     assert_eq!(order(&items), ["b", "c", "a"]);
 }
+
+#[test]
+fn deleted_ones_go_back_as_they_were_each_in_its_place() {
+    let mut items = vec![
+        waiting("shop", "a", 4),
+        waiting("shop", "b", 3),
+        waiting("shop", "c", 2),
+        waiting("shop", "d", 1),
+    ];
+    items[1].session = "claude/s1".into();
+    items[1].done_at = 7;
+    items[1].status = TodoStatus::Done;
+    let was = order(&items);
+    let gone: Vec<Todo> = items.extract_if(1..3, |_| true).collect();
+    put_back(&mut items, gone.clone(), &was);
+    assert_eq!(order(&items), was);
+    let b = items.iter().find(|t| t.id == "b").unwrap();
+    assert_eq!((b.session.as_str(), b.done_at), ("claude/s1", 7));
+
+    put_back(&mut items, gone, &was);
+    assert_eq!(items.len(), 4, "asked twice, it is there once");
+
+    items.retain(|t| t.id == "a");
+    put_back(&mut items, vec![waiting("shop", "d", 1)], &was);
+    assert_eq!(order(&items), ["a", "d"]);
+}

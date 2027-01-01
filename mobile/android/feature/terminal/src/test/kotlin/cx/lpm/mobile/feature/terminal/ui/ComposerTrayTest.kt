@@ -90,7 +90,7 @@ class ComposerTrayTest {
     @Test
     fun `attaching leads the tray as tiles, with the rest below`() {
         tray()
-        listOf("Photos", "Camera", "Files", "Rewrite with AI", "Memory", "New prompt", "History")
+        listOf("Photos", "Camera", "Files", "Refine with AI", "Memory", "New prompt", "History")
             .forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("Find in Terminal").assertDoesNotExist()
         compose.onNodeWithText("Paste Image").assertDoesNotExist()

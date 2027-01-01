@@ -154,6 +154,8 @@ extension DemoServer {
         let ago: TimeInterval
         let branch: String?
         var account: String?
+        /// What its agent said last, as markdown.
+        var answer: String?
     }
 
     private static let hour: TimeInterval = 3600
@@ -171,13 +173,15 @@ extension DemoServer {
                             ago: 4 * hour, branch: "main"),
                 DemoSession(provider: "claude", sessionId: "b93d0e51-applepay", title: "Add Apple Pay to checkout",
                             preview: "Offer Apple Pay in the payment step, behind a feature flag",
-                            ago: day, branch: "main", account: "Work"),
+                            ago: day, branch: "main", account: "Work",
+                            answer: "The button shows in the payment step behind `applePay`. **Not done yet:** the merchant certificate. Shall I add it to the deploy script?"),
                 DemoSession(provider: "opencode", sessionId: "ses_4c2e8a1f9bSearch", title: "Search page skeleton",
                             preview: "Add a loading state to the search results page",
                             ago: day + 5 * hour, branch: "feat/search"),
                 DemoSession(provider: "codex", sessionId: "019a6c2e-zustand", title: "Migrate cart store to Zustand",
                             preview: "Replace the cart context with a Zustand store and keep the badge in sync",
-                            ago: 3 * day, branch: "cart-store"),
+                            ago: 3 * day, branch: "cart-store",
+                            answer: "Moved the cart to a Zustand store. The badge updates at once, and all 42 tests pass."),
                 DemoSession(provider: "claude", sessionId: "e4a7f6c3-node22", title: "Why does CI fail on Node 22?",
                             preview: "", ago: 6 * day, branch: "main"),
                 DemoSession(provider: "cursor", sessionId: "8d2b6e40-cards", title: "Tidy the product card styles",

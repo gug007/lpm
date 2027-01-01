@@ -1,12 +1,12 @@
 import { useMemo, useRef, type MouseEvent, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 import { useLastTodoAgent } from "../../hooks/useLastTodoAgent";
 import { useTodosAsking } from "../../hooks/useTodosAsking";
 import { toast } from "../../notifications/toast";
 import { moveTodo } from "../../store/todos";
 import { heldTodo } from "../../todoDay";
 import { errorText } from "../../todoRun";
-import { placedTodos, recentlyDone, todoSections, type Todo, type TodoScope } from "../../todos";
+import { doneTodos, placedTodos, todoSections, type Todo, type TodoScope } from "../../todos";
+import { TodoDoneSection } from "./TodoDoneSection";
 import { TodoKeyHints } from "./TodoKeyHints";
 import { TodoPickBar } from "./TodoPickBar";
 import { TodoRow } from "./TodoRow";
@@ -40,22 +40,29 @@ interface TodoListProps {
 }
 
 // What needs your answer first, then your review, then what's running, the next
-// few to do and the rest for later, with the week's done ones folded away at the
-// bottom.
+// few to do and the rest for later, with the done ones folded away at the bottom:
+// the week's, then those from before it once asked for.
 export function TodoList({ todos, scope, showProjects, projects, projectLabel, selectedId = null, onOpen, searching = false, empty, onNew, onSearch }: TodoListProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const [showDone, toggleDone] = useDoneFold(searching);
+  const [showWeek, toggleWeek] = useDoneFold(searching);
+  const [showEarlier, toggleEarlier] = useDoneFold(searching);
   const agent = useLastTodoAgent();
   const asking = useTodosAsking(todos);
   const scopeName = scope.kind === "project" ? scope.name : "";
   const { sections, done, waiting } = useMemo(
-    () => ({ sections: todoSections(todos, scope, asking), done: recentlyDone(todos, scope), waiting: placedTodos(todos, scope) }),
+    () => ({ sections: todoSections(todos, scope, asking), done: doneTodos(todos, scope), waiting: placedTodos(todos, scope) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a project tab builds its scope inline
     [todos, scope.kind, scopeName, asking],
   );
+  // Past the week, the earlier ones wait behind a line at its end.
+  const earlierListed = searching || done.week.length === 0 || (showWeek && showEarlier);
   const shown = useMemo(
-    () => [...sections.flatMap((s) => s.items), ...(showDone ? done : [])],
-    [sections, done, showDone],
+    () => [
+      ...sections.flatMap((s) => s.items),
+      ...(showWeek ? done.week : []),
+      ...(earlierListed && showEarlier ? done.earlier : []),
+    ],
+    [sections, done, showWeek, earlierListed, showEarlier],
   );
   const placeOf = useMemo(() => new Map(waiting.map((t, i) => [t.id, i])), [waiting]);
   const picks = useTodoPicks(shown);
@@ -103,9 +110,15 @@ export function TodoList({ todos, scope, showProjects, projects, projectLabel, s
   const list = (
     <div ref={listRef} onKeyDown={onKeyDown} {...keepFocus} className="group/list @container/todos flex flex-col">
       {picks.picked.length > 0 && (
-        <TodoPickBar picked={picks.picked} agent={agent} projectLabel={projectLabel} onClear={picks.clear} />
+        <TodoPickBar
+          picked={picks.picked}
+          agent={agent}
+          projects={projects}
+          projectLabel={projectLabel}
+          onClear={picks.clear}
+        />
       )}
-      {sections.length === 0 && !(searching && done.length > 0) && (typeof empty === "string" ? <p className="px-2.5 py-6 text-[12px] text-[var(--text-muted)]">{empty}</p> : empty)}
+      {sections.length === 0 && !(searching && done.week.length + done.earlier.length > 0) && (typeof empty === "string" ? <p className="px-2.5 py-6 text-[12px] text-[var(--text-muted)]">{empty}</p> : empty)}
       {sections.map((section) => (
         <section key={section.key} aria-label={section.label}>
           <h3 className={TODO_SECTION}>
@@ -115,20 +128,24 @@ export function TodoList({ todos, scope, showProjects, projects, projectLabel, s
           {section.items.map(row)}
         </section>
       ))}
-      {done.length > 0 && (
-        <section aria-label="Done this week">
-          <button
-            type="button"
-            aria-expanded={showDone}
-            onClick={toggleDone}
-            className={`${TODO_SECTION} w-full text-left text-[var(--text-muted)] hover:text-[var(--text-secondary)]`}
-          >
-            <ChevronRight size={12} className={`self-center transition-transform ${showDone ? "rotate-90" : ""}`} />
-            Done this week
-            <span className="font-normal">{done.length}</span>
-          </button>
-          {showDone && done.map(row)}
-        </section>
+      {done.week.length > 0 && (
+        <TodoDoneSection label="Done this week" count={done.week.length} open={showWeek} onToggle={toggleWeek}>
+          {done.week.map(row)}
+          {!earlierListed && done.earlier.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleEarlier}
+              className="ml-[1.875rem] rounded px-1.5 py-1.5 text-left text-[12px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Show {done.earlier.length} from earlier
+            </button>
+          )}
+        </TodoDoneSection>
+      )}
+      {earlierListed && done.earlier.length > 0 && (
+        <TodoDoneSection label="Done earlier" count={done.earlier.length} open={showEarlier} onToggle={toggleEarlier}>
+          {done.earlier.map(row)}
+        </TodoDoneSection>
       )}
       {shown.length > 0 && <TodoKeyHints search={!!onSearch} />}
     </div>

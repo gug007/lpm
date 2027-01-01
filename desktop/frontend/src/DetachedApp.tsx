@@ -21,6 +21,7 @@ import { IgnoredSyncHost } from "./components/ignored/IgnoredSyncHost";
 import { ShareTabPopover } from "./components/share/ShareTabPopover";
 import { TerminalDropOverlayHost } from "./components/terminal/TerminalDropOverlayHost";
 import { MainTopBar } from "./components/MainTopBar";
+import { startScreenQuestionRequests } from "./conversation/screenAskRequests";
 import { useProjectsSync } from "./hooks/useProjectsSync";
 import { useAgentBanners } from "./hooks/useAgentBanners";
 import { useAmbientAppEvents } from "./hooks/useAppEvents";
@@ -65,8 +66,6 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
   const toggleService = useAppStore((s) => s.toggleService);
   const toggleProjectRunning = useAppStore((s) => s.toggleProjectRunning);
   const bulkDuplicate = useAppStore((s) => s.bulkDuplicate);
-  const removeProject = useAppStore((s) => s.removeProject);
-  const removeProjectCascade = useAppStore((s) => s.removeProjectCascade);
   const removeProjectFromDisk = useAppStore((s) => s.removeProjectFromDisk);
   const removeProjectsBatch = useAppStore((s) => s.removeProjectsBatch);
   const renameProject = useAppStore((s) => s.renameProject);
@@ -101,6 +100,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
   );
 
   useEffect(() => useStartCheck.setState({ windowProject: projectName }), [projectName]);
+  useEffect(() => startScreenQuestionRequests(), []);
 
   const project = projects.find((p) => p.name === projectName);
   useProjectWatcher(project?.root);
@@ -161,8 +161,6 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
           onSettings={() => FocusMainWindow(undefined, "settings")}
           onAddProject={() => FocusMainWindow(undefined, undefined, true)}
           onBulkDuplicate={bulkDuplicate}
-          onRemoveProject={removeProject}
-          onRemoveProjectCascade={removeProjectCascade}
           onRemoveProjectFromDisk={removeProjectFromDisk}
           onRemoveProjectsBatch={removeProjectsBatch}
           onRenameProject={renameProject}

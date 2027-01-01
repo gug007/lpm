@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Grouped @-mention autocomplete, ordered like the desktop: working-tree changes,
 /// then other computers' places, the project's other agents, the repository's open issues, files/dirs, git
-/// branches (once a fragment is typed), then context sources — this terminal's
-/// output and per-service logs. Issues and context inject inline.
+/// branches (once a fragment is typed), the project's notes, then context sources —
+/// this terminal's output and per-service logs. Issues, notes and context inject inline.
 struct ComposerMentionMenu: View {
     @Environment(AppModel.self) private var model
     let project: String
@@ -13,12 +13,14 @@ struct ComposerMentionMenu: View {
     let issues: [RepoIssue]
     let files: [MentionEntry]
     let branches: [GitBranch]
+    let notes: [MentionNote]
     let services: [ServiceInfo]
     let pickPath: (String) -> Void
     let pickPlace: (MentionPlace) -> Void
     let pickAgent: (MentionAgent) -> Void
     let pickIssue: (RepoIssue) -> Void
     let pickBranch: (String) -> Void
+    let pickNote: (MentionNote) -> Void
     let includeTerminalOutput: Bool
     let pickTerminalOutput: () -> Void
     let pickServiceLog: (ServiceInfo) -> Void
@@ -64,6 +66,12 @@ struct ComposerMentionMenu: View {
                 if !branches.isEmpty {
                     MenuSectionHeading("Branches")
                     ForEach(branches) { b in branchRow(b) }
+                }
+                if !notes.isEmpty {
+                    MenuSectionHeading("Notes")
+                    ForEach(notes) { n in
+                        contextRow(icon: "note", title: n.start, subtitle: n.chatTitle, action: { pickNote(n) })
+                    }
                 }
                 if includeTerminalOutput || !services.isEmpty {
                     MenuSectionHeading("Context")

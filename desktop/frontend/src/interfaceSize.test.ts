@@ -12,13 +12,15 @@ describe("interface size", () => {
     expect(interfaceSizeOf(1.1)).toBe(1.1);
     expect(interfaceSizeOf(1.2)).toBe(1.25);
     expect(interfaceSizeOf(0.5)).toBe(0.9);
-    expect(interfaceSizeOf(3)).toBe(1.25);
+    expect(interfaceSizeOf(3)).toBe(1.5);
   });
 
   it("steps one size at a time and stops at the ends", () => {
     expect(steppedInterfaceSize(1, 1)).toBe(1.1);
     expect(steppedInterfaceSize(1.1, 1)).toBe(1.25);
-    expect(steppedInterfaceSize(1.25, 1)).toBe(1.25);
+    expect(steppedInterfaceSize(1.25, 1)).toBe(1.5);
+    expect(steppedInterfaceSize(1.5, 1)).toBe(1.5);
+    expect(steppedInterfaceSize(1.5, -1)).toBe(1.25);
     expect(steppedInterfaceSize(1, -1)).toBe(0.9);
     expect(steppedInterfaceSize(0.9, -1)).toBe(0.9);
     expect(steppedInterfaceSize(1.25, 0)).toBe(1);
@@ -27,6 +29,7 @@ describe("interface size", () => {
   it("labels sizes as percentages", () => {
     expect(interfaceSizeLabel(0.9)).toBe("90%");
     expect(interfaceSizeLabel(1.25)).toBe("125%");
+    expect(interfaceSizeLabel(1.5)).toBe("150%");
   });
 
   it("places native views in window points", () => {

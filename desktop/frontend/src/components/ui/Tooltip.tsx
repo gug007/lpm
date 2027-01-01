@@ -64,7 +64,7 @@ export function Tooltip({ content, children, side = "top", align = "center", wid
   const hideTimer = useRef<number | null>(null);
   const [visible, setVisible] = useState(false);
   // arrowAt: how far along the card's edge the middle of the trigger is.
-  const [pos, setPos] = useState<{ top: number; left: number; arrowAt: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; arrowAt: number; width: number } | null>(null);
   const sideways = side === "right" || side === "left";
   // A trigger whose own popover or menu is open (aria-expanded) keeps its
   // tooltip down, so the tooltip can't cover what the click just opened.
@@ -186,8 +186,15 @@ export function Tooltip({ content, children, side = "top", align = "center", wid
     const edge = sideways ? tt.height : tt.width;
     const arrowAt = Math.min(Math.max(along, ARROW_INSET), edge - ARROW_INSET);
 
-    setPos((p) => (p && p.top === top && p.left === left && p.arrowAt === arrowAt ? p : { top, left, arrowAt }));
-  }, [side, align, sideways, flip]);
+    // A card under the pointer that only got taller or shorter stays put sideways,
+    // so the button just pressed stays under the pointer, wherever its trigger went.
+    const held = interactive && !arrow && tooltip.matches(":hover");
+    setPos((p) => {
+      if (held && p?.width === tt.width) left = p.left;
+      const same = p && p.top === top && p.left === left && p.arrowAt === arrowAt && p.width === tt.width;
+      return same ? p : { top, left, arrowAt, width: tt.width };
+    });
+  }, [side, align, sideways, flip, interactive, arrow]);
 
   // Placed before paint, then again whenever its content changes size while
   // it's up (a toggle that swaps a one-liner for a card): a top-placed tooltip

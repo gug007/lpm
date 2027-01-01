@@ -114,6 +114,10 @@ class AgentLaunchStore(private val session: MacSession) : SessionStore {
         client?.hostFeatures?.contains(LpmClient.AGENT_SESSIONS_FEATURE) == true &&
             !project.isRemote
 
+    /** The Mac reads the last answer of a session it lists (`answers` with a `session`). */
+    val canReadPastAnswers: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.SESSION_ANSWERS_FEATURE) == true
+
     /** The Mac finds words inside the project's past conversations (`chatSearch`). */
     val canSearchChats: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.CHAT_SEARCH_FEATURE) == true

@@ -53,6 +53,8 @@ export interface ActionPreviewProps {
   inputs?: InputDraft[];
   // Name of the AI agent a saved prompt is handed to, or null when none is set.
   promptFor?: string | null;
+  // The button whose menu it is an option in.
+  menuName?: string | null;
 }
 
 export function ActionPreviewPanel({
@@ -69,6 +71,7 @@ export function ActionPreviewPanel({
   hoveredHint,
   inputs = [],
   promptFor = null,
+  menuName,
   overForm = false,
 }: ActionPreviewProps & {
   // Laid over the form, down to the preview bar, in a window too narrow for
@@ -298,6 +301,7 @@ export function ActionPreviewPanel({
                     optionCount={visibleOptions.length}
                     questionCount={inputs.length}
                     promptFor={promptFor}
+                    menuName={menuName}
                   />
                 </p>
               </div>

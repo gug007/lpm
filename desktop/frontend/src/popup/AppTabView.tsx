@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
 import { PageErrorsButton } from "../components/browser/PageErrorsButton";
+import { PageFindBar } from "../components/browser/PageFindBar";
+import { usePageHoles } from "../pageHoles/pageHoles";
 import { basename } from "../path";
 import type { ActionInfo } from "../types";
 import { stripMarker } from "../peer/markers";
 import { PageFailed } from "./PageFailed";
 import { pageProblem } from "./pageProblem";
 import { PopupAge } from "./PopupAge";
-import { PopupFrame } from "./PopupFrame";
+import { drawsInFrame, PopupFrame } from "./PopupFrame";
 import { PopupNote } from "./PopupNote";
 import { usePopupTheme } from "./popupTheme";
 import { useActionPopup } from "./useActionPopup";
+import { useAppFind } from "./useAppFind";
 import { usePageRestart } from "./usePageRestart";
 import { SHOWN_FORMATS, type PopupPayload } from "./popupTypes";
 import { tabContent, useKeptTabContent } from "./tabPages";
@@ -62,6 +65,9 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
   const title = page?.title || action?.label || label;
   const problem = pageProblem(page, content, failure, frameFailure);
   const { round, beforeRefresh } = usePageRestart(tabId, errorsId, loading);
+  const { find, onFinder } = useAppFind(tabId, !!content?.html && !problem, content?.updatedAt);
+  const overPage = usePageHoles((s) => s.cuts) || drawsInFrame();
+  const findBar = find.request > 0 && <PageFindBar find={find} over={overPage} shown={active} />;
   const file = content?.file && stripMarker(content.file);
   const again = () => {
     beforeRefresh();
@@ -100,7 +106,9 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
           </button>
         )}
       </div>
+      {!overPage && findBar}
       <div className="relative min-h-0 flex-1">
+        {overPage && findBar}
         {problem && "failure" in problem ? (
           <PageFailed
             projectName={project}
@@ -127,6 +135,8 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
                 shown={active}
                 name={file ? basename(file) : title}
                 onErrorsId={setErrorsId}
+                onFinder={onFinder}
+                onFind={find.open}
                 onFailure={setFrameFailure}
                 onRefresh={refresh}
               />

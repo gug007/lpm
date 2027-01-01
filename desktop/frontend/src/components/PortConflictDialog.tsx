@@ -3,6 +3,7 @@ import { openPortsView } from "./ports/portsActions";
 import { Modal } from "./ui/Modal";
 import { PortConflictOwnPorts } from "./PortConflictOwnPorts";
 import { PortConflictRow } from "./PortConflictRow";
+import { PortConflictStartRest } from "./PortConflictStartRest";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { holderProject } from "../portConflictHolder";
 
@@ -48,6 +49,7 @@ export function PortConflictDialog() {
           ))}
         </div>
         <PortConflictOwnPorts prompt={portConflict} />
+        <PortConflictStartRest prompt={portConflict} />
       </div>
 
       <div className="flex justify-end gap-2 border-t border-[var(--border)] bg-[var(--bg-secondary)] px-5 py-3">

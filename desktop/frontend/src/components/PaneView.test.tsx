@@ -47,11 +47,11 @@ const props = {
 
 let host: HTMLDivElement;
 let root: Root;
-const show = (tab: number) =>
+const show = (tab: number, more: Partial<PaneViewProps> = {}) =>
   act(async () =>
     root.render(
       <QueryClientProvider client={new QueryClient()}>
-        <PaneView {...props} pane={pane(tab)} />
+        <PaneView {...props} pane={pane(tab)} {...more} />
       </QueryClientProvider>,
     ),
   );
@@ -73,4 +73,15 @@ it("shows only the open tab's prompt box and disk notice under the terminal", as
     expect(under("composer")).toEqual([id]);
     expect(under("storage")).toEqual([id]);
   }
+});
+
+it("searches terminals only, so its bar is gone over a tab of another kind", async () => {
+  const mixed = pane(0);
+  mixed.tabs = [mixed.tabs[0], { id: "m", label: "Memory", kind: "memory" }];
+  const bar = () => host.querySelector('input[placeholder^="Find"]');
+  const searching = { searchActive: true, searchRequest: { seed: "", n: 0 }, onFindInPane: () => {}, onFilterInPane: () => {}, onWatchFindInPane: () => () => {} } as unknown as Partial<PaneViewProps>;
+  await show(0, { ...searching, pane: mixed });
+  expect(bar()).not.toBeNull();
+  await show(1, { ...searching, pane: { ...mixed, activeTabIdx: 1 } });
+  expect(bar()).toBeNull();
 });

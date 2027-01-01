@@ -1,12 +1,13 @@
 // What a banner about an agent says. The title is where it happened — the
 // project and the tab, since a project can run several agents — and the body
 // what happened and how long the turn took, with the start of a finished Claude
-// session's answer under it.
+// session's answer under it, or what a waiting agent asks (remote/ask_banner.rs).
 use crate::agent_last_answer::newest_answer;
 use crate::agentkind::AgentKind;
 use crate::notifychannels::NotificationEvent;
+use crate::rt::AppHandle;
 use crate::sound::{StatusSound, PAUSED_NEWS};
-use crate::status::{StatusEntry, STATUS_DONE, STATUS_ERROR};
+use crate::status::{StatusEntry, STATUS_DONE, STATUS_ERROR, STATUS_WAITING};
 use std::time::Duration;
 
 const ANSWER_CHARS: usize = 140;
@@ -25,12 +26,19 @@ impl Banner {
     /// progress detail, never one.
     pub fn of(news: &StatusSound) -> Option<Self> {
         let took = news.elapsed_ms.and_then(took);
+        let answer = news.answer.as_deref().filter(|a| !a.is_empty());
+        if let (STATUS_WAITING, Some(asks)) = (news.value.as_str(), answer) {
+            return Some(Self {
+                title: title(&news.project, &news.terminal),
+                body: asks.to_string(),
+            });
+        }
         let mut body = if news.value == PAUSED_NEWS {
             paused_for(took)
         } else {
             what_happened(NotificationEvent::of_status(&news.value)?, took)?
         };
-        if let Some(answer) = news.answer.as_deref().filter(|a| !a.is_empty()) {
+        if let Some(answer) = answer {
             body.push('\n');
             body.push_str(answer);
         }
@@ -51,7 +59,7 @@ fn title(project: &str, terminal: &str) -> String {
 
 fn what_happened(event: NotificationEvent, took: Option<String>) -> Option<String> {
     Some(match (event, took) {
-        (NotificationEvent::AgentWaiting, _) => "Needs your approval.".to_string(),
+        (NotificationEvent::AgentWaiting, _) => "Needs you.".to_string(),
         (NotificationEvent::AgentDone, Some(took)) => format!("Finished in {took}."),
         (NotificationEvent::AgentDone, None) => "Finished.".to_string(),
         (NotificationEvent::AgentError, Some(took)) => {
@@ -110,16 +118,20 @@ fn reads_stop(entry: &StatusEntry) -> bool {
     entry.value == STATUS_ERROR && entry.key.starts_with(AgentKind::Claude.key_prefix())
 }
 
-/// Whether the banner for this transition reads the session's transcript: a
-/// finish quotes its answer, a failed Claude turn says which limit it stopped at.
-pub fn reads_transcript(entry: &StatusEntry) -> bool {
-    reads_answer(entry) || reads_stop(entry)
+/// Whether working out the banner for this transition takes a while: a finish
+/// quotes its answer and a failed Claude turn says which limit it stopped at, both
+/// from the transcript, and a waiting agent's question comes off its screen.
+pub fn takes_reading(entry: &StatusEntry) -> bool {
+    reads_answer(entry) || reads_stop(entry) || entry.value == STATUS_WAITING
 }
 
-/// The line the banner adds under what happened, read from the transcript:
-/// the answer a turn finished with, or the limit a failed turn stopped at and
-/// what its tab offers. Blocks like `last_answer`.
-pub fn detail_line(project: &str, entry: &StatusEntry) -> Option<String> {
+/// What the banner adds to what happened: the answer a turn finished with, the
+/// limit a failed turn stopped at and what its tab offers, or what a waiting agent
+/// asks. Blocks like `last_answer`.
+pub fn detail_line(app: &AppHandle, project: &str, entry: &StatusEntry) -> Option<String> {
+    if entry.value == STATUS_WAITING {
+        return crate::remote::ask_banner::read(app, &entry.pane_id);
+    }
     if reads_stop(entry) {
         return crate::claude_limit_stops::notice(&entry.key, "Open the tab");
     }
@@ -151,7 +163,6 @@ fn first_line(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::status::{STATUS_ERROR, STATUS_WAITING};
 
     fn news(value: &str, project: &str, terminal: &str, elapsed_ms: Option<u64>) -> StatusSound {
         StatusSound {
@@ -192,10 +203,7 @@ mod tests {
                 "refactor auth",
                 Some(90_000)
             )),
-            (
-                "myapp · refactor auth".into(),
-                "Needs your approval.".into()
-            )
+            ("myapp · refactor auth".into(), "Needs you.".into())
         );
         assert_eq!(
             banner(&news(STATUS_DONE, "myapp", "", Some(252_400))).1,
@@ -205,6 +213,13 @@ mod tests {
             banner(&news(STATUS_ERROR, "myapp", "", Some(123_000))).1,
             "Stopped with an error after 2m 3s."
         );
+    }
+
+    #[test]
+    fn a_waiting_agents_question_is_the_whole_body() {
+        let mut waits = news(STATUS_WAITING, "saas-app", "Fix the retries", None);
+        waits.answer = Some("Wants to run npm run build".into());
+        assert_eq!(banner(&waits).1, "Wants to run npm run build");
     }
 
     #[test]

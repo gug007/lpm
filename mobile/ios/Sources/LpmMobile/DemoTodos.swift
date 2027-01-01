@@ -64,6 +64,12 @@ struct DemoTodo {
         done.doneAt = now - day
         done.endedAt = now - day
         done.workedMs = 6 * minute
+        var earlier = todo("todo-9", "storefront", "Fix the double charge on annual plans", ago: 14 * day, rank: 0)
+        earlier.status = "done"
+        earlier.agent = "claude"
+        earlier.doneAt = now - 12 * day
+        earlier.endedAt = now - 12 * day
+        earlier.workedMs = 21 * minute
         var held = todo("todo-8", "blog",
                         "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.",
                         ago: 4 * day, rank: 5)
@@ -82,6 +88,7 @@ struct DemoTodo {
             todo("todo-6", "mobile-app", "Add pull to refresh on the orders list", ago: 3 * day, rank: 4),
             held,
             done,
+            earlier,
         ]
     }
 }

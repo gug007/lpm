@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { useEventListener } from "../hooks/useEventListener";
+import { FramedFinder, isFindPress } from "./pageFinder";
 import { appDocument, popupDocument } from "./popupDocument";
 import type { PopupPageProps } from "./popupTypes";
 import { usePageAsks } from "./usePageAsks";
@@ -25,6 +26,8 @@ export function InlinePopupFrame({
   height,
   name,
   onErrorsId,
+  onFinder,
+  onFind,
   onRefresh,
 }: PopupPageProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -44,6 +47,13 @@ export function InlinePopupFrame({
   );
   const onReport = useFramedErrors(frameRef, inTab, onErrorsId);
   const onAsk = usePageAsks(onRefresh);
+  const finder = useMemo(() => new FramedFinder(() => frameRef.current?.contentWindow), []);
+
+  useEffect(() => {
+    if (!inTab) return;
+    onFinder?.({ ask: finder.ask });
+    return () => onFinder?.(null);
+  }, [inTab, finder, onFinder]);
 
   // The frame can't open a window, so `lpm.open` and its links ask here, as
   // its runs and refreshes do.
@@ -52,7 +62,11 @@ export function InlinePopupFrame({
     if (!page || event.source !== page) return;
     const url = (event.data as { lpmOpen?: unknown } | null)?.lpmOpen;
     if (typeof url === "string" && /^https?:\/\//i.test(url)) BrowserOpenURL(url);
-    if (onReport(event.data)) return;
+    if (onReport(event.data) || finder.hear(event.data)) return;
+    if (isFindPress(event.data)) {
+      if (document.activeElement === frameRef.current) onFind?.();
+      return;
+    }
     onAsk(event.data, (reply) => page.postMessage({ lpmReply: reply }, "*"));
   });
 

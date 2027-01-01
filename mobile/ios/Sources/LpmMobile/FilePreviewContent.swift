@@ -12,7 +12,7 @@ struct FilePreviewContent: View {
     let kind: FilePreviewKind
     let truncated: Bool
     let line: Int
-    var codeView: CodeViewHandle? = nil
+    var shownText: PreviewTextHandle? = nil
     var onMention: ((_ path: String, _ line: String) -> Void)? = nil
     /// Steps to the folder's previous (-1) or next (1) image on a sideways swipe.
     var onSwipe: ((Int) -> Void)? = nil
@@ -66,11 +66,11 @@ struct FilePreviewContent: View {
             if let text, text.isEmpty {
                 ContentUnavailableView("Empty file", systemImage: "doc")
             } else if let text, markdown && !markdownSource {
-                MarkdownWebView(text: text, project: project, path: path) { paths in
+                MarkdownWebView(text: text, project: project, path: path, handle: shownText) { paths in
                     linkedFile = FilePreviewTarget(project: project, paths: paths)
                 }
             } else if let text {
-                ReadOnlyCodeView(text: text, ext: url.pathExtension, line: line, handle: codeView)
+                ReadOnlyCodeView(text: text, ext: url.pathExtension, line: line, handle: shownText)
             } else {
                 ProgressView()
             }

@@ -131,6 +131,7 @@ extension DemoServer {
             }
             if extras.isEmpty { self.world.serviceExtras.removeValue(forKey: "\(project)\n\(key)") }
             else { self.world.serviceExtras["\(project)\n\(key)"] = extras }
+            if let profiles = o["profiles"] as? [String] { self.setServiceProfiles(idx, key, profiles) }
             self.reflowProjectLayer(project)
             self.pushAfter(0.3, ["t": "saveService", "ok": true, "project": project, "key": key])
             self.pushAfter(0.4, ["t": "projects-changed"])
@@ -333,6 +334,15 @@ extension DemoServer {
                 world.projects[idx].profiles[pi].services.map { $0 == old ? new : $0 }
         }
         rewriteDependsOn(project) { $0 == old ? new : $0 }
+    }
+
+    private func setServiceProfiles(_ idx: Int, _ service: String, _ picked: [String]) {
+        for pi in world.projects[idx].profiles.indices {
+            let profile = world.projects[idx].profiles[pi]
+            guard picked.contains(profile.name) != profile.services.contains(service) else { continue }
+            world.projects[idx].profiles[pi].services = picked.contains(profile.name)
+                ? profile.services + [service] : profile.services.filter { $0 != service }
+        }
     }
 
     private func rewriteDependsOn(_ project: String, _ transform: (String) -> String?) {

@@ -197,6 +197,13 @@ export function siteOfAddress(address: string): string {
   return host.slice(host.lastIndexOf("@") + 1).toLowerCase();
 }
 
+/** Where a row's site opens: its front page, rather than the sign-in page lpm
+ * last saw an agent ask at. */
+export function siteAddress(row: Pick<SiteRow, "site" | "url">): string {
+  const seen = URL.canParse(row.url) ? new URL(row.url) : null;
+  return seen?.host === row.site ? `${seen.origin}/` : row.site;
+}
+
 /** The saved login a save under this site and username would replace, as lpm
  * decides it (logins/mod.rs): one this project saved, shared or not, and never
  * one another project shares with it. */

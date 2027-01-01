@@ -96,6 +96,9 @@ struct DemoWorld {
         var startedAt: Int
         /// How it went, once it's over.
         var over: String?
+        var line = ""
+        /// Its exit code and when it ended.
+        var end: (code: Int, at: Int)?
     }
 
     struct BgRunLine {
@@ -418,6 +421,7 @@ struct DemoWorld {
         var lastRunAt: Int? = nil
         var lastResult: String = ""
         var nextFireAt: Int? = nil
+        var skips: Int? = nil
         var running: Bool = false
         var runningSince: Int? = nil
         // The entry the run is a reply to, with its message unless that's an answer.
@@ -785,6 +789,7 @@ struct DemoWorld {
                     "run": [
                         "prompt": "Draft release notes from this week's merged pull requests, then ask before publishing them.",
                         "agent": "claude",
+                        "memory": true,
                     ],
                 ],
                 // Last week's run was read then; this week's waits.
@@ -1043,6 +1048,7 @@ extension DemoWorld {
         return ["t": "terminals", "project": project,
                 "terminals": list.map { t in
                     var d = terminalDict(t)
+                    if let ran = ranDict(t) { d["ran"] = ran }
                     let marks = forkMarks(t, open: open)
                     if !marks.isEmpty { d["forks"] = marks }
                     return d
@@ -1116,6 +1122,7 @@ extension DemoWorld {
             if let v = last.durationSecs { o["lastDurationSecs"] = v }
         }
         if let v = j.nextFireAt { o["nextFireAt"] = v }
+        if let v = j.skips, j.enabled { o["skips"] = v }
         if let v = j.runningSince { o["runningSince"] = v }
         if j.running, j.runKind == "prompt", j.agent == "claude" { o["takeOverIn"] = j.project }
         let targets = jobTargets(j)
@@ -1128,9 +1135,22 @@ extension DemoWorld {
             o["paused"] = pause.until.map { ["until": $0] } ?? [:]
         }
         o["holds"] = [[String: Any]]()
+        if let memory = jobMemory(j) { o["memory"] = memory }
         o["unread"] = jobUnreadCount(j)
         if let ask = openAsk(j) { o["ask"] = ask }
         return o
+    }
+
+    /// The session the job's runs share, and when one last saved it in each project.
+    private func jobMemory(_ j: Job) -> [String: Any]? {
+        guard let run = j.body["run"] as? [String: Any], run["prompt"] != nil,
+              run["memory"] as? Bool == true else { return nil }
+        let session = "job-\(j.id)"
+        let saved: [[String: Any]] = jobTargets(j).compactMap { project in
+            let docs = memoryDocs[originalName(of: project)] ?? []
+            return docs.first { $0.name == session }.map { ["project": project, "at": $0.updatedAt] }
+        }
+        return ["session": session, "saved": saved]
     }
 
     /// The question the job is waiting on, as its row carries it: with the

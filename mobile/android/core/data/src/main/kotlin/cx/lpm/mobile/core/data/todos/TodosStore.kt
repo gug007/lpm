@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.data.session.UndoWindow
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.HapticCue
+import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoResult
@@ -138,9 +139,15 @@ class TodosStore(private val session: MacSession) : SessionStore {
     }
 
     /** [nextOn] is the day it waits for, "YYYY-MM-DD", or "" for any day. */
-    fun add(project: String, text: String, nextOn: String = "") {
+    fun add(
+        project: String,
+        text: String,
+        nextOn: String = "",
+        pictures: List<NoteAttachment> = emptyList()
+    ) {
         clearError()
-        client?.todoAdd(project, text, nextOn.takeIf { it.isNotEmpty() && state.value.takesDay })
+        val day = nextOn.takeIf { it.isNotEmpty() && state.value.takesDay }
+        client?.todoAdd(project, text, day, pictures)
     }
 
     fun setDone(todo: Todo, done: Boolean) {

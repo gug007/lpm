@@ -5,8 +5,8 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * What holds Claude Code up, which only its screen says: a request it keeps trying
- * again, or a plan's limit it waits out to go on by itself. Read by the Mac
- * (agent_screen_held.rs) and said with each frame while it lasts.
+ * again, a plan's limit it waits out to go on by itself, or its conversation it sums up
+ * to free up context. Read by the Mac (agent_screen_held.rs) and said with each frame while it lasts.
  */
 sealed interface ConversationHeld {
     /** A request failed, and goes out again at [next], in Unix milliseconds. */
@@ -15,6 +15,9 @@ sealed interface ConversationHeld {
 
     /** The turn goes on by itself [at] a time, once the limit resets: "at 4am", "shortly". */
     data class Limit(val at: String) : ConversationHeld
+
+    /** The conversation is being summed up. */
+    data object Compact : ConversationHeld
 
     companion object {
         fun parse(o: JsonObject, now: Long = System.currentTimeMillis()): ConversationHeld? =
@@ -27,6 +30,8 @@ sealed interface ConversationHeld {
                 )
 
                 "limit" -> o.string("when")?.takeIf { it.isNotEmpty() }?.let(::Limit)
+
+                "compact" -> Compact
 
                 else -> null
             }

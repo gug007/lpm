@@ -244,13 +244,17 @@ pub fn save_clipboard_image_impl(b64_data: &str, mime_type: &str) -> Result<Stri
     let bytes = B64
         .decode(b64_data.as_bytes())
         .map_err(|e| format!("decode base64: {e}"))?;
+    save_image(&bytes, mime_type)
+}
+
+pub(crate) fn save_image(bytes: &[u8], mime_type: &str) -> Result<String, String> {
     let tmp = tempfile::Builder::new()
         .prefix("clipboard-")
         .suffix(ext_for_mime(mime_type))
         .tempfile()
         .map_err(|e| format!("create temp file: {e}"))?;
     let (mut file, path) = tmp.into_parts();
-    if let Err(e) = file.write_all(&bytes) {
+    if let Err(e) = file.write_all(bytes) {
         drop(file);
         let _ = std::fs::remove_file(&path);
         return Err(format!("write temp file: {e}"));

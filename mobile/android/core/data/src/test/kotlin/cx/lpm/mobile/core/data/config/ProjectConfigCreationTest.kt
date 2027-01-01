@@ -198,6 +198,9 @@ class ProjectConfigCreationTest {
             """{"t":"deleteProfile","ok":true,"project":"storefront","name":"frontend"}"""
         )
         testScheduler.runCurrent()
+        store.saveProfile("storefront", "web", listOf("web"), previousName = null)
+        socket.receive("""{"t":"saveProfile","ok":true,"project":"storefront","name":"web"}""")
+        testScheduler.runCurrent()
         store.loadDirs("~")
         store.reset()
         assertEquals(ProjectConfigState(mutationDoneToken = 1), store.state.value)

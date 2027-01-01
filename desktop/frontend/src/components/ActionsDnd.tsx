@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { OptionMenuContext, type OptionMenuHost } from "../hooks/useOptionMenu";
 import { DndContext, type DragStartEvent, DragOverlay } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import { isChildId } from "../actionIds";
@@ -122,6 +123,8 @@ interface ActionsDndProps {
   onDragActiveChange?: (active: boolean) => void;
   // The list a zone takes drops into: its open layer's.
   openListOf?: (zone: string) => string;
+  // Opens an option's own menu; without it options have none.
+  optionMenu?: OptionMenuHost | null;
   children: ReactNode;
 }
 
@@ -153,6 +156,7 @@ export function ActionsDnd({
   renderOverlay,
   onDragActiveChange,
   openListOf,
+  optionMenu = null,
   children,
 }: ActionsDndProps) {
   // Collision detection runs while DndContext renders, where this component's
@@ -293,6 +297,7 @@ export function ActionsDnd({
       autoScroll={autoScrollOptions}
       modifiers={modifiers}
     >
+      <OptionMenuContext.Provider value={optionMenu}>
       <DragActiveContext.Provider value={dragging}>
        <ActiveIdContext.Provider value={activeId}>
        <ExtractIndicatorContext.Provider value={indicator}>
@@ -334,6 +339,7 @@ export function ActionsDnd({
        </ExtractIndicatorContext.Provider>
        </ActiveIdContext.Provider>
       </DragActiveContext.Provider>
+      </OptionMenuContext.Provider>
     </DndContext>
   );
 }

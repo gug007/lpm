@@ -4,6 +4,7 @@
 //! GitHub only.
 use crate::pr_worktree::Checkouts;
 use crate::pull_request::{checks_from_rollup, gh_out};
+use crate::pull_request_approval::{review, PrReview};
 use crate::pull_stacks::{places, Link, StackPlace};
 use crate::ttl_cache::TtlCache;
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,8 @@ const QUERY: &str = "\
 fragment Pull on PullRequest{number title url isDraft createdAt headRefName baseRefName isCrossRepository \
 changedFiles additions deletions \
 author{login} reviewThreads(first:100){nodes{isResolved}} \
+reviewDecision latestReviews(first:20){nodes{state author{login}}} \
+reviewRequests(first:20){nodes{requestedReviewer{__typename ...on User{login} ...on Team{slug}}}} \
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename \
 ...on CheckRun{name status conclusion startedAt checkSuite{workflowRun{workflow{name}}}} \
 ...on StatusContext{context state createdAt}}}}}}}}\
@@ -70,6 +73,9 @@ pub struct ProjectPull {
     /// Where it stands among the ones built on one another.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stack: Option<StackPlace>,
+    /// None when nobody was asked and nobody has reviewed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review: Option<PrReview>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Clone)]
@@ -264,6 +270,7 @@ fn pull_of(node: &Value) -> Option<ProjectPull> {
         mine: false,
         checked_out_in: None,
         stack: None,
+        review: review_of(node),
     })
 }
 
@@ -272,6 +279,20 @@ fn list<'a>(node: &'a Value, path: &str) -> &'a [Value] {
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or_default()
+}
+
+/// Told the way the sidebar row tells the branch's own.
+fn review_of(node: &Value) -> Option<PrReview> {
+    let asked: Vec<Value> = list(node, "/reviewRequests/nodes")
+        .iter()
+        .filter_map(|request| request.get("requestedReviewer").cloned())
+        .collect();
+    let decision = node.get("reviewDecision").and_then(Value::as_str);
+    review(
+        decision.unwrap_or_default(),
+        list(node, "/latestReviews/nodes"),
+        &asked,
+    )
 }
 
 /// Counted the way the footer counts the branch's own pull request.

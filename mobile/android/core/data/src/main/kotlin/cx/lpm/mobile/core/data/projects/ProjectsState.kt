@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.projects
 
+import cx.lpm.mobile.core.data.config.ConfigDelete
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.CopiesRequest
 import cx.lpm.mobile.core.model.CopiesStopped
@@ -22,6 +23,8 @@ data class ProjectsState(
     val projects: List<Project> = emptyList(),
     /** False until the first list arrives: "still loading", not "No projects". */
     val projectsLoaded: Boolean = false,
+    /** What was last deleted from a project's config, while Undo is offered. */
+    val heldDelete: ConfigDelete? = null,
     /** Interleaves project names and "group:<id>" / "peer:<slug>" tokens, like the desktop. */
     val sidebarOrder: List<String> = emptyList(),
     val groups: List<ProjectFolder> = emptyList(),

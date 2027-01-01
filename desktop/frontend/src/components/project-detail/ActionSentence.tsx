@@ -16,6 +16,7 @@ export function ActionSentence({
   optionCount,
   questionCount,
   promptFor,
+  menuName,
 }: {
   shape: Shape;
   label: ReactNode;
@@ -27,8 +28,10 @@ export function ActionSentence({
   optionCount: number;
   questionCount: number;
   promptFor: string | null;
+  // The button whose menu it is an option in.
+  menuName?: string | null;
 }) {
-  const place = display === "footer" ? "the footer bar" : "the header";
+  const place = menuName ? `the ${menuName} menu` : display === "footer" ? "the footer bar" : "the header";
   const trimmed = cmd.trim();
   const name = <strong className="font-medium text-[var(--text-primary)]">{label}</strong>;
   const plural = optionCount === 1 ? "" : "s";

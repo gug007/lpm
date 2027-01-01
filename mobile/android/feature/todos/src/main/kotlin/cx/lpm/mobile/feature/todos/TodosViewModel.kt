@@ -61,9 +61,12 @@ data class TodosUiState(
     val scope: TodoScope = TodoScope.All,
     val chips: List<TodoChip> = emptyList(),
     val sections: List<TodoSection> = emptyList(),
+    /** Done in the last week. */
     val done: List<Todo> = emptyList(),
+    /** Done before it, for as long as the Mac keeps them. */
+    val doneEarlier: List<Todo> = emptyList(),
     /** Every one, so an opened to-do stays open as it moves to another project. */
-    val items: List<Todo> = sections.flatMap { it.items } + done,
+    val items: List<Todo> = sections.flatMap { it.items } + done + doneEarlier,
     /** Just deleted, and still there for Undo. */
     val removing: List<Todo> = emptyList(),
     /** The tabs whose agent waits for an answer, as (project, terminal). */
@@ -165,6 +168,7 @@ class TodosViewModel @AssistedInject constructor(
         s.store<TerminalsStore>().state.map { it.terminals }.distinctUntilChanged(),
         scope
     ) { mac, todo, agents, tabs, shown ->
+        val (done, earlier) = TodoListing.done(todo.items, shown, clock.millis())
         TodosUiState(
             available = todo.available,
             takesDay = todo.takesDay,
@@ -176,7 +180,8 @@ class TodosViewModel @AssistedInject constructor(
             scope = shown,
             chips = chips(todo.items, mac.order, mac.titles),
             sections = TodoListing.sections(todo.items, shown, mac.asking),
-            done = TodoListing.recentlyDone(todo.items, shown, clock.millis()),
+            done = done,
+            doneEarlier = earlier,
             items = todo.items,
             removing = todo.removing,
             asking = mac.asking,

@@ -13,7 +13,7 @@ import Foundation
 @Observable @MainActor
 final class NotesStore {
     @ObservationIgnored weak var model: AppModel? {
-        didSet { search.model = model; attachments.model = model }
+        didSet { search.model = model; attachments.model = model; mentions.model = model }
     }
     private var client: LpmClient? { model?.client }
 
@@ -21,6 +21,7 @@ final class NotesStore {
     /// `model.notes.attachments`.
     let search = NotesSearchStore()
     let attachments = NoteAttachmentStore()
+    let mentions = NoteMentionsStore()
 
     static let pageSize = 50
 

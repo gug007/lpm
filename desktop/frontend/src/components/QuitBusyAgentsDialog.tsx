@@ -1,11 +1,13 @@
 import { busyAgentsText, quitPlaceState, quitTitle } from "../busyPlaceState";
 import type { AskingAgent } from "../quitAsking";
 import type { LongCommand } from "../quitCommands";
+import type { ServicesPlace } from "../quitServices";
 import { quitText } from "../quitText";
 import { busyTotal, type BusyAgentPlace } from "../updateBusyAgents";
 import { AnswerAgentButton } from "./AnswerAgentButton";
 import { BusyAgentPlaceList } from "./BusyAgentPlaceList";
 import { LongCommandRow } from "./LongCommandRow";
+import { QuitServicesBox } from "./QuitServicesBox";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 interface QuitBusyAgentsDialogProps {
@@ -15,6 +17,10 @@ interface QuitBusyAgentsDialogProps {
   commands: LongCommand[];
   /** Their terminals can keep running with lpm closed, which quitting now does. */
   canKeep: boolean;
+  /** The services that go on with lpm closed unless `stopServices`. */
+  services: ServicesPlace[];
+  stopServices: boolean;
+  onStopServices: (stop: boolean) => void;
   onCancel: () => void;
   onAnswer: (agent: AskingAgent) => void;
   onQuitNow: () => void;
@@ -27,6 +33,9 @@ export function QuitBusyAgentsDialog({
   questions,
   commands,
   canKeep,
+  services,
+  stopServices,
+  onStopServices,
   onCancel,
   onAnswer,
   onQuitNow,
@@ -61,6 +70,9 @@ export function QuitBusyAgentsDialog({
               <LongCommandRow key={command.id} command={command} />
             ))}
           </BusyAgentPlaceList>
+          {services.length > 0 && (
+            <QuitServicesBox services={services} checked={stopServices} onChange={onStopServices} />
+          )}
         </>
       }
       onCancel={onCancel}

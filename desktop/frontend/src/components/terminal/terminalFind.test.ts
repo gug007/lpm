@@ -4,7 +4,7 @@ import type { Terminal } from "@xterm/xterm";
 import { findColors } from "./findColors";
 import { clearFind, findResultsLabel, runFind, watchFindResults } from "./terminalFind";
 
-const term = { rows: 24, refresh: vi.fn() } as unknown as Terminal;
+const term = { rows: 24, refresh: vi.fn(), options: {} } as unknown as Terminal;
 const target = (search: SearchAddon) => ({ term, search });
 
 function fakeSearch(overrides: Partial<Record<keyof SearchAddon, unknown>> = {}) {

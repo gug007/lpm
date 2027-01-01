@@ -1,3 +1,4 @@
+import { foldDays } from "../../../components/stats/usageFold";
 import type {
   AgentSessionUsage,
   AgentUsageStats,
@@ -270,16 +271,22 @@ export function sampleStats(days: number, omit: readonly string[] = []): AgentUs
   });
   const claude = window.reduce((n, d) => n + d.claudeTokens, 0);
   const codex = window.reduce((n, d) => n + d.codexTokens, 0);
+  // As the page adds its days up, so hiding one tool leaves the other's sessions.
+  const ran = foldDays(window).projects ?? [];
+  const sessionsOf = (provider: string) =>
+    ran.reduce((n, row) => n + (row.provider === provider ? row.sessions : 0), 0);
   const providers = [
-    breakdown("claude", "Claude Code", tokens(claude)),
-    breakdown("codex", "Codex", tokens(codex)),
+    { ...breakdown("claude", "Claude Code", tokens(claude)), sessions: sessionsOf("claude") },
+    { ...breakdown("codex", "Codex", tokens(codex)), sessions: sessionsOf("codex") },
   ];
   const totals = tokens(claude + codex);
+  const sessions = providers.reduce((n, p) => n + p.sessions, 0);
+  const before = previous(days, shares);
   const since = days > 0 ? dayOf(days - 1).getTime() : 0;
   return {
     generatedAt: Date.now(),
     days,
-    sessions: providers.reduce((n, p) => n + p.sessions, 0),
+    sessions,
     totals,
     providers: providers.sort(byTokens),
     projects: projects(window, shares),
@@ -288,6 +295,9 @@ export function sampleStats(days: number, omit: readonly string[] = []): AgentUs
     ...(days === 1 ? { hours: hourly(window[0], shares) } : {}),
     recentSessions: recent(since, omit),
     sources: providers.map((p) => ({ provider: p.key, files: p.sessions })),
-    previous: previous(days, shares),
+    previous: before && {
+      ...before,
+      sessions: Math.round((before.sessions * sessions) / sessionsFor(totals.totalTokens)),
+    },
   };
 }

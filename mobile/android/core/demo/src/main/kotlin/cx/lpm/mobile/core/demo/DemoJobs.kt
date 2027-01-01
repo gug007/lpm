@@ -114,6 +114,7 @@ internal fun DemoServer.registerJobsHandlers() {
         job(project, jobId)?.let { j ->
             val enabled = o.bool("enabled") ?: false
             j.enabled = enabled
+            j.skips = null
             j.nextFireAt = if (enabled) nextFire(j) else null
         }
         push(jobReply("setJobEnabled", project, jobId))
@@ -278,7 +279,7 @@ private fun demoAnswerText(ask: Dict, answers: Dict): String {
     return "The user answered your question:\n" + lines.joinToString("\n")
 }
 
-private fun jobReply(t: String, project: String, jobId: String, error: String? = null): Dict {
+internal fun jobReply(t: String, project: String, jobId: String, error: String? = null): Dict {
     val reply = mutableMapOf<String, Any?>(
         "t" to t,
         "project" to project,

@@ -55,6 +55,16 @@ export function parseDiffRows(diff: string): DiffRow[] {
   return rows;
 }
 
+/** The line of the file a diff first changes, on either side of it: 0 for one
+ *  without line numbers, and for a file that's new. */
+export function firstChangedLine(rows: DiffRow[]): number {
+  const code = rows.filter((row) => row.kind === "code");
+  const first = code.find((row) => row.type !== "ctx");
+  if (!first) return 0;
+  const line = first.newNo ?? first.oldNo ?? 0;
+  return line <= 1 && code.every((row) => row.type === "add") ? 0 : line;
+}
+
 /** A file's lines as unchanged rows numbered from 1, to show it whole. */
 export function fileRows(text: string): DiffRow[] {
   return text.split("\n").map((line, i) => ({ kind: "code", type: "ctx", text: line, oldNo: null, newNo: i + 1 }));

@@ -72,6 +72,13 @@ export const conversationCommands: CommandMap = {
       ...(filming ? { agentVideos: structuredClone(agentVideos) } : {}),
     };
   },
+  // A fork's first prompt of its own, which names its tab (agent_fork_title.rs).
+  agent_fork_title: (args) => {
+    const asked = demoConversation(str(args.sessionId)).find(
+      (item) => item.kind === "prompt" && (item.at ?? 0) > Number(args.since) && !/^\/[^/\s]+(\s|$)/.test(item.text),
+    );
+    return asked?.kind === "prompt" ? asked.text.split(/(?<=[.?!]) |\n/)[0].replace(/\.$/, "").slice(0, 44) : null;
+  },
   // The newest reply in a sample session, as the Mac reads it from the transcript.
   agent_last_answer: (args) => {
     const reply = chatOf(str(args.sessionId)).findLast((item) => item.kind === "text");

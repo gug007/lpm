@@ -4,12 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskingAgent } from "../quitAsking";
 import type { LongCommand } from "../quitCommands";
+import type { ServicesPlace } from "../quitServices";
 import type { BusyAgentPlace } from "../updateBusyAgents";
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {}, EventsEmit: vi.fn() }));
 
 import { QuitBusyAgentsDialog } from "./QuitBusyAgentsDialog";
 
-const on = { cancel: vi.fn(), answer: vi.fn(), quitNow: vi.fn(), whenDone: vi.fn(), stop: vi.fn() };
+const on = { cancel: vi.fn(), answer: vi.fn(), quitNow: vi.fn(), whenDone: vi.fn(), stop: vi.fn(), services: vi.fn() };
 let root: Root;
 let host: HTMLDivElement;
 
@@ -22,6 +23,8 @@ function ask(
   canKeep: boolean,
   commands: LongCommand[] = [],
   questions: AskingAgent[] = [],
+  services: ServicesPlace[] = [],
+  stopServices = false,
 ) {
   act(() =>
     root.render(
@@ -30,6 +33,9 @@ function ask(
         questions={questions}
         commands={commands}
         canKeep={canKeep}
+        services={services}
+        stopServices={stopServices}
+        onStopServices={on.services}
         onCancel={on.cancel}
         onAnswer={on.answer}
         onQuitNow={on.quitNow}
@@ -190,5 +196,20 @@ describe("QuitBusyAgentsDialog", () => {
       expect(text()).toContain("They can keep running with lpm closed");
       expect(buttons().at(-1)?.textContent).toBe("Quit, keep them running");
     });
+  });
+
+  it("says the services keep running, and offers to stop them", () => {
+    const shop = [{ name: "shop", services: ["web", "api"] }];
+    const box = () => document.querySelector<HTMLInputElement>("input[type='checkbox']");
+    ask([place(1)], false);
+    expect(box()).toBeNull();
+    ask([place(1)], false, [], [], shop);
+    expect(box()!.checked).toBe(false);
+    expect(document.body.textContent).toContain("Stop web and api in shop tooThey keep running with lpm closed");
+    act(() => box()!.click());
+    expect(on.services).toHaveBeenCalledWith(true);
+    ask([place(1)], false, [], [], shop, true);
+    expect(box()!.checked).toBe(true);
+    expect(document.body.textContent).toContain("Otherwise they keep running with lpm closed");
   });
 });

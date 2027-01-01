@@ -10,6 +10,12 @@ export function projectStartProfile(project: Pick<ProjectInfo, "activeProfile" |
   return project.activeProfile || project.lastProfile || "";
 }
 
+/** The declared profile Start runs, or "" when it starts every service. */
+export function runProfile(project: Pick<ProjectInfo, "activeProfile" | "lastProfile" | "profiles">): string {
+  const name = projectStartProfile(project) || EVERY_SERVICE;
+  return project.profiles.some((p) => p.name === name) ? name : "";
+}
+
 /** The name Start carries: the last profile used, while it's a declared one. */
 export function startLabelProfile(project: Pick<ProjectInfo, "lastProfile" | "profiles">): string {
   const { lastProfile, profiles } = project;

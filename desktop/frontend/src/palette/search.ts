@@ -21,6 +21,7 @@ const KIND_ORDER: readonly PaletteKind[] = [
   "todo",
   "awake",
   "setting",
+  "file",
   "chat",
 ];
 

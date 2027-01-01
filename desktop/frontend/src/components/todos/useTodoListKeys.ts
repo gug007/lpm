@@ -30,7 +30,7 @@ export function useTodoListKeys({ listRef, shown, waiting, agent, onOpen, onNew,
     const list = listRef.current;
     const target = e.target as HTMLElement;
     if (!list || e.defaultPrevented || isImeComposing(e)) return;
-    if (target.closest("input, textarea, [contenteditable='true'], [role='menu']")) return;
+    if (target.closest("input, textarea, [contenteditable='true'], [role='menu'], [role='dialog']")) return;
     const rows = rowsOf(list);
     const row = rowOf(target);
     const index = row ? rows.indexOf(row) : -1;

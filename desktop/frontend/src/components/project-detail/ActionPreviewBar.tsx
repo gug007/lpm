@@ -43,6 +43,7 @@ export function ActionPreviewBar({
               optionCount={shownOptions(options).length}
               questionCount={inputs.length}
               promptFor={promptFor}
+              menuName={rest.menuName}
             />
           </p>
         </>

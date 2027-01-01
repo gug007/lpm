@@ -4,6 +4,7 @@ import SwiftUI
 /// that alone, and the file itself.
 struct ConversationChangedFileRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openConversationFile) private var openFile
     let file: ConversationChanges.File
     let source: AnswerSource
     /// Given when lpm saved the files before the turn.
@@ -63,7 +64,7 @@ struct ConversationChangedFileRow: View {
                                                                      from: inProject ?? file.path),
                                                held: held)
                 }
-                Button { onOpenPath(file.path) } label: {
+                Button(action: openAtChange) {
                     Image(systemName: "doc.text")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -73,6 +74,19 @@ struct ConversationChangedFileRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open \(file.name)")
             }
+        }
+    }
+
+    /// Its newest edit's lines are still where that says.
+    private func openAtChange() {
+        guard let openFile, !file.undone, !file.created, let newest = file.edits.last else {
+            return onOpenPath(file.path)
+        }
+        Task {
+            await model.conversations.loadDetail(source, newest)
+            var line = 0
+            if case .parts(let parts)? = model.conversations.detail(source, newest) { line = parts.changedLine }
+            if line > 0 { openFile(file.path, at: line) } else { onOpenPath(file.path) }
         }
     }
 }

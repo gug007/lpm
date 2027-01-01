@@ -94,6 +94,7 @@ export function AgentConversationView({
       askAside: undefined,
       openAgent: undefined,
       accounts: undefined,
+      continueIn: undefined,
       projectName,
       session: shown,
       scroller,

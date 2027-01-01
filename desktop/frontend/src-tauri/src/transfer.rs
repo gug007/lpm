@@ -1,8 +1,8 @@
 // Config export/import — port of desktop/transfer.go.
 //
 // ExportConfig writes a tar.gz of the portable subset of ~/.lpm (projects/,
-// zdotdir/, a few top-level files, sanitized settings.json). Notes (encrypted
-// db + blobs) are deliberately EXCLUDED. PreviewImport (transfer/preview.rs) reads
+// zdotdir/, a few top-level files, sanitized settings.json), and what its tick boxes
+// add (transfer/extras.rs). Notes (encrypted db + blobs) are deliberately EXCLUDED. PreviewImport (transfer/preview.rs) reads
 // an archive and changes nothing; ImportConfig snapshots the current config to
 // ~/.lpm.backup-<ts> first, then merges the archive in: projects, templates and
 // folders that exist already are replaced only when named (kept ones reported as
@@ -17,6 +17,8 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 use tauri::Emitter;
 
+pub mod extras;
+mod extras_todos;
 pub mod locate;
 pub mod preview;
 
@@ -47,6 +49,19 @@ pub struct ImportReport {
     pub backup_path: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unportable: Vec<String>,
+    /// What couldn't be brought in, each with why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub failed: Vec<String>,
+}
+
+impl ImportReport {
+    fn note(&mut self, what: Option<String>, done: Result<(), String>) {
+        let Some(what) = what else { return };
+        match done {
+            Ok(()) => self.imported.push(what),
+            Err(why) => self.failed.push(format!("{what}: {why}")),
+        }
+    }
 }
 
 #[derive(Serialize, Default)]
@@ -58,7 +73,7 @@ pub struct MissingRoot {
 // ---- export ----------------------------------------------------------------
 
 #[tauri::command]
-pub async fn export_config(app: AppHandle) -> Result<String, String> {
+pub async fn export_config(app: AppHandle, extras: extras::Extras) -> Result<String, String> {
     use tauri_plugin_dialog::DialogExt;
     let Some(dir) = crate::files::pick_path(app, |app| {
         app.dialog()
@@ -76,7 +91,7 @@ pub async fn export_config(app: AppHandle) -> Result<String, String> {
         chrono::Local::now().format("%Y%m%d-%H%M%S")
     );
     let path = dir.join(filename);
-    match build_archive(&path) {
+    match build_archive(&path, extras) {
         Ok(()) => Ok(path.to_string_lossy().into_owned()),
         Err(e) => {
             let _ = std::fs::remove_file(&path);
@@ -85,7 +100,7 @@ pub async fn export_config(app: AppHandle) -> Result<String, String> {
     }
 }
 
-fn build_archive(path: &Path) -> Result<(), String> {
+fn build_archive(path: &Path, extras: extras::Extras) -> Result<(), String> {
     let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
     let gz = flate2::write::GzEncoder::new(file, flate2::Compression::default());
     let mut tw = tar::Builder::new(gz);
@@ -129,13 +144,9 @@ fn build_archive(path: &Path) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
     if let Some(data) = sanitized_settings()? {
-        let mut h = tar::Header::new_gnu();
-        h.set_mode(0o644);
-        h.set_size(data.len() as u64);
-        h.set_mtime(now_secs());
-        tw.append_data(&mut h, "settings.json", data.as_slice())
-            .map_err(|e| e.to_string())?;
+        extras::append_bytes(&mut tw, "settings.json", &data)?;
     }
+    extras::append(&mut tw, &root, extras)?;
 
     let gz = tw.into_inner().map_err(|e| e.to_string())?; // finish tar
     let file = gz.finish().map_err(|e| e.to_string())?; // finish gzip
@@ -177,6 +188,7 @@ pub async fn import_config(
         ..Default::default()
     };
     apply_import(tmp.path(), &replace.into_iter().collect(), &mut report)?;
+    extras::import(&app, tmp.path(), &config::lpm_dir(), &mut report);
     let (roots, tools) = detect_import_issues();
     report.missing_roots = roots;
     report.missing_tools = tools;

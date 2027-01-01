@@ -109,10 +109,10 @@ function profileServices(p: Project, profile: string): string[] {
 }
 
 // The services these need first, ahead of them, as lpm starts a dependsOn chain.
-export function withDeps(p: Project, names: string[]): string[] {
+export function withDeps(p: Project, names: string[], leftOut: readonly string[] = []): string[] {
   const out: string[] = [];
   const visit = (name: string, path: string[]) => {
-    if (out.includes(name) || path.includes(name)) return;
+    if (out.includes(name) || path.includes(name) || leftOut.includes(name)) return;
     const svc = p.services.find((s) => s.name === name);
     if (!svc) return;
     for (const dep of svc.dependsOn ?? []) visit(dep, [...path, name]);
@@ -162,6 +162,15 @@ export const serviceCommands: CommandMap = {
     ),
   start_project_with_services: ({ name, services }) =>
     installFirst(name, () => withProject(name, (p) => runOnly(p, withDeps(p, services as string[])))),
+  start_without: ({ name, profile, services, leftOut }) =>
+    installFirst(name, () =>
+      withProject(name, (p) => {
+        const picked = services as string[];
+        const off = leftOut as string[];
+        const wanted = picked.length > 0 ? [...p.running, ...picked] : profileServices(p, String(profile ?? ""));
+        runOnly(p, withDeps(p, wanted, off));
+      }),
+    ),
   stop_project: ({ name }) => withProject(name, (p) => runOnly(p, [])),
   stop_project_service: ({ name, serviceName }) =>
     withProject(name, (p) => runOnly(p, [...p.running].filter((s) => s !== serviceName))),

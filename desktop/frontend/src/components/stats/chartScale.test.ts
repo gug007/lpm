@@ -8,7 +8,6 @@ import {
   niceMax,
   niceTicks,
   stackSegments,
-  visibleDaily,
 } from "./chartScale";
 import { day as usageDay } from "./statsFixtures";
 import { estimateDailyCost } from "./statsCost";
@@ -112,34 +111,5 @@ describe("a chart of dollars", () => {
       "$0.01",
       "$0.02",
     ]);
-  });
-});
-
-describe("visibleDaily", () => {
-  const tokens = { ...emptyTokens, totalTokens: 1 };
-  const daily: DailyUsage[] = [
-    {
-      date: "a",
-      claudeTokens: 100,
-      codexTokens: 40,
-      totalTokens: 140,
-      models: [
-        { provider: "claude", model: "claude-opus-4", tokens },
-        { provider: "codex", model: "gpt-5", tokens },
-      ],
-    },
-    { date: "b", claudeTokens: 200, codexTokens: 10, totalTokens: 210, models: [] },
-  ];
-
-  it("zeroes a hidden provider and recomputes max/total from what remains", () => {
-    const result = visibleDaily(daily, { claude: true, codex: false });
-    expect(result.days.map((d) => d.totalTokens)).toEqual([100, 200]);
-    expect(result.max).toBe(200);
-    expect(result.total).toBe(300);
-  });
-
-  it("drops a hidden provider's models so its cost is excluded too", () => {
-    const result = visibleDaily(daily, { claude: true, codex: false });
-    expect(result.days[0].models.map((entry) => entry.provider)).toEqual(["claude"]);
   });
 });

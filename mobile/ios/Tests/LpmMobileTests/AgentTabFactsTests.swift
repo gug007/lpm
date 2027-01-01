@@ -61,6 +61,15 @@ final class AgentTabFactsTests: XCTestCase {
         XCTAssertNil(withTabFacts(rows(working), scheduled: [], limits: ["t1": limit])[0].limit)
     }
 
+    func testAPausedAgentSaysWhatItWaitsOn() {
+        let one = AgentPause(since: 1, shells: ["npm run build"])
+        XCTAssertNil(one.shellsMore)
+        XCTAssertEqual(one.wakesLabel, "Goes on by itself when it ends")
+        let three = AgentPause(since: 1, shells: ["a", "b", "c"])
+        XCTAssertEqual(three.shellsMore, "and 2 more")
+        XCTAssertEqual(three.wakesLabel, "Goes on by itself when one ends")
+    }
+
     func testAPausedAgentCountsFromWhenItStopped() {
         let row = rows([["key": "claude_code_a", "value": "Running", "timestamp": 1000, "turnStart": 1000,
                          "pausedAt": 60_000, "shells": ["npm test"], "paneID": "t1"]])[0]

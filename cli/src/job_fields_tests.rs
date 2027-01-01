@@ -56,6 +56,12 @@ fn a_new_entry_reads_like_one_the_app_wrote() {
 }
 
 #[test]
+fn a_prompt_can_be_a_skill_and_its_arguments() {
+    let named = applied("{}", &["--prompt", "/fix-ticket LPM-431", "--manual"]);
+    assert!(named.unwrap().contains("prompt: /fix-ticket LPM-431\n"));
+}
+
+#[test]
 fn schedule_flags_replace_the_whole_schedule() {
     let start = "schedule: { at: '09:00', days: [mon] }\nrun: { cmd: x }\n";
     assert_eq!(

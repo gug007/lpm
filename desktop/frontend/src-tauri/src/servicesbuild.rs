@@ -80,14 +80,9 @@ pub fn restart(app: &AppHandle, state: &State<'_, ServiceState>) -> Result<(), S
     let failures: Vec<String> = running
         .into_iter()
         .filter_map(|(name, services)| {
-            crate::services::start_project_with_services(
-                app.clone(),
-                state.clone(),
-                name.clone(),
-                services,
-            )
-            .err()
-            .map(|e| format!("{name}: {e}"))
+            crate::start_without::start_again(app, state.clone(), name.clone(), services)
+                .err()
+                .map(|e| format!("{name}: {e}"))
         })
         .collect();
     let _ = app.emit("projects-changed", ());

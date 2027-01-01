@@ -163,7 +163,7 @@ struct ActionEditorSheet: View {
             Button("Delete", role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Remove it from this project. This can't be undone.")
+            Text("Remove it from this project.")
         }
     }
 
@@ -491,8 +491,8 @@ struct ActionEditorSheet: View {
 
     private func remove() {
         guard let key = editingKey else { return }
-        pendingToken = model.configMutationDoneToken
-        model.deleteAction(project: project.name, key: key)
+        model.deleteFromConfig(.action, key, label: project.actions.first { $0.name == key }?.label, in: project)
+        dismiss()
     }
 }
 

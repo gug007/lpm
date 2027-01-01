@@ -61,6 +61,9 @@ export function CodexLimitsAccount(project) {
 export function AgentSessionTitle(projectName, provider, sessionId) {
   return invoke("agent_session_title", { projectName, provider, sessionId });
 }
+export function AgentForkTitle(projectName, provider, sessionId, since) {
+  return invoke("agent_fork_title", { projectName, provider, sessionId, since });
+}
 export function AgentAskRead(projectName, terminalId) {
   return invoke("agent_ask_read", { projectName, terminalId });
 }
@@ -398,6 +401,10 @@ export function MovePaneStatus(project, oldPaneID, newPaneID) {
     newPaneId: newPaneID,
   });
 }
+export function MergeTrial(cwd, branch) {
+  return invoke("merge_trial", { cwd, branch });
+}
+
 export function BranchLoss(cwd, name) {
   return invoke("branch_loss", { cwd, name });
 }
@@ -488,6 +495,10 @@ export function StartDuplicateOntoPullRequest(name, number, reinstallDeps) {
 export function ProjectPullRequests(project, cwd, fresh) {
   return invoke("project_pull_requests", { project, cwd, fresh });
 }
+export function PullRequestAbout(cwd, number) {
+  return invoke("pull_request_about", { cwd, number });
+}
+
 export function PullRequestChanges(cwd, number) {
   return invoke("pull_request_changes", { cwd, number });
 }
@@ -672,8 +683,8 @@ export function DuplicateWorktreeProject(name, label, about, reinstallDeps, fold
 export function DuplicateProjects(name, count, excludeUncommitted, reinstallDeps, pullLatest) {
   return invoke("duplicate_projects", { name, count, excludeUncommitted, reinstallDeps, pullLatest });
 }
-export function ExportConfig() {
-  return invoke("export_config");
+export function ExportConfig(extras) {
+  return invoke("export_config", { extras });
 }
 export function FileExists(absPath) {
   return invoke("file_exists", { absPath });
@@ -978,6 +989,9 @@ export function PreviewImport() {
 export function LocateImportedProject(project, folder) {
   return invoke("locate_imported_project", { project, folder });
 }
+export function ProjectFolderGone(name) {
+  return invoke("project_folder_gone", { name });
+}
 export function InstallKokoro() {
   return invoke("install_kokoro");
 }
@@ -1174,6 +1188,12 @@ export function PauseJobs(until) {
 export function ResumeJobs() {
   return invoke("resume_jobs");
 }
+export function SkipJobRun(project, jobId, seen) {
+  return invoke("skip_job_run", { project, jobId, seen });
+}
+export function UnskipJobRun(project, jobId) {
+  return invoke("unskip_job_run", { project, jobId });
+}
 export function ListSSHHosts() {
   return invoke("list_ssh_hosts");
 }
@@ -1278,6 +1298,9 @@ export function NotifyUnattended(title, body, event) {
 }
 export function TodosList() {
   return invoke("todos_list");
+}
+export function TodosPutBack(todos, order) {
+  return invoke("todos_put_back", { todos, order });
 }
 export function TodoAdd(project, text, nextOn) {
   return invoke("todo_add", { project, text, nextOn });
@@ -1531,6 +1554,9 @@ export function NotesSaveDraftText(project, chatID, text) {
 }
 export function NotesSearch(project, query, limit) {
   return invoke("notes_search", { project, query, limit });
+}
+export function NotesMentions(project, query, limit) {
+  return invoke("notes_mentions", { project, query, limit });
 }
 export function NotesSearchOthers(project, query, limit) {
   return invoke("notes_search_others", { project, query, limit });
@@ -2008,6 +2034,9 @@ export function MailAccountRemove(id) {
 export function MailAccountUses() {
   return invoke("mail_account_uses", {});
 }
+export function MailSearchPreview(search, account) {
+  return invoke("mail_search_preview", { search, account });
+}
 export function MailStopped() {
   return invoke("mail_stopped", {});
 }
@@ -2052,6 +2081,15 @@ export function SpeechSpeak(text) {
 }
 export function AudioOutputLatency() {
   return invoke("audio_output_latency", {});
+}
+export function StartWithout(name, profile, services, leftOut) {
+  return invoke("start_without", { name, profile, services, leftOut });
+}
+export function SetTellWhen(projectName, terminalId, on) {
+  return invoke("set_tell_when", { projectName, terminalId, on });
+}
+export function TellWhenWaiting(terminalId) {
+  return invoke("tell_when_waiting", { terminalId });
 }
 export function StartTTS(text, reading) {
   return invoke("start_tts", { text, reading });
@@ -2158,8 +2196,11 @@ export function BrowserBack(id) {
 export function BrowserForward(id) {
   return invoke("browser_forward", { id });
 }
-export function BrowserReload(id) {
-  return invoke("browser_reload", { id });
+export function BrowserReload(id, fresh) {
+  return invoke("browser_reload", { id, fresh });
+}
+export function ClearSiteData(id) {
+  return invoke("clear_site_data", { id });
 }
 export function StopBrowser(id) {
   return invoke("stop_browser", { id });
@@ -2182,8 +2223,8 @@ export function StepBrowserPick(id, out) {
 export function SendBrowserPick(id) {
   return invoke("send_browser_pick", { id });
 }
-export function FindInBrowser(id, query, step) {
-  return invoke("find_in_browser", { id, query, step });
+export function FindInBrowser(id, query, step, stay) {
+  return invoke("find_in_browser", { id, query, step, stay });
 }
 export function SetBrowserZoom(id, zoom) {
   return invoke("set_browser_zoom", { id, zoom });
@@ -2381,8 +2422,8 @@ export function LoginEdit(project, id, login) {
 export function LoginRemove(project, id) {
   return invoke("login_remove", { project, id });
 }
-export function AgentBrowserAct(project, action, mode) {
-  return invoke("agent_browser_act", { project, action, mode: mode ?? null });
+export function AgentBrowserAct(project, action, mode, url) {
+  return invoke("agent_browser_act", { project, action, mode: mode ?? null, url: url ?? null });
 }
 export function SignInsStopEverything() {
   return invoke("signins_stop_everything");

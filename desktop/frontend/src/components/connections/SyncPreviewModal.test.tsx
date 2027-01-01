@@ -72,7 +72,9 @@ describe("SyncPreviewModal", () => {
     const text = document.body.textContent ?? "";
     expect(text).toMatch(/Studio12m agoThis \w+3h ago/);
     expect(text).toMatch(/\/notesThis \w+2h agoStudio/);
-    expect(text).toMatch(/Removed on This \w+· changed 5h ago/);
+    expect(text).toMatch(/Will be removed from this \w+· deleted on Studio/);
+    const removal = document.querySelector('[title*="was deleted on Studio"]')!.getAttribute("title");
+    expect(removal).toMatch(/removes it from this \w+ too, where it last changed 5h ago \(.+\)\. A backup is kept\.$/);
     const year = String(new Date(ago(12)).getFullYear());
     expect([...document.querySelectorAll("[title]")].filter((el) => el.textContent === "12m ago")[0].getAttribute("title")).toContain(year);
   });
@@ -94,6 +96,18 @@ describe("SyncPreviewModal", () => {
     expect(document.body.textContent).toContain("Left out");
     await act(async () => button(/^Sync 1 item$/).click());
     expect(mocks.PeerSyncRun).toHaveBeenCalledWith("abcd1234", [items[1]]);
+  });
+
+  it("names where it was deleted the other way round, and counts removals apart", () => {
+    show([item({}), item({ name: "old", deleted: true, remoteMtime: 1 })]);
+    expect(document.body.textContent).toMatch(/Will be removed from Studio· deleted on this \w+/);
+    const main = () => button(/^(Sync \d|Remove \d)/).textContent;
+    expect(main()).toBe("Sync 1, remove 1");
+    act(() => boxes()[0].click());
+    expect(main()).toBe("Remove 1");
+    act(() => boxes()[0].click());
+    act(() => boxes()[1].click());
+    expect(main()).toBe("Sync 1 item");
   });
 
   it("takes everything where the two sync by themselves", () => {

@@ -12,6 +12,7 @@ use crate::agentkind::AgentKind;
 use crate::cmdmarks::{Mark, Scanner};
 use crate::pty::{PtySession, PtyState};
 use crate::rt::AppHandle;
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -24,6 +25,8 @@ const SETTLE: Duration = Duration::from_millis(if cfg!(windows) { 1500 } else { 
 
 const MAX_NAME: usize = 24;
 const MAX_WORDS: usize = 3;
+/// A phone's row shows less of a command than this.
+const MAX_LINE: usize = 200;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
@@ -52,6 +55,15 @@ pub struct Ended {
     pub at: i64,
 }
 
+/// The command a tab's row lists: the one running, or the last one that ended.
+#[derive(Clone, Debug, PartialEq)]
+struct Ran {
+    line: String,
+    /// When it started, in millis, while it runs; unknown for one older than lpm.
+    since: Option<i64>,
+    over: Option<(i32, i64)>,
+}
+
 #[derive(Debug, PartialEq)]
 enum Change {
     Started,
@@ -65,6 +77,7 @@ struct Tracked {
     names: bool,
     run: Option<Run>,
     last: Option<Ended>,
+    ran: Option<Ran>,
     /// What the shell last reported, until it names another command.
     code: Option<i32>,
     seen_idle: bool,
@@ -99,16 +112,21 @@ impl Tracked {
         match mark {
             Mark::Start(line) => {
                 self.names = true;
+                self.ran = None;
                 if is_agent_line(line) {
                     self.code = None;
                     return self.run.take().map(|_| Change::Dropped);
                 }
+                self.ran = ran_line(line, Some(at));
                 self.begin(command_name(line), Some(at), at);
                 Some(Change::Started)
             }
             Mark::End(code) => {
                 self.code = Some(*code);
                 self.seen_idle = true;
+                if let Some(ran) = self.ran.as_mut().filter(|ran| ran.over.is_none()) {
+                    ran.over = Some((*code, at));
+                }
                 self.end(End::Code(*code), at)
             }
         }
@@ -143,6 +161,15 @@ impl Tracked {
             None => (None, false),
         }
     }
+}
+
+fn ran_line(line: &str, since: Option<i64>) -> Option<Ran> {
+    let line = line.trim();
+    (!line.is_empty()).then(|| Ran {
+        line: line.chars().take(MAX_LINE).collect(),
+        since,
+        over: None,
+    })
 }
 
 static TERMINALS: LazyLock<Mutex<HashMap<String, Tracked>>> = LazyLock::new(Mutex::default);
@@ -260,6 +287,7 @@ fn tell(app: &AppHandle, sess: &PtySession, change: Option<Change>) {
         return;
     };
     crate::remote::tell_when::run_changed(app, &sess.id);
+    crate::remote::tabs::command_changed(app, &sess.project());
     match change {
         Change::Started => {}
         Change::Ended(ended) => {
@@ -298,6 +326,22 @@ pub fn running(id: &str) -> Option<Run> {
     TERMINALS.lock().unwrap().get(id)?.run.clone()
 }
 
+/// What the row of a tab called `label` says of its command: `line`, empty when the
+/// tab is named after it, with `since` while it runs, or its `code` and when it ended.
+pub fn listed(id: &str, label: &str) -> Option<Value> {
+    let ran = TERMINALS.lock().unwrap().get(id)?.ran.clone()?;
+    let line = if label == command_name(&ran.line) {
+        ""
+    } else {
+        &ran.line
+    };
+    Some(match (ran.over, ran.since) {
+        (Some((code, at)), _) => json!({ "line": line, "code": code, "at": at }),
+        (None, Some(since)) => json!({ "line": line, "since": since }),
+        (None, None) => json!({ "line": line }),
+    })
+}
+
 /// How the command `run` ended, while nothing else has since.
 pub fn ended(id: &str, run: &str) -> Option<Ended> {
     let all = TERMINALS.lock().unwrap();
@@ -314,6 +358,7 @@ pub fn adopted(id: &str, marks: &Scanner) {
         ..Default::default()
     };
     if let Some(line) = marks.running().filter(|line| !is_agent_line(line)) {
+        t.ran = ran_line(line, None);
         t.begin(command_name(line), None, now());
     }
     TERMINALS.lock().unwrap().insert(id.to_string(), t);

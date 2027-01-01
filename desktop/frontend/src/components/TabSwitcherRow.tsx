@@ -1,10 +1,13 @@
 import { actionTextColor } from "../actionColors";
 import { useTabAgentStatus } from "../hooks/useTabAgentStatus";
 import { useAppStore } from "../store/app";
+import { useTerminalCommands } from "../store/terminalCommands";
+import { listedCommand } from "../tabCommand";
 import type { TabSwitchRow } from "../tabSwitcher";
 import { GLOBAL_TERMINALS_KEY, GLOBAL_TERMINALS_LABEL } from "../terminals";
 import { ProjectNameDisplay, findParentProject } from "./ProjectNameDisplay";
 import { TabAgentState } from "./TabAgentState";
+import { TabCommandState } from "./TabCommandState";
 import { TabIcon } from "./terminal/TabIcon";
 
 interface TabSwitcherRowProps {
@@ -18,6 +21,8 @@ export function TabSwitcherRow({ visit, selected, computer }: TabSwitcherRowProp
   const projects = useAppStore((s) => s.projects);
   const project = projects.find((p) => p.name === visit.project);
   const agent = useTabAgentStatus(visit.project, visit.terminalId);
+  const ran = useTerminalCommands((s) => (visit.terminalId ? s.byId[visit.terminalId] : undefined));
+  const command = agent ? null : listedCommand(visit.label, ran);
 
   return (
     <div
@@ -40,7 +45,7 @@ export function TabSwitcherRow({ visit, selected, computer }: TabSwitcherRowProp
           {visit.label}
         </span>
         <span className="flex min-w-0 items-baseline gap-2 text-[11px] text-[var(--text-muted)]">
-          <span className="min-w-0 truncate">
+          <span className={command?.line ? "max-w-[60%] shrink-0 truncate" : "min-w-0 truncate"}>
             {visit.project === GLOBAL_TERMINALS_KEY ? (
               GLOBAL_TERMINALS_LABEL
             ) : project ? (
@@ -49,10 +54,17 @@ export function TabSwitcherRow({ visit, selected, computer }: TabSwitcherRowProp
               visit.project
             )}
           </span>
+          {command?.line && (
+            <span className="-ml-0.5 flex min-w-0 items-baseline gap-1.5">
+              <span aria-hidden>·</span>
+              <span className="min-w-0 truncate font-mono text-[10.5px] leading-none">{command.line}</span>
+            </span>
+          )}
           {computer && <span className="ml-auto shrink-0">{computer}</span>}
         </span>
       </span>
       {agent && <TabAgentState status={agent.status} seen={agent.seen} dot className="text-[11px] font-medium" />}
+      {command && <TabCommandState mark={command.mark} since={command.since} />}
     </div>
   );
 }

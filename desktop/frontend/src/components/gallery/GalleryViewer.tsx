@@ -6,16 +6,16 @@ import { useViewerArrows } from "../../hooks/useViewerArrows";
 import { itemLabel, type GalleryItem } from "../../gallery/galleryModel";
 import { trashGalleryItem } from "../../gallery/galleryTrash";
 import { windowButtonsInset } from "../collapsedInset";
-import { mentionTarget } from "../files/mentionInAgent";
 import { useMediaPreview } from "../mediaPreview";
 import { useVideoHabits } from "../useVideoHabits";
 import { Modal } from "../ui/Modal";
-import { copyPicture, mentionHint, mentionInPrompt } from "./galleryActions";
+import { copyPicture } from "./galleryActions";
 import { GalleryDetails } from "./GalleryDetails";
 import { GalleryFilmstrip } from "./GalleryFilmstrip";
 import { GalleryStage } from "./GalleryStage";
 import { GalleryZoom } from "./GalleryZoom";
 import { usePictureZoom } from "./usePictureZoom";
+import { usePromptWay } from "./usePromptWay";
 
 // The viewer is dark whatever the theme, like a photo app's.
 const BUTTON =
@@ -52,6 +52,8 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
   const image = item?.kind === "image" ? src(item.path) : null;
   useCopyKey(() => image && void copyPicture(image), image !== null);
 
+  const prompt = usePromptWay(item ? [item] : [], item?.project || fallbackProject, projectName);
+
   if (!item) return null;
 
   const size =
@@ -62,9 +64,6 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
         : loaded?.path === path
           ? loaded
           : null;
-  const project = item.project || fallbackProject;
-  const canMention = project !== null && mentionTarget(project) !== null;
-  const hint = mentionHint(item, project, canMention, projectName);
   const trash = () => {
     const next = items[index + 1] ?? items[index - 1] ?? null;
     trashGalleryItem(item);
@@ -135,11 +134,8 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
         video={videoEl}
         captions={src(item.captions)}
         onCopyImage={image ? () => void copyPicture(image) : null}
-        canMention={canMention}
-        mentionHint={hint}
-        onMention={() => {
-          if (project && mentionInPrompt(item, project)) onClose();
-        }}
+        prompt={prompt}
+        onPrompted={onClose}
         onTrash={trash}
       />
     </Modal>

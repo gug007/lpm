@@ -28,6 +28,7 @@ struct ProjectActionsSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Color(.systemGroupedBackground))
+            .configUndoBar(model)
             .navigationTitle("Actions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

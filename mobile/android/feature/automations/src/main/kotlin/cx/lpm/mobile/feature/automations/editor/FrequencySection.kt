@@ -57,6 +57,7 @@ fun FrequencySection(
                     style = LpmTheme.typography.body
                 )
             }
+            state.mail?.let { MailMatches(it) }
         }
         return
     }

@@ -64,6 +64,9 @@ struct AutomationDetailView: View {
                     if job.valid { onSwitch(job) }
                     schedule(job)
                     setup(job)
+                    if let memory = job.memory {
+                        AutomationMemoryRow(memory: memory, project: project, title: job.displayName)
+                    }
                 }
                 if job.running {
                     AutomationLiveSection(job: job, project: project, onOpen: openLiveRun)
@@ -196,6 +199,7 @@ struct AutomationDetailView: View {
                 let until = pause.untilText()
                 LabeledContent("Next run", value: "Paused \(until.isEmpty ? "until you resume" : until)")
             } else if let next = AutomationNextRun(job, known: model.automationMachines) {
+                if let skips = next.skips { LabeledContent("Skips", value: automationClockText(skips)) }
                 LabeledContent("Next run", value: next.onClock())
             }
             if automationQuietSinceLastRun(job), let quiet = job.quietAt {

@@ -36,7 +36,8 @@ export function useWorktreeStart(root: string | undefined, enabled: boolean, tar
       .then(([status, branches, defaultBranch]) => {
         if (!live || !status?.isGitRepo) return;
         setRepo({ status, branches: branches ?? [], defaultBranch });
-        if (branches?.some((b: main.Branch) => !b.remote && b.name === defaultBranch)) compare(root, defaultBranch);
+        const compared = new Set([defaultBranch, status.detached ? "" : status.branch]);
+        for (const b of branches ?? []) if (!b.remote && compared.has(b.name)) compare(root, b.name);
       })
       .catch(() => {});
     return () => {

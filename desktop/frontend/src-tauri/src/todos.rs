@@ -8,8 +8,8 @@ use crate::status::now_millis;
 use crate::todos_day::{bring_up_due, clean_day, today};
 use crate::todos_images;
 use crate::todos_model::{
-    apply, move_todo, new_todo, place_new, prune, waiting_in_order, Snapshot, Todo, TodoChange,
-    GONE,
+    add_missing, apply, move_todo, new_todo, place_new, prune, put_back, waiting_in_order,
+    Snapshot, Todo, TodoChange, GONE,
 };
 use chrono::NaiveDate;
 use std::collections::HashSet;
@@ -151,6 +151,14 @@ impl TodoStore {
         self.find(&id).ok_or_else(|| GONE.into())
     }
 
+    /// Adds the to-dos of an imported config that aren't listed yet.
+    pub(crate) fn bring_in(&self, app: &AppHandle, incoming: Vec<Todo>) -> Result<(), String> {
+        self.mutate(app, |items| {
+            add_missing(items, incoming);
+            Ok(())
+        })
+    }
+
     pub fn update(
         &self,
         app: &AppHandle,
@@ -226,6 +234,21 @@ pub fn todo_move(
     after: Option<String>,
 ) -> Result<Snapshot, String> {
     store.move_to(&app, &id, before.as_deref(), after.as_deref())
+}
+
+/// Undoes a delete: the to-dos it took, and the order they were in.
+#[tauri::command(async)]
+pub fn todos_put_back(
+    app: AppHandle,
+    store: State<'_, TodoStore>,
+    todos: Vec<Todo>,
+    order: Vec<String>,
+) -> Result<Snapshot, String> {
+    store.mutate(&app, |items| {
+        put_back(items, todos, &order);
+        Ok(())
+    })?;
+    Ok(store.snapshot())
 }
 
 #[tauri::command(async)]

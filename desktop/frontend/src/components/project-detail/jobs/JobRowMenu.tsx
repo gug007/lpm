@@ -1,9 +1,11 @@
 import { createPortal } from "react-dom";
-import { ArrowRight, Check, Power } from "lucide-react";
+import { ArrowRight, Check, Power, SkipForward, Undo2 } from "lucide-react";
 import type { ScheduledJob } from "../../../hooks/useJobs";
 import { isStopping } from "../../../jobLiveRuns";
 import { hasOnOffSwitch, isUnread } from "../../../jobsList";
-import { runBlocked } from "../../../jobStanding";
+import { nextRunLabel } from "../../../jobNextRun";
+import { skipsAhead } from "../../../jobSkip";
+import { jobNext, runBlocked } from "../../../jobStanding";
 import { CopyIcon, PencilIcon, StopIcon, TrashIcon } from "../../icons";
 import { ContextMenuItem } from "../../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../../ui/ContextMenuSeparator";
@@ -35,6 +37,8 @@ export function JobRowMenu({
   };
   const blocked = runBlocked(job, project);
   const unread = isUnread(job);
+  const next = jobNext(job, project);
+  const skipped = skipsAhead(job);
 
   return createPortal(
     <ContextMenuShell x={x} y={y} minWidth={176} onClose={onClose}>
@@ -67,6 +71,22 @@ export function JobRowMenu({
         title={unread ? undefined : "Nothing new since you last looked"}
         onClick={close(actions.markSeen)}
       />
+      {next?.kind === "run" &&
+        (skipped === undefined ? (
+          <ContextMenuItem
+            label="Skip next run"
+            description={next.when}
+            icon={<SkipForward size={13} />}
+            onClick={close((j) => actions.skipNext(j, true))}
+          />
+        ) : (
+          <ContextMenuItem
+            label="Don't skip"
+            description={nextRunLabel(skipped)}
+            icon={<Undo2 size={13} />}
+            onClick={close((j) => actions.skipNext(j, false))}
+          />
+        ))}
       {job.valid && hasOnOffSwitch(job) && (
         <ContextMenuItem
           label={job.enabled ? "Turn off" : "Turn on"}

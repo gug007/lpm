@@ -7,7 +7,7 @@ import {
   PullRequestDiscussion,
   ReadIssue,
 } from "../bridge/commands";
-import { diffFiles } from "./components/composerChips";
+import { diffFiles, type DiffFile } from "./components/composerChips";
 import type { BranchBase } from "./components/files/useBranchChanges";
 import type { MentionItem } from "./mentions";
 import { plural } from "./projectArchive";
@@ -66,11 +66,21 @@ export function formatPullRequestThread(
   return out.join("\n");
 }
 
-// The uncommitted changes in `files` as a block, "" when they have none.
-export async function diffBlock(cwd: string, files: string[]): Promise<string> {
-  const diff = files.length ? String((await GitDiff(cwd, files)) ?? "").trim() : "";
-  return diff && fencedBlock(`Uncommitted changes (${plural(files.length, "file")})`, capLines(diff), "diff");
+export interface DiffCapture {
+  text: string;
+  // The lines of each file read, those the text is too short for included.
+  files: DiffFile[];
 }
+
+// The uncommitted changes in `files`, with no text when they have none.
+export async function uncommittedDiff(cwd: string, files: string[]): Promise<DiffCapture> {
+  const diff = files.length ? String((await GitDiff(cwd, files)) ?? "").trim() : "";
+  if (!diff) return { text: "", files: [] };
+  const heading = `Uncommitted changes (${plural(files.length, "file")})`;
+  return { text: fencedBlock(heading, capLines(diff), "diff"), files: diffFiles(diff) };
+}
+
+export const diffBlock = async (cwd: string, files: string[]) => (await uncommittedDiff(cwd, files)).text;
 
 export async function uncommittedFiles(cwd: string): Promise<string[]> {
   return (((await GitChangedFiles(cwd)) as { path: string }[] | null) ?? []).map((f) => f.path);
@@ -86,15 +96,9 @@ function diffParts(diff: string): Map<string, string> {
   return parts;
 }
 
-export interface BranchDiff {
-  text: string;
-  // Every file the branch changed, `text` holding those asked for.
-  files: string[];
-}
-
 // What the branch's own commits changed since it left the branch it is compared
-// with, in `only` or in every file.
-export async function branchDiffBlock(cwd: string, only?: string[]): Promise<BranchDiff> {
+// with: every file's lines, and the text of `only` or of them all.
+export async function branchDiffBlock(cwd: string, only?: string[]): Promise<DiffCapture> {
   const base = (await GitBranchBase(cwd)) as BranchBase | null;
   if (!base || base.range !== "since") throw new Error("This branch has no commits of its own");
   const parts = diffParts(String((await GitDiffBranch(cwd, base.rev)) ?? ""));
@@ -103,7 +107,7 @@ export async function branchDiffBlock(cwd: string, only?: string[]): Promise<Bra
   if (picked.length === 0) throw new Error("This branch changed nothing there");
   const diff = picked.map((path) => parts.get(path)).join("").trim();
   const heading = `Changes on this branch since ${base.name} (${plural(picked.length, "file")})`;
-  return { text: fencedBlock(heading, capLines(diff), "diff"), files };
+  return { text: fencedBlock(heading, capLines(diff), "diff"), files: [...parts.values()].flatMap(diffFiles) };
 }
 
 // The message and file summary of a GitShowCommit, without the patch.
@@ -124,15 +128,19 @@ export async function pullRequestBlock(cwd: string, parts?: ThreadParts): Promis
   return fencedBlock(`Pull request #${pr.number}`, capLines(formatPullRequestThread(pr, parts)));
 }
 
+export const isDiff = (item: MentionItem) => item.kind === "diff" || item.kind === "branch-diff";
+
+export async function captureGitDiff(item: MentionItem, cwd: string): Promise<DiffCapture> {
+  if (item.kind === "branch-diff") return branchDiffBlock(cwd);
+  const diff = await uncommittedDiff(cwd, await uncommittedFiles(cwd));
+  if (!diff.text) throw new Error("No uncommitted changes");
+  return diff;
+}
+
 // The block a "diff", "branch-diff", "commit", "pr" or "issue" mention expands to, read fresh
 // from the terminal's checkout at pick time. Rejects with a message to show the user.
 export async function captureGitMention(item: MentionItem, cwd: string): Promise<string> {
-  if (item.kind === "diff") {
-    const block = await diffBlock(cwd, await uncommittedFiles(cwd));
-    if (!block) throw new Error("No uncommitted changes");
-    return block;
-  }
-  if (item.kind === "branch-diff") return (await branchDiffBlock(cwd)).text;
+  if (isDiff(item)) return (await captureGitDiff(item, cwd)).text;
   if (item.kind === "commit") return commitBlock(cwd, item.insert);
   if (item.kind === "pr") return pullRequestBlock(cwd);
   if (item.kind === "issue") return (await ReadIssue(cwd, Number(item.insert))).mention;

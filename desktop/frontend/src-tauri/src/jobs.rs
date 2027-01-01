@@ -85,6 +85,7 @@ mod held_up;
 mod keyed;
 mod liverun;
 pub(crate) mod machines;
+pub(crate) mod mail_preview;
 pub(crate) mod mail_users;
 pub(crate) mod pause;
 mod reason;
@@ -95,6 +96,8 @@ mod shellline;
 mod signin;
 mod started_by;
 mod stopping;
+pub(crate) mod skill;
+pub(crate) mod skip_next;
 pub(crate) mod takeover;
 mod upcoming;
 mod verify;
@@ -398,6 +401,7 @@ enum RunTarget {
     },
 }
 
+#[derive(Clone)]
 struct JobResolved {
     id: String,
     label: String,
@@ -1261,6 +1265,12 @@ struct JobState {
     /// When a run of a quiet job last found nothing, which leaves no entry.
     #[serde(default, rename = "quietAt", skip_serializing_if = "Option::is_none")]
     quiet_at: Option<u64>,
+    /// One run to leave out (jobs/skip_next.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    skip: Option<skip_next::Skip>,
+    /// The `/name` its prompt starts with (jobs/skill.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    skill: Option<skill::Named>,
 }
 
 impl JobState {
@@ -2640,6 +2650,21 @@ impl CaptureSpec {
     }
 }
 
+/// The lpm-memory session its runs share in each of `projects`, and when one last
+/// saved it there, on a row whose runs keep one.
+fn set_memory(row: &mut Value, job: &JobResolved, projects: &[&str]) {
+    let RunTarget::Prompt { memory: true, .. } = &job.run else {
+        return;
+    };
+    let saved: Vec<Value> = projects
+        .iter()
+        .filter_map(|p| {
+            Some(json!({ "project": p, "at": crate::jobmemory::saved_at(p, &job.id)? }))
+        })
+        .collect();
+    row["memory"] = json!({ "session": crate::jobmemory::session(&job.id), "saved": saved });
+}
+
 /// The prompt a run hands its agent: a memory job's says where its earlier runs
 /// are kept, every run hears how to put a question to the user, and a quiet
 /// job's carries the one line that lets the agent say it found nothing — last,
@@ -3054,6 +3079,9 @@ fn pipeline_body(
             _ => return err_outcome("This project has no local folder to run in."),
         }
     };
+    if let Err(gone) = crate::project_folder::ensure(&root, false) {
+        return err_outcome(gone);
+    }
 
     let scheduled_for = st.last_run_at.and_then(|_| {
         let now = now_secs();
@@ -3084,6 +3112,9 @@ fn pipeline_body(
 
     if let Err(e) = access::check_default(&job.run) {
         return err_outcome(e);
+    }
+    if let Some(problem) = skill::problem(key, &root, job, &st) {
+        return err_outcome(problem);
     }
 
     if !job.check.is_empty() {
@@ -3180,6 +3211,15 @@ fn pipeline_body(
     }
 
     let run_root = dispatch_root(&target).unwrap_or_else(|| root.clone());
+    let job = match skill::filled(app, key, &target, &run_root, job) {
+        Ok(job) => job,
+        Err(e) => {
+            return Outcome {
+                copy,
+                ..err_outcome(e)
+            }
+        }
+    };
     let dispatch_env = context(&run_root, (target != project).then_some(target.as_str()));
     dispatch_outcome(
         dispatch_run(
@@ -3187,7 +3227,7 @@ fn pipeline_body(
             key,
             &target,
             copy.clone(),
-            job,
+            &job,
             dispatch_env,
             trigger,
             started_by,
@@ -4051,13 +4091,15 @@ fn prune_job_logs() {
 /// How long a due job has been waiting, or None if it isn't due. Anchors a job
 /// seen for the first time or on a new schedule, so one added or changed while
 /// the app was closed never fires retroactively. A run that came due during
-/// `pause` is skipped.
+/// `pause` is skipped, as is one left out, whose job goes into `left_out` once its
+/// time has come.
 fn overdue_by(
     project: &str,
     id: &str,
     job: &JobResolved,
     now: u64,
     pause: Option<pause::Pause>,
+    left_out: &mut Vec<String>,
 ) -> Option<u64> {
     let key = state_key(project, id);
     let mut st = load_job_state(&key);
@@ -4070,7 +4112,11 @@ fn overdue_by(
         })
         .ok()?;
     }
-    let mut last = st.counts_from(&schedule, now);
+    skill::notice(&key, &mut st, job);
+    if skip_next::settle(&key, &mut st, &job.schedule, now) {
+        left_out.push(key.clone());
+    }
+    let mut last = st.runs_from(&job.schedule, now);
 
     if !st.job_on(job) {
         return None;
@@ -4152,6 +4198,7 @@ fn tick(app: &AppHandle) {
     let mut due: Vec<(String, JobResolved, u64)> = Vec::new();
     let mut shared: Vec<(String, machines::Machines)> = Vec::new();
     let mut listened = event_runs::Wanted::default();
+    let mut left_out: Vec<String> = Vec::new();
     let pause = pause::kept();
     let paused = pause.is_some_and(|p| p.holds(now));
     let mut consider = |project: &str, id: &str, job: JobResolved| {
@@ -4159,7 +4206,7 @@ fn tick(app: &AppHandle) {
         if let Some(m) = &job.machines {
             shared.push((state_key(project, id), m.clone()));
         }
-        if let Some(waited) = overdue_by(project, id, &job, now, pause) {
+        if let Some(waited) = overdue_by(project, id, &job, now, pause, &mut left_out) {
             due.push((project.to_string(), job, waited));
         }
     };
@@ -4176,6 +4223,9 @@ fn tick(app: &AppHandle) {
     for (id, res) in resolve_standalone_jobs() {
         let Ok(job) = res else { continue };
         consider("", &id, job);
+    }
+    for key in &left_out {
+        refresh_rows(app, key);
     }
     machines::pull(app, shared);
     event_runs::set_wanted(listened);
@@ -4344,6 +4394,7 @@ fn global_job_row(
     let mut last_result: Option<String> = None;
     let mut last_entry: Option<HistoryEntry> = None;
     let mut next: Option<i64> = None;
+    let mut skips: Option<u64> = None;
     let mut unread: u32 = 0;
     let mut unread_in: Vec<(String, u32)> = Vec::new();
     let mut quiet_at: Option<u64> = None;
@@ -4389,6 +4440,7 @@ fn global_job_row(
                 if let Some(nf) = upcoming::next_run(job, t, &st, now, on, state.paused) {
                     next = Some(next.map_or(nf, |n: i64| n.min(nf)));
                 }
+                skips = skip_next::first(skips, st.skips(&job.schedule, now), now);
             }
         }
         if let Some(since) = running_since(&key) {
@@ -4426,6 +4478,9 @@ fn global_job_row(
                 "unread": unread,
                 "lastMessage": latest.map(|(_, m)| m),
             });
+            skip_next::set(&mut row, skips);
+            let places: Vec<&str> = run_targets.iter().map(|t| t.as_ref()).collect();
+            set_memory(&mut row, &job, &places);
             rowruns::set_runs(&mut row, recent_runs, runs_since);
             rowruns::set_last_check(&mut row, last_entry.as_ref());
             rowruns::set_quiet(&mut row, quiet_at);
@@ -4598,6 +4653,10 @@ fn project_job_rows(
                         "unread": unread_count(&st),
                         "lastMessage": latest_message(&st).map(|(_, m)| m),
                     });
+                    if enabled {
+                        skip_next::set(&mut row, st.skips(&job.schedule, now));
+                    }
+                    set_memory(&mut row, &job, &[project]);
                     add_waiting(&mut row, ask::waiting_json(&st, &project));
                     let runs = rowruns::recent_runs(&st);
                     rowruns::set_runs(&mut row, runs, rowruns::runs_known_since(&st));
@@ -5340,6 +5399,7 @@ pub fn set_job_enabled(
     with_state(|f| {
         let st = f.jobs.entry(state_key(&project, &job_id)).or_default();
         st.enabled_override = Some(enabled);
+        st.skip = None;
         // Re-enabling means "resume from now", never fire for every occurrence
         // missed while it was off.
         if enabled {

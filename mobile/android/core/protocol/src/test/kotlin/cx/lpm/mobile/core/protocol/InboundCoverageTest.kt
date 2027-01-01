@@ -12,7 +12,7 @@ class InboundCoverageTest {
         "ttsSpeak", "stats", "limits", "terminals", "slash", "mentions", "history", "upload",
         "uploadBegin", "uploadChunk", "uploadDone", "status", "jobs", "jobHistory", "jobLiveOutput",
         "runJob", "stopJob", "takeOverJob", "continueJobRun", "pauseJobs", "resumeJobs",
-        "setJobEnabled", "sendJobFollowup", "answerJobQuestion",
+        "setJobEnabled", "skipJobRun", "mailPreview", "sendJobFollowup", "answerJobQuestion",
         "dismissJobQuestion", "jobConfig", "saveJob",
         "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "size", "o",
         "exit",
@@ -40,7 +40,7 @@ class InboundCoverageTest {
         "notesCreateChat",
         "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesSearchOthers",
-        "notesAttachment", "updateCheck",
+        "notesMentions", "notesAttachment", "updateCheck",
         "updateProgress", "updateInstall", "updateCancel", "updateScheduled", "updateSchedule",
         "updateUnschedule", "pong", "start", "toggleService", "restartService",
         "stopRestarting",
@@ -96,7 +96,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(307, iosTypes.size)
+        assertEquals(310, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

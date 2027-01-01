@@ -15,11 +15,12 @@ vi.mock("../openMainView", () => ({ openMainView: nav.openMainView }));
 
 import { FOOTER_LESSONS } from "../footerLessons";
 import { lessonUrl } from "../lessons";
-import { AppTipLesson } from "./AppTipLesson";
+import { AppTipItem } from "./AppTipItem";
 import { footerCardButton, openFooterCard } from "./lessons/footerCardTesting";
 import { LESSONS_TAGLINE } from "./lessons/lessonsModel";
 
 const lesson = FOOTER_LESSONS[0];
+const on = { next: vi.fn(), hide: vi.fn() };
 let host: HTMLDivElement;
 let root: Root;
 
@@ -31,7 +32,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => root.render(<AppTipLesson lesson={lesson} />));
+  await act(async () => root.render(<AppTipItem item={{ kind: "lesson", lesson }} onNext={on.next} onHide={on.hide} />));
 });
 
 afterEach(() => {

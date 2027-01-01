@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { AgentSessionTitle } from "../../../bridge/commands";
 import { agentSessionOf, type AgentSessionRef } from "../../agentSession";
 import {
   collectPanes,
@@ -13,6 +12,8 @@ import {
 } from "../../paneTree";
 import { uniqueSessionTitle } from "../../terminalLabels";
 import { IS_MIRROR_WINDOW } from "../../mirror";
+import { awaitsForkName, lookUpSessionTitle } from "./sessionTitleLookup";
+import { useForksAtWork } from "./useForksAtWork";
 
 const RESOLVED_TITLE_POLL_MS = 15000;
 // A tab whose agent hasn't published a title yet (opened but never prompted)
@@ -88,6 +89,8 @@ export function useAgentSessionTitles({
   // The host re-renders on every streamed log line; the key only moves when the
   // tree does, so it must not re-parse every tab's resume command per render.
   const pollKey = useMemo(() => sessionTitlePollKey(tree), [tree]);
+  // A fork is named as soon as it's asked something, not at the next round.
+  const asking = useForksAtWork(projectName, tree);
 
   useEffect(() => {
     if (IS_MIRROR_WINDOW || !enabled || !pollKey) return;
@@ -117,7 +120,7 @@ export function useAgentSessionTitles({
     const schedule = (candidates: Candidate[]) => {
       if (cancelled || candidates.length === 0) return;
       const pending = candidates.some(
-        ({ tab, session }) => !titleResolved(tab, session),
+        ({ tab, session }) => !titleResolved(tab, session) || awaitsForkName(tab),
       );
       const delay = pending
         ? PENDING_TITLE_POLL_MS[
@@ -138,15 +141,9 @@ export function useAgentSessionTitles({
         candidates.map(async (candidate) => {
           const key = lookupKey(candidate);
           try {
-            const title = await AgentSessionTitle(
-              projectName,
-              candidate.session.provider,
-              candidate.session.sessionId,
-            );
+            const found = await lookUpSessionTitle(projectName, candidate.tab, candidate.session);
             errorCountsRef.current.delete(key);
-            return typeof title === "string" && title.trim()
-              ? { ...candidate, title: title.trim() }
-              : null;
+            return found && { ...candidate, ...found };
           } catch {
             errorCountsRef.current.set(
               key,
@@ -186,7 +183,7 @@ export function useAgentSessionTitles({
             .filter((item) => item.id !== tab.id)
             .map(terminalDisplayLabel),
         );
-        if (tab.sessionTitle === title && titleResolved(tab, liveSession)) {
+        if (tab.sessionTitle === title && titleResolved(tab, liveSession) && !result.forkOf) {
           continue;
         }
         next = mapPane(next, pane.id, (item) => ({
@@ -198,6 +195,7 @@ export function useAgentSessionTitles({
                   sessionTitle: title,
                   sessionTitleId: liveSession.sessionId,
                   sessionTitleSource: "vendor",
+                  ...(result.forkOf && candidate.forkOf && { forkOf: { ...candidate.forkOf, asked: result.forkOf.asked } }),
                 }
               : candidate,
           ),
@@ -215,7 +213,7 @@ export function useAgentSessionTitles({
     // Restored tabs already carry a title for their live session, so the first
     // sweep can wait rather than re-derive every transcript during startup.
     const initial = treeRef.current ? collectCandidates(treeRef.current) : [];
-    if (initial.length > 0 && initial.every(({ tab, session }) => titleResolved(tab, session))) {
+    if (!asking && initial.length > 0 && initial.every(({ tab, session }) => titleResolved(tab, session))) {
       schedule(initial);
     } else {
       void poll();
@@ -224,5 +222,5 @@ export function useAgentSessionTitles({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [projectName, pollKey, treeRef, applyTree, enabled]);
+  }, [projectName, pollKey, asking, treeRef, applyTree, enabled]);
 }

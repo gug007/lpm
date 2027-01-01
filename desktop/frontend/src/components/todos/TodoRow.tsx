@@ -3,7 +3,8 @@ import { GripVertical, Pencil } from "lucide-react";
 import { shortAgent } from "../../agentHandoff";
 import { relativeTime } from "../../relativeTime";
 import { setTodoStatus } from "../../todoRun";
-import { todoDay } from "../../todoDay";
+import { isoDate } from "../../jobsScheduleRules";
+import { longDayLabel, todoDay } from "../../todoDay";
 import { waitingTab, type Todo } from "../../todos";
 import { TodoDayMark } from "./TodoDayMark";
 import { TodoMark } from "./TodoMark";
@@ -39,16 +40,27 @@ interface TodoRowProps {
   line: "above" | "below" | null;
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
 const ago = (ms: number) => relativeTime(Math.floor(ms / 1000));
 
-function meta(todo: Todo, asks: boolean): { text: string; tone: string } {
+// Past a week, the days themselves: "1w" hides which of two weeks it was.
+function doneAgo(at: number): string {
+  const days = Math.floor((Date.now() - at) / DAY);
+  return days < 7 ? ago(at) : `${days}d`;
+}
+
+function meta(todo: Todo, asks: boolean): { text: string; tone: string; title?: string } {
   if (asks) return { text: `${shortAgent(todo.agent)} needs you`, tone: "font-medium text-[var(--accent-amber-text)]" };
   if (todo.status === "review") {
     const { said, tone } = todoEnded(todo);
     return { text: `${shortAgent(todo.agent)} ${said}`, tone };
   }
   if (todo.status === "running") return { text: `${shortAgent(todo.agent)} · ${ago(todo.runAt)}`, tone: "text-[var(--text-secondary)]" };
-  if (todo.status === "done") return { text: ago(todo.doneAt), tone: "text-[var(--text-muted)]" };
+  if (todo.status === "done") {
+    const title = `Finished on ${longDayLabel(isoDate(new Date(todo.doneAt)))}`;
+    return { text: doneAgo(todo.doneAt), tone: "text-[var(--text-muted)]", title };
+  }
   if (waitingTab(todo)) return { text: "Waiting in a tab", tone: "text-[var(--text-secondary)]" };
   return { text: ago(todo.createdAt), tone: "text-[var(--text-muted)]" };
 }
@@ -63,7 +75,7 @@ const TAIL =
 // One to-do, the same wherever it's listed: its box, its title, its project,
 // how it stands, and what can be done with it from here.
 export function TodoRow({ todo, showProject, projects, projectLabel, selected, picked, asks, agent, onClick, onMenu, menuOpen, onGrab, dragging, line }: TodoRowProps) {
-  const { text, tone } = meta(todo, asks);
+  const { text, tone, title } = meta(todo, asks);
   const day = todoDay(todo);
   const done = todo.status === "done";
   const tint = picked
@@ -118,7 +130,7 @@ export function TodoRow({ todo, showProject, projects, projectLabel, selected, p
             {projectLabel(todo.project)}
           </span>
         )}
-        <span className={`w-28 shrink-0 truncate text-right text-[12px] @max-[45rem]/todos:w-auto @max-[45rem]/todos:text-left ${tone}`}>
+        <span title={title} className={`w-28 shrink-0 truncate text-right text-[12px] @max-[45rem]/todos:w-auto @max-[45rem]/todos:text-left ${tone}`}>
           {day ? <TodoDayMark {...day} /> : text}
         </span>
         <span className="flex w-40 shrink-0 justify-end @max-[45rem]/todos:ml-auto @max-[45rem]/todos:w-auto">

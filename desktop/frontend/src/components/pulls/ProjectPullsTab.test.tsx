@@ -126,6 +126,37 @@ describe("ProjectPullsTab", () => {
     expect(rows[2]).not.toContain("file");
   });
 
+  it("says what a review decided, and nothing while it waits", async () => {
+    const review = (state: "approved" | "changes" | "waiting", by: string[] = []) => ({
+      review: {
+        state,
+        approvedBy: state === "approved" ? by : [],
+        changesBy: state === "changes" ? by : [],
+        waitingOn: [],
+      },
+    });
+    mocks.read.mockResolvedValue(
+      listOf([
+        pull(42, { mine: true, ...review("approved", ["sam"]) }),
+        pull(38, { mine: true, ...review("changes", ["sam", "maria"]) }),
+        pull(33, review("waiting")),
+        pull(31, { isDraft: true, ...review("approved", ["sam"]) }),
+        pull(30),
+      ]),
+    );
+    await show();
+    const rows = [...container.querySelectorAll("section li")];
+    const verdict = (i: number) =>
+      [...rows[i].querySelectorAll("span")].find((s) => /^(Approved|Changes requested)$/.test(s.textContent!));
+    expect(rows[0].textContent).toContain("Checks passedApproved");
+    expect(verdict(0)?.title).toBe("Approved by sam");
+    expect(verdict(1)?.textContent).toBe("Changes requested");
+    expect(verdict(1)?.title).toBe("sam, maria asked for changes");
+    expect([2, 4].map(verdict)).toEqual([undefined, undefined]);
+    expect(rows[3].textContent).toContain("Draft");
+    expect(verdict(3)?.title).toBe("Approved by sam");
+  });
+
   it("shows one built on another under it, with the place of each", async () => {
     mocks.read.mockResolvedValue(
       listOf([

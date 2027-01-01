@@ -34,6 +34,8 @@ interface TabContextMenuProps {
   onFinishPause?: () => void;
   onFork: () => void;
   onForkCopy: () => void;
+  // "Tell me when it finishes", while a command runs in the tab.
+  tellWhen?: ReactNode;
   // "View", on an agent's tab whose conversation can be read.
   viewMenu?: ReactNode;
   // The Claude account submenu, on a Claude tab when there's more than one.
@@ -78,6 +80,7 @@ export function TabContextMenu({
   onFinishPause,
   onFork,
   onForkCopy,
+  tellWhen,
   viewMenu,
   accountMenu,
   continueMenu,
@@ -121,6 +124,7 @@ export function TabContextMenu({
         icon={pinned ? <PinOff size={12} /> : <Pin size={12} />}
         onClick={close(onTogglePin)}
       />
+      {tellWhen}
       {onMarkUnread && (
         <ContextMenuItem
           label="Mark as unread"

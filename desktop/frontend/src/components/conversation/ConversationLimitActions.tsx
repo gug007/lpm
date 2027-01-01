@@ -3,6 +3,7 @@ import { useLimitSwitchOffer } from "../../hooks/useLimitSwitchOffer";
 import { ChevronDownIcon } from "../icons";
 import { TabClaudeAccountList } from "../terminal/TabClaudeAccountList";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
+import { ConversationLimitAgents } from "./ConversationLimitAgents";
 import { ConversationLimitReset } from "./ConversationLimitReset";
 import { LINK_BUTTON, PILL_BUTTON, QUIET_BUTTON, useConversationScope, type AccountMove } from "./conversationScope";
 
@@ -18,10 +19,10 @@ interface ConversationLimitActionsProps {
 
 // Under a turn the account's plan limit stopped: carry the conversation on on
 // the account with the most room, or pick another, or let it go on by itself at
-// the reset. Trying again on the same account only fails again, so it's offered
-// only when no account has room.
+// the reset. With no account that has room, another agent can go on now, and
+// trying again on the same account, which only fails again, is offered.
 export function ConversationLimitActions({ accounts, instead, always, resetsAt }: ConversationLimitActionsProps) {
-  const { projectName, showTerminal } = useConversationScope();
+  const { projectName, showTerminal, continueIn } = useConversationScope();
   const offer = useLimitSwitchOffer(projectName, accounts.terminalId);
   const waitable = !!resetsAt && resetsAt > Date.now();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -34,8 +35,9 @@ export function ConversationLimitActions({ accounts, instead, always, resetsAt }
         </button>
       )}
       {resetsAt !== undefined && <ConversationLimitReset terminalId={accounts.terminalId} resetsAt={resetsAt} />}
+      {!offer && continueIn && <ConversationLimitAgents onPick={continueIn} />}
       {(!offer || always) && (
-        <button type="button" onClick={instead.run} className={offer || waitable ? QUIET_BUTTON : PILL_BUTTON}>
+        <button type="button" onClick={instead.run} className={offer || waitable || continueIn ? QUIET_BUTTON : PILL_BUTTON}>
           {instead.label}
         </button>
       )}

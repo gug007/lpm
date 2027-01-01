@@ -13,6 +13,7 @@ struct ActionAppScreen: View {
     var onSpawnedTerminal: ((TerminalInfo) -> Void)? = nil
 
     @State private var showsErrors = false
+    @State private var page = PreviewTextHandle()
 
     private var store: ActionPopupStore { model.actionPopups }
     private var state: ActionPopupState { store.state(project: project, action: action.name, view: .tab) }
@@ -25,7 +26,8 @@ struct ActionAppScreen: View {
 
     var body: some View {
         NavigationStack {
-            ActionPageContent(project: project, action: action, view: .tab, height: nil, title: title, onFixed: opened)
+            ActionPageContent(project: project, action: action, view: .tab, height: nil, title: title,
+                              find: page, onFixed: opened)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(.systemGroupedBackground))
                 .navigationTitle(title)
@@ -34,9 +36,16 @@ struct ActionAppScreen: View {
                     ToolbarItem(placement: .principal) {
                         ActionPageHeading(title: title, updatedAt: state.content?.updatedAt)
                     }
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .topBarLeading) {
                         ActionPageRefreshButton(state: state) {
                             store.reload(project: project, action: action.name, view: .tab)
+                        }
+                    }
+                    if page.attached {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button(action: page.find) { Image(systemName: "magnifyingglass") }
+                                .accessibilityLabel("Find on Page")
+                                .keyboardShortcut("f", modifiers: .command)
                         }
                     }
                     if state.content != nil, !state.errors.isEmpty {

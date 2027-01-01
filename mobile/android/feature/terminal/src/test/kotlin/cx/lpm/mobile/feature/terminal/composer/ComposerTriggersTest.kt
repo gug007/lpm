@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
 import cx.lpm.mobile.core.model.MentionPlace
+import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SlashCommand
 import org.junit.Assert.assertEquals
@@ -65,6 +66,25 @@ class ComposerTriggersTest {
         val app = mentionResults("app", entries, branches, services)
         assertEquals(listOf("app-redesign"), app.branches.map { it.name })
         assertEquals(emptyList<ServiceInfo>(), app.services)
+    }
+
+    @Test
+    fun `the word of a group finds all its rows, after those named so`() {
+        val running = listOf("web", "logship", "api").mapIndexed { i, name ->
+            ServiceInfo(name, paneIndex = i, running = true, cmd = "", port = 0)
+        }
+        fun logs(query: String) =
+            mentionResults(query, emptyList(), emptyList(), running).services.map { it.name }
+        assertEquals(listOf("logship", "web", "api"), logs("LOG"))
+        assertEquals(listOf("logship", "web", "api"), logs("logs"))
+        assertEquals(listOf("logship"), logs("l"))
+        val issue = RepoIssue(number = 42, title = "Cart badge", labels = emptyList())
+        val file = MentionEntry("src/a.kt", dir = false, changed = false)
+        val results =
+            mentionResults("issue", listOf(file), emptyList(), running, issues = listOf(issue))
+        assertEquals(listOf(issue), results.issues)
+        assertEquals(emptyList<ServiceInfo>(), results.services)
+        assertEquals(emptyList<MentionEntry>(), results.files)
     }
 
     @Test

@@ -13,6 +13,8 @@ const commands = vi.hoisted(() => ({
   VaultPickBackup: vi.fn(),
   VaultImportKey: vi.fn(),
   VaultBackedUpAt: vi.fn(),
+  LoadSettings: vi.fn(),
+  SaveSettings: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
@@ -20,6 +22,7 @@ vi.mock("../../../bridge/commands", () => commands);
 vi.mock("../../notifications/toast", () => ({ toast }));
 
 import type { ImportPreview } from "../../configImport";
+import { useSettingsStore } from "../../store/settings";
 import { BackupPane } from "./BackupPane";
 
 let container: HTMLDivElement;
@@ -47,6 +50,8 @@ const show = async () => {
 beforeEach(() => {
   commands.VaultBackedUpAt.mockResolvedValue(null);
   commands.VaultPickBackup.mockResolvedValue(FILE);
+  commands.LoadSettings.mockResolvedValue({});
+  useSettingsStore.setState({ exportIncludes: undefined });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -144,15 +149,34 @@ describe("the notes key's backup", () => {
 });
 
 describe("exporting and importing the config", () => {
-  it("says what an export leaves out before and after it", async () => {
+  const box = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')].find((b) => b.textContent === name)!;
+  const ticked = () =>
+    [...document.querySelectorAll('[role="checkbox"][aria-checked="true"]')].map((b) => b.textContent);
+  const leftOut = () => toast.success.mock.lastCall![1].description;
+
+  it("takes the folders and rewrites along at first, and says what it left out", async () => {
     commands.ExportConfig.mockResolvedValue("/Users/me/lpm-config.tar.gz");
     await show();
-    expect(text()).toContain("Leaves out notes, to-dos, agent memory");
+    expect(ticked()).toEqual(["Sidebar folders", "Refine with AI"]);
+    expect(text()).toContain("Leaves out notes and account sign-ins");
     await press("Export…");
-    expect(toast.success).toHaveBeenCalledWith(
-      "Exported to /Users/me/lpm-config.tar.gz",
-      expect.objectContaining({ description: expect.stringContaining("notes, to-dos, agent memory") }),
-    );
+    expect(commands.ExportConfig).toHaveBeenCalledWith({ folders: true, rewrites: true });
+    expect(toast.success.mock.lastCall![0]).toBe("Exported to /Users/me/lpm-config.tar.gz");
+    expect(leftOut()).toBe("It leaves out notes, to-dos, agent memory and account sign-ins.");
+  });
+
+  it("exports what is ticked, and remembers it", async () => {
+    commands.ExportConfig.mockResolvedValue("/Users/me/lpm-config.tar.gz");
+    await show();
+    for (const name of ["Refine with AI", "To-dos", "Agent memory"]) await act(async () => box(name).click());
+    await press("Export…");
+    expect(commands.ExportConfig).toHaveBeenCalledWith({ folders: true, todos: true, memory: true });
+    expect(leftOut()).toBe("It leaves out notes, Refine with AI rewrites and account sign-ins.");
+    expect(commands.SaveSettings.mock.lastCall![0]).toMatchObject({ exportIncludes: ["folders", "todos", "memory"] });
+    await act(async () => box("Refine with AI").click());
+    await press("Export…");
+    expect(leftOut()).toBe("It leaves out notes and account sign-ins.");
   });
 
   const PREVIEW: ImportPreview = {
@@ -164,6 +188,7 @@ describe("exporting and importing the config", () => {
       { id: "projects/docs", name: "docs", kind: "project", place: "~/docs", compared: "file" },
       { id: "templates/rails", name: "rails", kind: "template", compared: "same" },
     ],
+    adds: [],
     replaces: ["settings", "globalConfig", "instructions"],
   };
   const REPORT = {
@@ -207,6 +232,31 @@ describe("exporting and importing the config", () => {
     await press("Import");
     expect(commands.ImportConfig).toHaveBeenCalledWith(PREVIEW.path, ["projects/docs"]);
     expect(text()).toContain("Kept yours (1)");
+  });
+
+  it("lists what it adds to the folders, to-dos and memory there are", async () => {
+    commands.PreviewImport.mockResolvedValue({
+      ...PREVIEW,
+      fresh: [],
+      taken: [],
+      adds: [
+        { kind: "folders", count: 2, names: ["Work", "Clients"] },
+        { kind: "todos", count: 1, names: [] },
+        { kind: "memory", count: 34, names: ["shop", "docs"] },
+      ],
+    });
+    await show();
+    await press("Import…");
+    const rows = [...document.querySelectorAll('[aria-label="New"] li')].map((row) =>
+      [...row.children].map((part) => part.textContent),
+    );
+    expect(rows).toEqual([
+      ["Sidebar folders", "Work, Clients"],
+      ["To-dos", "1 to-do"],
+      ["Agent memory", "34 sessions · shop, docs"],
+    ]);
+    expect(document.querySelector('[aria-label="New"]')!.textContent).toMatch(/^New 3/);
+    expect(text()).not.toContain("There are no projects or templates in this file.");
   });
 
   it("replaces every one at once, or goes back to keeping them", async () => {

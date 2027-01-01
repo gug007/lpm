@@ -65,6 +65,7 @@ pub(crate) mod answer;
 mod answer_length;
 pub(crate) mod answer_video;
 mod ask_alert;
+pub(crate) mod ask_banner;
 mod asked;
 pub(crate) mod away;
 mod chat_model;
@@ -92,6 +93,8 @@ mod icon_count;
 mod issue_start;
 mod issues;
 mod job_pause;
+mod job_skip;
+mod mail_preview;
 mod last_turn;
 mod limit_ways;
 mod listener;
@@ -136,6 +139,7 @@ mod tab_share;
 pub(crate) mod tabs;
 mod talk;
 pub(crate) mod tell_when;
+mod todo_note;
 mod todo_result;
 mod todos;
 mod typed_answer;
@@ -247,6 +251,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_service_logs::WATCH_FEATURE,
     SERVICE_RESTART_FEATURE,
     crate::remote_answers::FEATURE,
+    crate::remote_answers::SESSION_FEATURE,
     conversation::FEATURE,
     conversation::IMAGES_FEATURE,
     conversation::AGENTS_FEATURE,
@@ -292,6 +297,9 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_seen::FEATURE,
     paused::FEATURE,
     job_pause::FEATURE,
+    job_skip::FEATURE,
+    mail_preview::FEATURE,
+    crate::jobs::skill::FEATURE,
     crate::remote_pins::FEATURE,
     crate::remote_history::FEATURE,
     crate::remote_history::SEARCH_FEATURE,
@@ -350,6 +358,8 @@ const PHONE_FEATURES: &[&str] = &[
     todos::RUN_IN_TAB_FEATURE,
     todos::RUN_OPEN_TAB_FEATURE,
     todo_result::FEATURE,
+    // `profiles` on `saveService`: the profiles the service starts with.
+    "serviceProfiles",
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
     crate::copy_scripts::PHONE_FEATURE,
@@ -360,6 +370,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::startcheck::SERVICE_FEATURE,
     crate::remote_notes::PIN_FEATURE,
     crate::remote_notes::SEARCH_OTHERS_FEATURE,
+    crate::remote_notes::MENTIONS_FEATURE,
     crate::remote_memory::SEARCH_FEATURE,
     crate::message_history_undo::PHONE_FEATURE,
     crate::message_history_folders::PHONE_FEATURE,
@@ -3089,6 +3100,7 @@ fn handle_msg(
             )?,
             Err(e) => send(ws, json!({ "t": "jobs", "ok": false, "error": e }))?,
         },
+        "mailPreview" => mail_preview::handle(app, out, &v),
         "jobHistory" => {
             let project = str_field("project").unwrap_or_default();
             let job_id = str_field("jobId").unwrap_or_default();
@@ -3186,6 +3198,7 @@ fn handle_msg(
         }
         "pauseJobs" => send(ws, job_pause::pause(app, &v))?,
         "resumeJobs" => send(ws, job_pause::resume(app))?,
+        "skipJobRun" => send(ws, job_skip::skip(app, &v))?,
         "setJobEnabled" => {
             let project = str_field("project").unwrap_or_default();
             let job_id = str_field("jobId").unwrap_or_default();
@@ -5133,6 +5146,7 @@ fn handle_msg(
             let content = str_field("content").unwrap_or_default();
             let (app, out) = (app.clone(), out.clone());
             std::thread::spawn(move || {
+                let _editing = crate::config_edit::editing();
                 let reply = save_config_reply(&app, &project, &layer, content);
                 let _ = out.try_send(reply.to_string());
             });
@@ -5169,6 +5183,11 @@ fn handle_msg(
             let key = str_field("key").unwrap_or_default();
             let payload = v.get("payload").cloned().unwrap_or_else(|| json!({}));
             let previous_key = str_field("previousKey");
+            let profiles = v.get("profiles").and_then(Value::as_array).map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect::<Vec<_>>()
+            });
             let (app, out) = (app.clone(), out.clone());
             std::thread::spawn(move || {
                 let r = crate::config_edit::save_service(
@@ -5176,6 +5195,7 @@ fn handle_msg(
                     &key,
                     &payload,
                     previous_key.as_deref(),
+                    profiles.as_deref(),
                 );
                 let reply = match &r {
                     Ok(()) => {
@@ -5337,7 +5357,7 @@ fn handle_msg(
         }
         "notesChats" | "notesCreateChat" | "notesRenameChat" | "notesPinChat"
         | "notesDeleteChat" | "notesMessages" | "notesAddMessage" | "notesEditMessage"
-        | "notesDeleteMessage" | "notesSearch" | "notesSearchOthers" | "notesAttachment" => {
+        | "notesDeleteMessage" | "notesSearch" | "notesSearchOthers" | "notesMentions" | "notesAttachment" => {
             crate::remote_notes::handle(app, out, t, &v)
         }
         "updateCheck" | "updateInstall" | "updateCancel" | "updateSchedule"
@@ -5375,6 +5395,13 @@ fn handle_msg(
         "startFromIssue" => issue_start::handle(hub, app, out, &v),
         "talkPlan" => talk::plan(out, app, &v),
         "talkRun" => send(ws, talk::run(hub, app, &v))?,
+        // Its pictures are read and written off the read loop.
+        "todoAdd" if v.get("pictures").is_some() => {
+            let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
+            std::thread::spawn(move || {
+                let _ = out.try_send(todos::handle(&hub, &app, "todoAdd", &v).to_string());
+            });
+        }
         "todos" | "todoAdd" | "todoUpdate" | "todoMove" | "todoRemove" | "todoRun" => {
             send(ws, todos::handle(hub, app, t, &v))?;
         }
@@ -5404,7 +5431,10 @@ fn handle_msg(
         "checkSshProject" => ssh_check::handle(out, &v),
         "answers" => {
             let id = str_field("id").unwrap_or_default();
-            let session = hub.agent_session(&id);
+            let session = match v.get("session") {
+                Some(past) => crate::remote_answers::AgentSession::from_value(past),
+                None => hub.agent_session(&id),
+            };
             crate::remote_answers::handle(out, &v, session)
         }
         // The conversation behind a terminal's Conversation view, kept in `watches`
@@ -5474,10 +5504,9 @@ fn handle_msg(
 }
 
 /// The composer AI actions the phone should surface: the user's enabled actions
-/// from ~/.lpm/composer-actions.json, or the seeded defaults when the file is
-/// absent (mirrors DEFAULT_COMPOSER_ACTIONS in composerActions.ts — the two
-/// everyday rewrites ship enabled). Each carries a stable id, icon, label, and
-/// instruction, matching the desktop store's JSON shape.
+/// from ~/.lpm/composer-actions.json, or the built-in ones while there is no such
+/// file. Each carries a stable id, icon, label, and instruction, matching the
+/// desktop store's JSON shape.
 fn composer_actions_enabled() -> Vec<Value> {
     let raw = crate::commands_real::load_composer_actions();
     let list = match &raw {
@@ -5485,10 +5514,8 @@ fn composer_actions_enabled() -> Vec<Value> {
         Value::Object(o) => o.get("actions").and_then(Value::as_array).cloned(),
         _ => None,
     };
-    let Some(list) = list else {
-        return default_composer_actions();
-    };
-    list.iter()
+    list.unwrap_or_else(crate::commands_real::default_composer_actions)
+        .iter()
         .filter(|a| a.get("enabled").and_then(Value::as_bool).unwrap_or(false))
         .filter_map(|a| {
             let id = a
@@ -5503,19 +5530,6 @@ fn composer_actions_enabled() -> Vec<Value> {
             }))
         })
         .collect()
-}
-
-/// The enabled seed actions when no composer-actions.json exists yet, verbatim
-/// from DEFAULT_COMPOSER_ACTIONS in composerActions.ts (the two everyday rewrites
-/// that ship enabled), so a fresh install still offers the same defaults desktop
-/// shows.
-fn default_composer_actions() -> Vec<Value> {
-    vec![
-        json!({ "id": "improve", "icon": "sparkles", "label": "Improve prompt",
-            "instruction": "Improve prompt" }),
-        json!({ "id": "concise", "icon": "minimize", "label": "Make concise",
-            "instruction": "Rewrite this to be as concise and direct as possible while preserving all meaning, intent, and every requirement or constraint. Cut filler and repetition but keep all specifics, file names, and acceptance criteria intact." }),
-    ]
 }
 
 /// Nudge a parallel transform run toward a distinct rewrite, mirroring
@@ -7338,7 +7352,7 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
             let mut o = serde_json::to_value(t).unwrap_or_else(|_| json!({}));
             let label = labels.get(&t.id).cloned().unwrap_or_else(|| t.id.clone());
             if let Some(m) = o.as_object_mut() {
-                m.insert("label".into(), json!(label));
+                m.insert("label".into(), json!(&label));
                 m.insert(
                     "pinned".into(),
                     json!(pinned.get(&t.id).copied().unwrap_or(false)),
@@ -7367,6 +7381,9 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
                 }
                 if let Some(action) = tab_actions.get(&t.id) {
                     m.insert("action".into(), json!(action));
+                }
+                if let Some(ran) = crate::termrun::listed(&t.id, &label) {
+                    m.insert("ran".into(), ran);
                 }
                 if let Some(stop) = stops.get(&t.id) {
                     m.insert("limitStop".into(), stop.clone());

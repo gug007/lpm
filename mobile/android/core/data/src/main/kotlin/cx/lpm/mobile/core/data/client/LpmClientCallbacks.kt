@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
+import cx.lpm.mobile.core.model.AutomationMail
 import cx.lpm.mobile.core.model.BackgroundRunSummary
 import cx.lpm.mobile.core.model.ChatSearchPage
 import cx.lpm.mobile.core.model.CiCheck
@@ -59,6 +60,7 @@ import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.MemorySession
 import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
+import cx.lpm.mobile.core.model.MentionNote
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.model.NoteSearchHit
@@ -208,6 +210,9 @@ abstract class LpmClientCallbacks {
     )? = null
     var onJobLiveOutput: (
         (project: String, jobId: String, live: AutomationLiveOutput?, error: String?) -> Unit
+    )? = null
+    var onMailPreview: (
+        (project: String, jobId: String, mail: AutomationMail?, error: String?) -> Unit
     )? = null
     var onAutomationsPause: ((error: String?) -> Unit)? = null
     var onAutomationMutation: ((project: String, jobId: String, error: String?) -> Unit)? = null
@@ -637,6 +642,7 @@ abstract class LpmClientCallbacks {
     var onNotesSearch: (
         (project: String, query: String, hits: List<NoteSearchHit>, error: String?) -> Unit
     )? = null
+    var onNotesMentions: ((reqId: String, notes: List<MentionNote>?) -> Unit)? = null
     var onNotesSearchOthers: (
         (project: String, query: String, hits: List<NoteSearchHit>) -> Unit
     )? = null

@@ -19,12 +19,20 @@ struct TabRow: View {
         Button(action: onOpen) {
             HStack(spacing: 8) {
                 EmojiLabel(emoji: term.emoji, label: term.name, markSide: markSide) { name in
-                    HStack(spacing: 4) {
-                        if let fork = term.fork { ForkNumber(n: fork) }
-                        Text(name)
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            if let fork = term.fork { ForkNumber(n: fork) }
+                            Text(name)
+                                .lineLimit(1)
+                        }
+                        .agentTone(agent)
+                        if let command, !command.line.isEmpty {
+                            Text(command.line)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                     }
-                    .agentTone(agent)
                 }
                 if let agent, !agent.shared.isEmpty {
                     Text("+\(agent.shared.count)")
@@ -55,6 +63,9 @@ struct TabRow: View {
                 if let agent {
                     AgentStatusTrail(agent: agent)
                         .font(.subheadline)
+                } else if let command {
+                    TabCommandTrail(command: command)
+                        .font(.subheadline)
                 }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -68,11 +79,18 @@ struct TabRow: View {
         .accessibilityLabel(accessibilityText)
     }
 
+    /// What its shell runs or last ran, where no agent has a state to show.
+    private var command: TabCommand? { agent == nil ? term.ran : nil }
+
     private var accessibilityText: String {
         let shared = share.map { $0.waiting.isEmpty ? "shared" : "shared, \($0.waiting.count) waiting" }
-        guard let agent else { return [term.label, shared].compactMap { $0 }.joined(separator: ", ") }
+        let now = Int(Date().timeIntervalSince1970 * 1000)
+        guard let agent else {
+            let line = command.flatMap { $0.line.isEmpty ? nil : $0.line }
+            return [term.label, shared, line, command?.reading(now: now)].compactMap { $0 }.joined(separator: ", ")
+        }
         return [term.label, shared, agent.stateLabel,
-                agent.reading(now: Int(Date().timeIntervalSince1970 * 1000)),
+                agent.reading(now: now),
                 term.closesWhenDone ? "closes when done" : nil]
             .compactMap { $0 }
             .joined(separator: ", ")

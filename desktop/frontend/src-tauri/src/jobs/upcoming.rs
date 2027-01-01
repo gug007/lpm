@@ -13,7 +13,7 @@ pub(super) fn next_run(
     pause: Option<pause::Pause>,
 ) -> Option<i64> {
     let seed = job_seed(project, &job.id);
-    let mut from = st.counts_from(&anchor::name_of(&job.schedule), now);
+    let mut from = st.runs_from(&job.schedule, now);
     if let Some(pause) = pause {
         from = pause.counts_from(&job.schedule, from, now, seed);
         if pause.holds(now) {
@@ -34,6 +34,8 @@ pub(super) fn next_run_at(
     seed: u64,
     on: bool,
 ) -> Option<i64> {
+    // A run left out can be one still to come.
+    let now = now.max(last_run);
     let owed = match schedule {
         Schedule::Calendar(spec) => most_recent_fire_point(spec, now as i64, seed),
         Schedule::Cron(spec) => spec.last_at_or_before(now as i64),

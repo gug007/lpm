@@ -10,6 +10,13 @@ func todoAge(_ millis: Double, now: Date = Date()) -> String {
     return "\(secs / (7 * 86_400))w"
 }
 
+/// How long ago one was done. Past a week the days themselves, as "1w" hides which
+/// of two weeks it was.
+func todoDoneAge(_ millis: Double, now: Date = Date()) -> String {
+    let days = Int((now.timeIntervalSince1970 - millis / 1000) / 86_400)
+    return days < 7 ? todoAge(millis, now: now) : "\(days)d"
+}
+
 /// One to-do in the list: its box, its title, its project, how it stands, and
 /// Run while it waits in a project.
 struct TodoRowView: View {
@@ -119,7 +126,7 @@ struct TodoRowView: View {
         switch todo.status {
         case .review: "\(agentLabel(todo.agent)) \(todo.ended.said)"
         case .running: asks ? "\(agentLabel(todo.agent)) needs you" : "\(agentLabel(todo.agent)) · \(todoAge(todo.runAt))"
-        case .done: todoAge(todo.doneAt)
+        case .done: todoDoneAge(todo.doneAt)
         case .todo: todo.waitingTab == nil ? todoAge(todo.createdAt) : "Waiting in a tab"
         }
     }

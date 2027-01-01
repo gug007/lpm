@@ -51,6 +51,18 @@ class TerminalWebControllerTest {
     }
 
     @Test
+    fun keepsTheLastCommandThePageNamesUntilThePageIsLost() {
+        send("ready", "{}")
+        send("lastCommand", JsonPrimitive("git status"))
+        assertEquals("git status", controller.lastCommand)
+        send("lastCommand", JsonPrimitive(""))
+        assertEquals("", controller.lastCommand)
+        send("lastCommand", JsonPrimitive("npm test"))
+        controller.pageLost()
+        assertEquals("", controller.lastCommand)
+    }
+
+    @Test
     fun findAsksThePageAndKeepsWhatItReports() {
         send("ready", "{}")
         surface.scripts.clear()

@@ -46,6 +46,33 @@ fn words_about_a_retry_are_not_one() {
 }
 
 #[test]
+fn a_conversation_summed_up_is_said() {
+    let line = "✻ Compacting conversation… (25m 4s · ↓ 18.4k tokens)";
+    let compact = json!({"kind": "compact"});
+    assert_eq!(
+        reads(&["⏺ 26 of 41 are done.", "", line, ""], &[MODE]),
+        compact
+    );
+    let todos = [
+        line,
+        "  ⎿  ☒ a",
+        "     ☐ b",
+        "     ☐ c",
+        "     ☐ d",
+        "     ☐ e",
+    ];
+    assert_eq!(reads(&todos, &[MODE]), compact);
+    for said in [
+        "⏺ Compacting conversation… is what it says.",
+        "❯ Compacting conversation… why?",
+        "  ⎿  ✻ Compacting conversation…",
+    ] {
+        assert!(reads(&[said], &[MODE]).is_null(), "{said}");
+    }
+    assert!(read(&[line.to_string()]).is_none());
+}
+
+#[test]
 fn a_limit_claude_waits_out_says_when_it_goes_on() {
     let reached = "  ⚠ Usage limit reached · limit resets 4am";
     let below = |line: &str| reads(&["∷ Usage limit reached"], &[reached, line, MODE]);

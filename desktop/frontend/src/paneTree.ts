@@ -27,6 +27,9 @@ export interface TabFork {
   n?: number;
   /** The conversation the number counts for. */
   root?: string;
+  /** What was first asked in it, which it's named after: in which session, and
+   *  what its agent called the conversation then. */
+  asked?: { title: string; session: string; over?: string };
 }
 
 const FORK_SUFFIX = " · fork";

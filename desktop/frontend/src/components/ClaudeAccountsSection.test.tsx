@@ -45,7 +45,7 @@ afterEach(() => {
   host.remove();
 });
 
-async function signIns(over: Partial<ClaudeAccountsSource>): Promise<string[]> {
+async function show(over: Partial<ClaudeAccountsSource>): Promise<void> {
   const target = { machine: LOCAL_MACHINE, settings: {}, update: vi.fn() } as unknown as SettingsTarget;
   await act(async () =>
     root.render(
@@ -54,23 +54,32 @@ async function signIns(over: Partial<ClaudeAccountsSource>): Promise<string[]> {
       </SettingsTargetContext.Provider>,
     ),
   );
-  return [...document.querySelectorAll("button")]
-    .map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim() ?? "")
-    .filter((label) => label.startsWith("Sign in"));
 }
 
-it("offers a new sign-in on every account", async () => {
-  expect(await signIns({ replacesLogins: true })).toEqual([
-    "Sign in again to Main login",
-    "Sign in again to side",
-    "Sign in again to work",
-    "Sign in again to copy",
-    "Sign in",
-  ]);
+const named = (label: string) =>
+  [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === label);
+
+// The accounts whose ⋯ menu starts with Sign in again.
+async function signInAgain(): Promise<string[]> {
+  const found: string[] = [];
+  for (const name of ["Main login", "side", "work", "copy", "out"]) {
+    if (!named(`More for ${name}`)) continue;
+    await click(`More for ${name}`);
+    if (document.querySelector("[data-context-menu] button")?.textContent === "Sign in again") found.push(name);
+    await click(`More for ${name}`);
+  }
+  return found;
+}
+
+it("offers a new sign-in in every signed-in account's menu, and a button on a signed-out one", async () => {
+  await show({ replacesLogins: true });
+  expect(await signInAgain()).toEqual(["Main login", "side", "work", "copy"]);
+  expect(buttons().filter((b) => b === "Sign in")).toHaveLength(1);
 });
 
 it("leaves out the ones a computer on an older lpm couldn't confirm", async () => {
-  expect(await signIns({})).toEqual(["Sign in again to work", "Sign in again to copy", "Sign in"]);
+  await show({});
+  expect(await signInAgain()).toEqual(["work", "copy"]);
 });
 
 const click = (label: string) =>
@@ -97,7 +106,7 @@ async function typeName(name: string) {
 
 it("names the main login, keeps its tag, and can't remove it", async () => {
   const updatePool = vi.fn(() => Promise.resolve());
-  await signIns({ pool: poolNamed(""), updatePool });
+  await show({ pool: poolNamed(""), updatePool });
   await click("More for Main login");
   expect(buttons()).toContain("Rename");
   expect(buttons()).not.toContain("Remove…");
@@ -105,7 +114,7 @@ it("names the main login, keeps its tag, and can't remove it", async () => {
   await typeName(" Personal ");
   expect(updatePool).toHaveBeenCalledWith({ mainLabel: "Personal" });
 
-  await signIns({ pool: poolNamed("Personal"), updatePool });
+  await show({ pool: poolNamed("Personal"), updatePool });
   const row = document.querySelector('[aria-label="More for Personal"]')!.parentElement!;
   expect(row.textContent).toContain("Personal");
   expect(row.textContent).toContain("Main login");
@@ -116,7 +125,7 @@ it("names the main login, keeps its tag, and can't remove it", async () => {
 });
 
 it("has no name to change on a computer whose lpm doesn't keep one", async () => {
-  await signIns({ pool: poolNamed(undefined) });
+  await show({ pool: poolNamed(undefined) });
   expect(document.querySelector('[aria-label="More for Main login"]')).toBeNull();
   expect(document.querySelector('[aria-label="More for work"]')).not.toBeNull();
 });
@@ -125,17 +134,20 @@ it("shows how accounts take turns only while switching is on, in the order it ha
   const askConsent = vi.fn();
   const pool = (enabled: boolean) =>
     ({ ...poolNamed(""), enabled, consented: true, mode: "auto", main: ["work", "default"], maxMembers: 3 }) as ClaudePool;
-  await signIns({ pool: pool(false), askConsent });
+  await show({ pool: pool(false), askConsent });
   expect(document.body.textContent).toContain("Turn it on to choose the order.");
   expect(document.body.textContent).not.toContain("Before switching");
-  expect(document.body.textContent).not.toContain("Turn order");
+  expect(document.querySelector('[aria-label^="Reorder "]')).toBeNull();
   await click("Switch accounts automatically");
   expect(askConsent).toHaveBeenCalledWith({ patch: { enabled: true } });
 
-  await signIns({ pool: pool(true), askConsent });
+  await show({ pool: pool(true), askConsent });
   expect(document.body.textContent).toContain("Before switching");
   const turns = [...document.querySelectorAll('[aria-label$=" takes turns"]')].map((b) => b.getAttribute("aria-label"));
-  expect(turns.slice(0, 2)).toEqual(["work takes turns", "Main login takes turns"]);
+  expect(turns).toEqual(["work takes turns", "Main login takes turns", "side takes turns", "copy takes turns"]);
+  expect(document.querySelectorAll('[aria-label^="Reorder "]')).toHaveLength(2);
+  expect(document.querySelectorAll('[aria-label="More for work"]')).toHaveLength(1);
+  expect(document.body.textContent).toContain("New sessions take turns from the top.");
 });
 
 it("opens an account's projects from its row, on the computer shown", async () => {
@@ -146,7 +158,7 @@ it("opens an account's projects from its row, on the computer shown", async () =
       { name: "here", claudeAccount: "work" },
     ] as ProjectInfo[],
   });
-  await signIns({});
+  await show({});
   expect(document.querySelector('[aria-label^="Projects that always use Main login"]')).toBeNull();
   expect(document.querySelector('[aria-label^="Projects that always use side"]')?.textContent).toBe("No projects yet");
   await click("Projects that always use work: 1");
@@ -164,7 +176,7 @@ async function removeWork(conversations: number | null) {
       { name: "here", claudeAccount: "work" },
     ] as ProjectInfo[],
   });
-  await signIns({ remove, conversations: () => Promise.resolve(conversations) });
+  await show({ remove, conversations: () => Promise.resolve(conversations) });
   await click("More for work");
   await click("Remove…");
   return remove;
@@ -209,7 +221,7 @@ it("says they go with the account on a computer that can't move them", async () 
 });
 
 it("has the Add… row the settings search opens, also before any account is added", async () => {
-  await signIns({ accounts: [] });
+  await show({ accounts: [] });
   const row = document.querySelector('[data-settings-row="ai.addClaudeAccount"]');
   expect(row?.querySelector("button")?.textContent).toBe("Add…");
 });

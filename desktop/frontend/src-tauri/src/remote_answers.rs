@@ -1,7 +1,7 @@
 // Phone-side copy of an agent's answers: the `answers` verb behind the copy key
 // on the phone's terminal screen.
 //
-// The phone names a terminal, never a conversation. The Mac maps it to the agent
+// The phone names a terminal, or a past session its Resume Session sheet lists. The Mac maps a terminal to the agent
 // session the desktop's tab tree reported for it, then reads that session's
 // transcript exactly as the desktop's copy pill does, so the clipboard gets the
 // original markdown. Transcripts reach tens of megabytes, so the read runs on a
@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 
 pub const FEATURE: &str = "agentAnswers";
+/// `answers` of a past session the phone lists, in place of a terminal's.
+pub const SESSION_FEATURE: &str = "sessionAnswers";
 
 /// The desktop's pick-list length.
 const MAX_ANSWERS: usize = 20;

@@ -18,13 +18,18 @@ import {
 
 const commandMocks = vi.hoisted(() => ({
   AgentSessionTitle: vi.fn(),
+  AgentForkTitle: vi.fn(),
 }));
 
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {}, EventsEmit: () => {} }));
 vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("../../../bridge/commands", () => ({
   AgentSessionTitle: commandMocks.AgentSessionTitle,
+  AgentForkTitle: commandMocks.AgentForkTitle,
 }));
 
+import { useAppStore } from "../../store/app";
+import type { ProjectInfo } from "../../types";
 import {
   sessionTitlePollKey,
   titleLookupsEnabled,
@@ -325,6 +330,36 @@ describe("useAgentSessionTitles", () => {
     expect(commandMocks.AgentSessionTitle).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(commandMocks.AgentSessionTitle).toHaveBeenCalledTimes(2);
+  });
+
+  it("names a fork as soon as its agent is asked something", async () => {
+    commandMocks.AgentSessionTitle.mockResolvedValue("Shared");
+    commandMocks.AgentForkTitle.mockResolvedValue(null);
+    const at = { provider: "claude" as const, sessionId: "s" };
+    const tree = makePaneLeaf("pane", [
+      makeTerminal("term-1", "Claude", {
+        agentSession: at,
+        sessionTitle: "Shared",
+        sessionTitleId: "s",
+        sessionTitleSource: "vendor",
+        forkOf: { label: "Shared", at: 1, n: 1 },
+      }),
+    ]);
+    const treeRef = { current: tree as PaneNode | null };
+    const applyTree = vi.fn((next: PaneNode | null) => {
+      treeRef.current = next;
+    });
+    await renderHarness({ tree, treeRef, applyTree });
+    expect(commandMocks.AgentForkTitle).not.toHaveBeenCalled();
+
+    commandMocks.AgentForkTitle.mockResolvedValue("Use shorter examples");
+    const statusEntries = [{ key: "claude_code_s", value: "Running", priority: 0, timestamp: 2, paneID: "term-1" }];
+    await act(async () => useAppStore.setState({ projects: [{ name: "project", statusEntries } as unknown as ProjectInfo] }));
+    await flush();
+    await flush();
+    const [named] = (applyTree.mock.lastCall![0] as ReturnType<typeof claudeTree>).tabs;
+    expect(named).toMatchObject({ sessionTitle: "Use shorter examples", forkOf: { asked: { session: "s", over: "Shared" } } });
+    useAppStore.setState({ projects: [] });
   });
 
   it("stops retrying a repeatedly failing unsupported lookup", async () => {

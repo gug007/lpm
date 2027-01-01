@@ -126,7 +126,7 @@ pub(crate) fn verb_line(verb: &str, project: &str, job_id: &str, rest: &str) -> 
     line
 }
 
-fn place(projects: &[String]) -> String {
+pub(crate) fn place(projects: &[String]) -> String {
     match projects {
         [only] if only.is_empty() => "with no project".into(),
         _ => format!("in {}", projects.join(", ")),
@@ -143,7 +143,7 @@ fn project_value(project: &str) -> Value {
 
 /// The JSON keys naming where a verb acted: `project`, or with --global
 /// `global` and `projects` (empty for an automation with no project).
-fn scope(target: &Target, projects: &[String]) -> Value {
+pub(crate) fn scope(target: &Target, projects: &[String]) -> Value {
     if target.global {
         let named: Vec<&String> = projects.iter().filter(|p| !p.is_empty()).collect();
         json!({ "global": true, "projects": named, "automation": target.job_id })

@@ -119,10 +119,12 @@ extension AppModel {
         }
     }
 
-    /// Says that `copy` has to be set up first, when it does.
-    func heldBySetup(_ copy: String) -> Bool {
-        guard let project = projects.first(where: { $0.name == copy }), project.startWaits else { return false }
-        notice = "\(project.label) is still being set up. Start it once that's done."
+    /// Says why `name` can't start yet, when it can't: its folder is gone, or it's a
+    /// copy that has to be set up first.
+    func startHeld(_ name: String) -> Bool {
+        guard let project = projects.first(where: { $0.name == name }), project.startWaits else { return false }
+        notice = project.folderGone.map(FolderGone.text)
+            ?? "\(project.label) is still being set up. Start it once that's done."
         return true
     }
 }

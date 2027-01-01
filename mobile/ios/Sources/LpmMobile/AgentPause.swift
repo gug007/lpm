@@ -17,6 +17,12 @@ struct AgentPause: Equatable {
 
     /// "1 shell", "2 shells" — the words Claude's own screen uses.
     var shellsLabel: String { shells.count == 1 ? "1 shell" : "\(shells.count) shells" }
+
+    /// "and 2 more": the shells beside the one a chat names.
+    var shellsMore: String? { shells.count > 1 ? "and \(shells.count - 1) more" : nil }
+
+    /// That nobody has to start it again.
+    var wakesLabel: String { "Goes on by itself when \(shells.count == 1 ? "it" : "one") ends" }
 }
 
 extension StatusEntry {

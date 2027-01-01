@@ -49,11 +49,11 @@ fn used_last(a: &Activity) -> Option<&str> {
 }
 
 /// Chime and post a banner for a status transition, wherever the person is. A
-/// banner that may quote the session's answer is told from a thread of its own:
-/// reading that answer waits on the transcript, and the caller is answering
-/// the hook that reported the finish.
+/// banner that says more than the status is told from a thread of its own: reading
+/// what waits on the transcript or the screen, and the caller is answering the
+/// hook that reported the change.
 pub fn announce(app: &AppHandle, project: &str, entry: &StatusEntry) {
-    if !crate::statusbanner::reads_transcript(entry) {
+    if !crate::statusbanner::takes_reading(entry) {
         return tell(app, project, entry);
     }
     let (app, project, entry) = (app.clone(), project.to_string(), entry.clone());
@@ -68,7 +68,7 @@ fn tell(app: &AppHandle, project: &str, entry: &StatusEntry) {
     let told = OnceCell::new();
     let news = || {
         told.get_or_init(|| StatusSound {
-            answer: crate::statusbanner::detail_line(project, entry),
+            answer: crate::statusbanner::detail_line(app, project, entry),
             ..StatusSound::of(app, project, entry)
         })
         .clone()

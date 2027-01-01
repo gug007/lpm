@@ -676,6 +676,11 @@ at(63300, 'pauseJobs'); at(63400, 'jobs')
 at(63500, 'resumeJobs'); at(63600, 'jobs')
 at(63700, 'pauseJobs', until=1792089000 + 3600); at(63800, 'jobs')
 at(63900, 'pauseJobs', until=1792089000 + 70); at(64000, 'jobs'); at(72000, 'jobs')
+# one run left out, asked for twice, then put back
+at(72100, 'skipJobRun', project='storefront', jobId='shared'); at(72200, 'jobs')
+at(72300, 'skipJobRun', project='blog', jobId='shared', skip=True); at(72400, 'jobs')
+at(72500, 'skipJobRun', project='blog', jobId='shared', skip=False); at(72600, 'jobs')
+at(72700, 'mailPreview', project='blog', jobId='shared')
 at(73000, 'limits')
 
 at(66000, 'uploadBegin', id='demo-storefront-1', name='clip.mov', size=5, reqId='u1')
@@ -1363,6 +1368,7 @@ at(125600, 'continueJobRun', project='blog', jobId='shared', at=0); at(125700, '
 # its original's notebook, and a chat without a name takes its first note's words
 at(126100, 'notesSearchOthers', project='storefront', query='bug'); at(126100, 'notesSearchOthers', project='storefront-4', query='the', limit=3)
 at(126100, 'notesSearchOthers', project='storefront', query=' ')
+at(126100, 'notesMentions', project='storefront', query='', limit=20, reqId='nm1'); at(126100, 'notesMentions', project='storefront', query='the', limit=2, reqId='nm2')
 at(126200, 'notesChats', project='storefront-4'); at(126200, 'notesSearch', project='storefront-4', query='accordion')
 at(126300, 'notesCreateChat', project='storefront-4', title='New chat')
 at(127000, 'notesAddMessage', project='storefront-4', chatId='chat-83', text='\n Ask the bank about the refund limits before Monday\nand write it down')

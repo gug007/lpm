@@ -23,6 +23,7 @@ import { Modals } from "./project-detail/Modals";
 import { ProfileContextMenu } from "./project-detail/ProfileContextMenu";
 import { ProfileForm } from "./project-detail/ProfileForm";
 import { DeleteServiceDialog } from "./project-detail/DeleteServiceDialog";
+import { OptionMenus } from "./project-detail/OptionMenus";
 import { ServiceContextMenu } from "./project-detail/ServiceContextMenu";
 import { ServiceForm } from "./project-detail/ServiceForm";
 import { ResumeSessionModal } from "./project-detail/ResumeSessionModal";
@@ -36,6 +37,7 @@ import { TerminalPane } from "./project-detail/TerminalPane";
 import { ZoneMenus, type ZoneMenuState } from "./project-detail/ZoneMenus";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { deleteAction } from "../actionConfig";
+import { deletedNotice } from "../deletedNotice";
 import { nextActionPosition } from "../actionsLayoutModel";
 import { deleteProfile } from "../profileConfig";
 import { removeService } from "../serviceRemoval";
@@ -51,6 +53,7 @@ import { useEntityEditor } from "../hooks/useEntityEditor";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { useActionShortcuts } from "../hooks/useActionShortcuts";
 import { useOutsideClick } from "../hooks/useOutsideClick";
+import { useOptionMenuState } from "../hooks/useOptionMenu";
 import { useOverflowWrap } from "../hooks/useOverflowWrap";
 import { usePaneStatus } from "../hooks/usePaneStatus";
 import { PageRunContext } from "../popup/pageRun";
@@ -64,9 +67,9 @@ import { getSettings } from "../store/settings";
 import { openListKey } from "../store/zoneLayers";
 import { placeNewActionLast } from "../store/placeNewAction";
 import {
-  countPersistedTabs,
-  getProjectTerminals,
+  countSavedTerminals,
 } from "../terminals";
+import { terminalsStillSaved } from "../folderBack";
 import { countPageTabs } from "../pageTabs";
 import { spawnPrompt } from "../spawnPrompt";
 import { reportOpenedTab, type OpenedTab } from "../tabClose/openedTab";
@@ -87,9 +90,10 @@ import {
   type ServiceInfo,
   type ZoneInfo,
 } from "../types";
-import { projectStartProfile } from "../projectStartProfile";
+import { projectStartProfile, runProfile } from "../projectStartProfile";
 import { SyncedBar } from "./SyncedBar";
 import { CopySetupBar } from "./project-detail/CopySetupBar";
+import { FolderGoneBar } from "./project-detail/FolderGoneBar";
 import { RepoConfigErrorBar } from "./project-detail/RepoConfigErrorBar";
 import { HeldCommandsBar } from "./project-detail/HeldCommandsBar";
 import { RepoSetupBar } from "./project-detail/RepoSetupBar";
@@ -98,6 +102,7 @@ import { placeholderService } from "../placeholderService";
 import { StartCheckBar } from "./project-detail/StartCheckBar";
 import { StartInstallsBar } from "./project-detail/StartInstallsBar";
 import { CloseColumnButton } from "./project-detail/CloseColumnButton";
+import { useFolderGone } from "../hooks/useFolderGone";
 import { useFollowState } from "../hooks/useFollowState";
 import { peerSlugOf } from "../peer/markers";
 import { isWindows } from "../platform";
@@ -153,10 +158,13 @@ export function ProjectDetail({
   const [actionMenu, setActionMenu] = useState<{ x: number; y: number; action: ActionInfo } | null>(null);
   const [zoneMenu, setZoneMenu] = useState<ZoneMenuState | null>(null);
   const rowMenu = useRowMenu();
+  const optionMenu = useOptionMenuState();
   const [actionToDelete, setActionToDelete] = useState<ActionInfo | null>(null);
   const [deletingAction, setDeletingAction] = useState(false);
   const profileMenuRef = useOutsideClick<HTMLDivElement>(
-    () => setShowProfileMenu(false),
+    (e) => {
+      if (!(e.target as Element | null)?.closest?.("[data-service-menu]")) setShowProfileMenu(false);
+    },
     showProfileMenu,
   );
 
@@ -177,10 +185,9 @@ export function ProjectDetail({
   // How the config page was opened from the broken .lpm.yml's bar.
   const [repoFix, setRepoFix] = useState<"line" | "fix">();
 
-  const [terminalCount, setTerminalCount] = useState(() => {
-    const saved = getProjectTerminals(project.name);
-    return (countPersistedTabs(saved.panes) || (saved.terminals?.length ?? 0)) + countPageTabs(project.name);
-  });
+  const [terminalCount, setTerminalCount] = useState(
+    () => countSavedTerminals(project.name) + countPageTabs(project.name),
+  );
 
   const terminalRef = useRef<TerminalViewHandle>(null);
 
@@ -424,7 +431,7 @@ export function ProjectDetail({
       void terminalRef.current?.openAutomationsTab();
     } else if (view === "changes") {
       switchDetailView("terminal");
-      void terminalRef.current?.openChangesTab();
+      void terminalRef.current?.openFilesTab({ kind: "changes" });
     } else if (view === "pulls") {
       switchDetailView("terminal");
       void terminalRef.current?.openPullsTab();
@@ -754,8 +761,8 @@ export function ProjectDetail({
     if (!actionToDelete) return;
     setDeletingAction(true);
     try {
-      await deleteAction(project.name, actionToDelete.name, actionToDelete.repoWaits);
-      toast.success(`Deleted ${actionToDelete.label || actionToDelete.name}`);
+      const restore = await deleteAction(project.name, actionToDelete.name, actionToDelete.repoWaits);
+      deletedNotice(actionToDelete.label || actionToDelete.name, restore);
       setActionToDelete(null);
       onRefresh();
     } catch (err) {
@@ -764,6 +771,15 @@ export function ProjectDetail({
       setDeletingAction(false);
     }
   };
+
+  const folderGone = useFolderGone(project, visible);
+  // Tabs saved while the folder was gone couldn't open; they do once it's back.
+  const [restores, setRestores] = useState(0);
+  const wasGone = useRef(folderGone);
+  useEffect(() => {
+    if (wasGone.current && !folderGone && terminalsStillSaved(project)) setRestores((n) => n + 1);
+    wasGone.current = folderGone;
+  }, [folderGone, project]);
 
   const hasZones = actionsModel.headerItems.some((item) => item.kind === "zone");
   const actionsSnapshot = { actions: project.actions ?? [], zones: project.zones ?? [], layout: actionsLayout };
@@ -774,6 +790,7 @@ export function ProjectDetail({
       wrapped={actionsWrapped}
       alignTop={hasZones}
       projectName={project.name}
+      off={folderGone}
       onRun={handleRunAction}
       onContextMenu={handleActionContextMenu}
       onZoneContextMenu={handleZoneContextMenu}
@@ -861,6 +878,7 @@ export function ProjectDetail({
         renderOverlay={renderActionOverlay}
         onDragActiveChange={handleActionsDragActive}
         openListOf={openListOf}
+        optionMenu={optionMenu.host}
       >
         <div className="flex h-full flex-col">
           <Header
@@ -889,6 +907,14 @@ export function ProjectDetail({
             alignTop={hasZones}
             onRowContextMenu={rowMenu.onHeaderContextMenu}
           />
+
+          {folderGone && (
+            <FolderGoneBar
+              project={project}
+              label={displayName}
+              host={projectPeerSlug && machineName ? { slug: projectPeerSlug, alias: machineName } : undefined}
+            />
+          )}
 
           {follow && (
             <SyncedBar follow={follow} macName={peerAlias(peerState.peers, follow.slug)} />
@@ -926,6 +952,7 @@ export function ProjectDetail({
           />
 
           <TerminalPane
+            key={restores}
             active={detailView === "terminal"}
             visible={visible}
             keysActive={focused}
@@ -943,6 +970,7 @@ export function ProjectDetail({
             projectName={project.name}
             projectLabel={displayName}
             projectRoot={project.root}
+            off={folderGone}
             services={project.running ? project.services : EMPTY_SERVICES}
             terminalTheme={terminalTheme}
             fontSize={fontSize}
@@ -1069,12 +1097,22 @@ export function ProjectDetail({
             onNewAction={setNewActionAt}
           />
 
+          <OptionMenus
+            menu={optionMenu.menu}
+            onClose={optionMenu.close}
+            project={project}
+            layout={actionsLayout}
+            onStructural={handleStructural}
+            onEdit={setEditingAction}
+            onChanged={onRefresh}
+          />
+
           <ConfirmDialog
             open={actionToDelete !== null}
             title="Delete action?"
             body={
               <>
-                Remove <span className="font-medium text-[var(--text-primary)]">{actionToDelete?.label || actionToDelete?.name}</span> from this project's config. This cannot be undone.
+                Remove <span className="font-medium text-[var(--text-primary)]">{actionToDelete?.label || actionToDelete?.name}</span> from this project's config.
               </>
             }
             confirmLabel="Delete"
@@ -1089,6 +1127,7 @@ export function ProjectDetail({
             projectName={project.name}
             services={project.allServices}
             profiles={project.profiles}
+            startProfile={runProfile(project)}
             editing={serviceEditor.editing}
             replaces={placeholder?.name}
             onClose={serviceEditor.closeForm}
@@ -1109,6 +1148,9 @@ export function ProjectDetail({
             <ServiceContextMenu
               x={serviceEditor.contextMenu.x}
               y={serviceEditor.contextMenu.y}
+              project={project}
+              service={serviceEditor.contextMenu.entity.name}
+              onLeave={() => setShowProfileMenu(false)}
               onEdit={serviceEditor.editFromContextMenu}
               onDelete={serviceEditor.deleteFromContextMenu}
               onClose={serviceEditor.closeContextMenu}

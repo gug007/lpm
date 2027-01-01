@@ -98,3 +98,24 @@ it("doesn't follow a link its menu was asked for on", () => {
   openTerminalLink(new MouseEvent("mouseup", { button: 0 }), url);
   expect(h.browser).toHaveBeenCalledWith(url);
 });
+
+it("offers the last command's output above the whole console, and only where there is one", () => {
+  show(null);
+  expect(rows()).not.toContainEqual(expect.stringContaining("Copy last output"));
+  act(() =>
+    root.render(
+      <ConsoleContextMenu
+        x={0}
+        y={0}
+        term={term}
+        serialize={null}
+        canPaste={false}
+        lastCommand="git status"
+        onClear={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    ),
+  );
+  expect(rows().slice(-3)).toEqual(["Copy last outputgit status", "Copy console", "Save as..."]);
+  expect([...document.querySelectorAll("button")].at(-3)!.title).toBe("git status");
+});

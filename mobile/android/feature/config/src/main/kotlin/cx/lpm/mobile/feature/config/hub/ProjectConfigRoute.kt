@@ -47,6 +47,7 @@ fun ProjectConfigRoute(
         },
         onDeleteProfile = viewModel::deleteProfile,
         onDeleteAction = viewModel::deleteAction,
+        onUndoDelete = { viewModel.undoDelete() },
         modifier = modifier
     )
     removing?.let { removal ->

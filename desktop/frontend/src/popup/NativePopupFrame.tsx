@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  FindInBrowser,
   PopupViewClose,
   PopupViewOpen,
   PopupViewPlace,
@@ -40,6 +41,7 @@ export function NativePopupFrame({
   tabId,
   name,
   onErrorsId,
+  onFinder,
   onFailure,
   onRefresh,
 }: PopupPageProps) {
@@ -67,9 +69,14 @@ export function NativePopupFrame({
 
   useEffect(() => {
     if (!opened || !inTab) return;
-    onErrorsId?.(`popup-${opened}`);
-    return () => onErrorsId?.(null);
-  }, [opened, inTab, onErrorsId]);
+    const label = `popup-${opened}`;
+    onErrorsId?.(label);
+    onFinder?.({ label, ask: (query, step, stay) => FindInBrowser(label, query, step, stay) });
+    return () => {
+      onErrorsId?.(null);
+      onFinder?.(null);
+    };
+  }, [opened, inTab, onErrorsId, onFinder]);
 
   useEffect(() => {
     const hole = holeRef.current;

@@ -32,7 +32,7 @@ struct FilePreviewSheet: View {
     /// from; nil where there's no prompt to put it in.
     var onMention: ((_ path: String, _ line: String) -> Void)? = nil
     @State private var fetch: FileFetch
-    @State private var codeView = CodeViewHandle()
+    @State private var shownText = PreviewTextHandle()
     @State private var showDiff = false
     @State private var editing: URL?
     @State private var finding = false
@@ -134,7 +134,7 @@ struct FilePreviewSheet: View {
                 case .ready(let url, let kind, let truncated):
                     FilePreviewContent(url: url, project: target.project, path: fetch.path,
                                        kind: kind, truncated: truncated, line: line,
-                                       codeView: codeView, onMention: onMention,
+                                       shownText: shownText, onMention: onMention,
                                        onSwipe: steps == nil ? nil : { step(by: $0) })
                 }
             }
@@ -152,7 +152,7 @@ struct FilePreviewSheet: View {
                     FilePreviewActions(
                         onMention: onMention.map { mention in { mentionFile(mention) } },
                         onDiff: changedFile == nil ? nil : { showDiff = true },
-                        onFind: codeView.attached ? { codeView.find() } : nil,
+                        onFind: shownText.attached ? { shownText.find() } : nil,
                         onEdit: editableURL.map { url in { editing = url } },
                         onCopyPath: { UIPasteboard.general.string = shownPath })
                 }

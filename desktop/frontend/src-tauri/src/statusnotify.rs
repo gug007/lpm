@@ -67,7 +67,17 @@ pub fn notify_now(app: &AppHandle, title: &str, body: &str) {
 
 /// The same for news of the agent `standing` names, whose tab a click opens.
 pub fn notify_of(app: &AppHandle, title: &str, body: &str, standing: Option<&Standing>) {
-    if !can_show_banners() || crate::bannerclick::show(app, title, body, standing.map(Place::of)) {
+    show(app, title, body, standing.map(Place::of), false);
+}
+
+/// Shows the one banner someone asked for, whatever the settings and with lpm in
+/// front too. A click opens `place`.
+pub fn notify_asked(app: &AppHandle, title: &str, body: &str, place: Place) {
+    show(app, title, body, Some(place), true);
+}
+
+fn show(app: &AppHandle, title: &str, body: &str, place: Option<Place>, asked: bool) {
+    if !can_show_banners() || crate::bannerclick::show(app, title, body, place, asked) {
         return;
     }
     #[cfg(windows)]
@@ -154,6 +164,12 @@ pub fn notify_status(
     let Some(banner) = Banner::of(&news) else {
         return;
     };
+    // Answered while its question was read.
+    if event == NotificationEvent::AgentWaiting
+        && !crate::bannerwithdraw::stands(app, project, pane_id, stands_while)
+    {
+        return;
+    }
     let standing = Standing::of(project, pane_id, stands_while);
     let (title, body) = (&banner.title, &banner.body);
     if crate::quiethours::keep_banner(title, body, standing.clone(), Some(project)) {

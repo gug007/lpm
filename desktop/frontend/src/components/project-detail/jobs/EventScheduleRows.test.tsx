@@ -24,6 +24,7 @@ vi.mock("../../../../bridge/commands", () => ({
   PeerInvoke: (...args: unknown[]) => peerInvoke(...args),
   MailAccounts: () => mailAccounts(),
   MailAccountAdd: (...args: unknown[]) => mailAccountAdd(...args),
+  MailSearchPreview: () => Promise.resolve({ count: 0, emails: [], unchecked: [] }),
   SaveSettings: () => Promise.resolve(),
   LoadSettings: () => Promise.resolve({}),
 }));
@@ -196,7 +197,9 @@ describe("mail rows", () => {
   });
 
   it("ask the computer the automation runs on", async () => {
-    peerInvoke.mockResolvedValue([WORK]);
+    peerInvoke.mockImplementation((_, command) =>
+      command === "mail_accounts" ? Promise.resolve([WORK]) : Promise.reject(new Error(`command ${command} not found`)),
+    );
     await render({ eventOn: "mailReceived" }, { slug: "srv", name: "build-server", reachable: true });
     expect(peerInvoke).toHaveBeenCalledWith("srv", "mail_accounts", {});
     await click(byLabel("Account: Any account"));

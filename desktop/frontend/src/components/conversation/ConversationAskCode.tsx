@@ -1,5 +1,6 @@
 import { dialogCodeText } from "../../agentDialogCode";
 import type { AskSummary } from "../../askSummary";
+import { CommandText } from "../CommandText";
 import { ConversationAskScroll } from "./ConversationAskScroll";
 import { ConversationDiff } from "./ConversationDiff";
 import { CODE_FILL } from "./conversationScope";
@@ -20,7 +21,9 @@ export function ConversationAskCode({ command, code, words }: Pick<AskSummary, "
         </div>
       ) : command !== undefined ? (
         <div className={BOX}>
-          <pre className={`${TEXT} px-2.5 py-2 leading-[1.55] text-[var(--text-primary)]`}>{text}</pre>
+          <pre className={`${TEXT} px-2.5 py-2 leading-[1.55] text-[var(--text-primary)]`}>
+            <CommandText text={text} />
+          </pre>
         </div>
       ) : (
         <pre className={`${TEXT} text-[var(--text-secondary)]`}>{text}</pre>

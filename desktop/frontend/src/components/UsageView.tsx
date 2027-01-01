@@ -4,6 +4,8 @@ import { useAgentLimits } from "../hooks/useAgentLimits";
 import { useUsageMachine } from "../hooks/useUsageMachine";
 import { useEditableHostSettings } from "../peer/useHostSettings";
 import type { MachineClaudeAccounts } from "../peer/hostClaude";
+import { useProjectClaudeAccounts } from "../hooks/useProjectClaudeAccounts";
+import { useUsageProject } from "../hooks/useUsageProject";
 import { useUsageReads } from "../hooks/useUsageReads";
 import { useLimitReminders } from "../hooks/useLimitReminders";
 import type { ProviderLimits } from "../hooks/useAgentLimits";
@@ -11,6 +13,7 @@ import { useNow } from "../hooks/useNow";
 import { useTokensToday } from "../hooks/useTokensToday";
 import { useSettingsStore } from "../store/settings";
 import { useAccountsStore, type ClaudeAccountStatus } from "../store/accounts";
+import { pickClaudeAccount } from "../store/claudeAccountPick";
 import { MAIN_LOGIN, cardTitle } from "../claudePoolText";
 import { tokensToday } from "../sidebarUsage";
 import { providerMeta } from "./stats/limitsFormat";
@@ -24,6 +27,7 @@ import { UsageMachineMenu } from "./UsageMachineMenu";
 import { MACHINE } from "../machineWords";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { UsageSameLoginCard } from "./UsageSameLoginCard";
+import { UsageUseHere } from "./UsageUseHere";
 import { ClaudeAccountSignIn } from "./ClaudeAccountSignIn";
 import { useClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
 import { useClaudeReadingsOn } from "./settings/useClaudeReadings";
@@ -76,6 +80,8 @@ export function UsageView({ onClose }: UsageViewProps) {
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [loginAccount, setLoginAccount] = useState<ClaudeAccount | null>(null);
   const reads = useUsageReads(map, refresh, host);
+  const here = useUsageProject(host);
+  const inUse = useProjectClaudeAccounts(here?.project.name ?? null, claude);
 
   // A machine too old to share its settings is taken as collecting usage once
   // a reading from it arrives.
@@ -146,6 +152,17 @@ export function UsageView({ onClose }: UsageViewProps) {
       />
     );
   };
+
+  const use = (id: string) =>
+    here && inUse && accounts.length > 0 && statuses[id]?.signedIn !== false ? (
+      <UsageUseHere
+        project={here.label}
+        inUse={inUse.current === id}
+        onUse={() =>
+          void pickClaudeAccount([here.project.name], { kind: "pin", id: id === MAIN_LOGIN ? "" : id })
+        }
+      />
+    ) : undefined;
 
   const setClaudeLimits = async (next: boolean) => {
     if (busy) return;
@@ -235,7 +252,7 @@ export function UsageView({ onClose }: UsageViewProps) {
               {claudeCards.map((c) =>
                 sameLoginCard(c.account, c.key, c.title) ??
                 (c.data.noLimits ? (
-                  <UsageEmptyPanel key={c.key} dot={providerMeta("claude").dot} name={c.title}>
+                  <UsageEmptyPanel key={c.key} dot={providerMeta("claude").dot} name={c.title} action={use(c.account)}>
                     <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
                       Claude is running on this account, but its plan has no 5-hour or weekly
                       limits to show.
@@ -251,6 +268,7 @@ export function UsageView({ onClose }: UsageViewProps) {
                     plan={pool?.accounts.find((a) => a.id === c.account)?.planLabel}
                     reminders={reminders}
                     limitKey={c.key}
+                    use={use(c.account)}
                     reader={
                       statuses[c.account]?.signedIn === false
                         ? undefined
@@ -273,6 +291,7 @@ export function UsageView({ onClose }: UsageViewProps) {
                       name={account.label}
                       signedIn={statuses[account.id]?.signedIn ?? true}
                       projects={pinned[account.id] ?? []}
+                      action={use(account.id)}
                     />
                   ),
               )}

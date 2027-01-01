@@ -71,6 +71,44 @@ class ServiceEditorViewModelTest {
     }
 
     @Test
+    fun `a new service starts with the profile Start runs, and an edited one shows its own`() =
+        runTest {
+            val t = demoSession()
+            val profiles = {
+                t.store<ProjectsStore>().state.value.project("storefront")!!.profiles
+            }
+            assertTrue(editor(t, null).uiState.value.profiles.isEmpty())
+            val config = t.store<ProjectConfigStore>()
+            config.saveProfile("storefront", "default", listOf("web"), previousName = null)
+            t.settle()
+            config.saveProfile("storefront", "full", listOf("web", "api"), previousName = null)
+            t.settle()
+
+            val vm = editor(t, null)
+            assertEquals(listOf("default", "full"), vm.uiState.value.profiles.sorted())
+            assertEquals("default", vm.uiState.value.runProfile)
+            assertEquals(listOf("default"), vm.uiState.value.draft.profiles)
+            val first = "default"
+            vm.edit { it.copy(name = "mailer", cmd = "npm run mail") }
+            t.scheduler.runCurrent()
+            vm.save()
+            t.settle()
+            assertEquals(
+                listOf(first),
+                profiles().filter { "mailer" in it.services }.map { it.name }
+            )
+
+            val edited = editor(t, "mailer")
+            assertEquals(listOf(first), edited.uiState.value.draft.profiles)
+            assertFalse(edited.uiState.value.unsaved)
+            edited.edit { it.toggleProfile(first) }
+            t.scheduler.runCurrent()
+            edited.save()
+            t.settle()
+            assertTrue(profiles().none { "mailer" in it.services })
+        }
+
+    @Test
     fun `a port another service has is named, with the next one nobody has`() = runTest {
         val t = demoSession()
         val vm = editor(t, "worker")

@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.designsystem.component.stopProject
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentModeChoice
 import cx.lpm.mobile.core.model.ChatModelChoice
+import cx.lpm.mobile.core.model.LastOutputChoice
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -93,6 +94,7 @@ fun ProjectMenuToolbar(
     mode: AgentModeChoice? = null,
     model: ChatModelChoice? = null,
     onFind: (() -> Unit)? = null,
+    lastOutput: LastOutputChoice? = null,
     onUndoTurns: (() -> Unit)? = null,
     onSpawnedTerminal: (TerminalInfo) -> Unit = {},
     slots: ProjectsSlots = ProjectsSlots(),
@@ -138,6 +140,7 @@ fun ProjectMenuToolbar(
         mode = mode,
         model = model,
         find = onFind,
+        lastOutput = lastOutput,
         undoTurns = onUndoTurns,
         finishPaused = paused?.let {
             {

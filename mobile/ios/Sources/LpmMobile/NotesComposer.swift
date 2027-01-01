@@ -21,6 +21,7 @@ struct NotesComposer: View {
     @State private var showPhotos = false
     @State private var showCamera = false
     @State private var showFiles = false
+    @State private var showTodos = false
     @FocusState private var focused: Bool
 
     private var notes: NotesStore { model.notes }
@@ -68,7 +69,10 @@ struct NotesComposer: View {
             NoteCameraPicker { image in encodeOffMain(draft.reserve(name: "photo.jpg", mimeType: "image/jpeg"), image: image) }
                 .ignoresSafeArea()
         }
-        .composerToast($draft.toast)
+        .composerToast($draft.toast) { shown in
+            if shown.tap == .todos { showTodos = true }
+        }
+        .sheet(isPresented: $showTodos) { ProjectTodosSheet(project: project).environment(model) }
     }
 
     // MARK: pieces

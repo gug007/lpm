@@ -10,7 +10,7 @@ class WireCoverageTest {
         "limits", "ttsSpeak", "terminals", "slash", "upload", "uploadBegin", "uploadChunk",
         "uploadDone", "uploadAbort", "mentions", "history", "historyAdd", "status", "clearStatus",
         "jobs", "jobHistory", "jobLiveOutput", "runJob", "stopJob", "takeOverJob", "setJobEnabled",
-        "continueJobRun", "pauseJobs", "resumeJobs",
+        "continueJobRun", "pauseJobs", "resumeJobs", "skipJobRun", "mailPreview",
         "markJobSeen", "markAllJobsSeen", "sendJobFollowup", "answerJobQuestion",
         "dismissJobQuestion",
         "jobConfig", "saveJob", "deleteJob", "sub", "unsub",
@@ -82,7 +82,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(291, iosBuilders.toSet().size)
+        assertEquals(293, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

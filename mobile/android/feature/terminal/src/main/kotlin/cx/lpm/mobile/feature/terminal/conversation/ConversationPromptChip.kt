@@ -58,6 +58,7 @@ internal val PromptChip.Kind.icon: Int
         PromptChip.Kind.Commit -> DesignR.drawable.ic_adjust
         PromptChip.Kind.Pr -> DesignR.drawable.ic_merge
         PromptChip.Kind.Issue -> DesignR.drawable.ic_circle_circle
+        PromptChip.Kind.Note -> DesignR.drawable.ic_article
         PromptChip.Kind.File -> DesignR.drawable.ic_description
         PromptChip.Kind.Folder -> DesignR.drawable.ic_folder
     }

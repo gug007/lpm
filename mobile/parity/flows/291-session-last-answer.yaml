@@ -1,0 +1,32 @@
+# Holding a past session shows where it stopped before it is resumed.
+appId: cx.lpm.mobile
+name: 291-session-last-answer
+tags: [demo, terminal, agents]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Resume Session…"
+      - extendedWaitUntil:
+          visible: "Add Apple Pay to checkout"
+          timeout: 5000
+- longPressOn: "Add Apple Pay to checkout"
+- extendedWaitUntil:
+    visible: "Resume"
+    timeout: 5000
+# iOS keeps what its menu opens over from the tree.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "Last answer"
+      - assertVisible: "The button shows in the payment step.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-last-answer

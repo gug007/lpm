@@ -25,7 +25,7 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * Under a title naming the file a question is about: the folder it's in, as the project
  * knows it, the ways to it, and Wrap for a long line ([wraps]). [opens], it's
- * there already, to open. iOS `ConversationAskFile`, the desktop's.
+ * there already, to open where the edit starts ([changedAt]). iOS `ConversationAskFile`, the desktop's.
  */
 @Composable
 internal fun ConversationAskFile(
@@ -33,10 +33,12 @@ internal fun ConversationAskFile(
     opens: Boolean,
     wraps: Boolean,
     actions: ConversationActions,
+    changedAt: () -> Int,
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
     val caption = LpmTheme.typography.caption1
+    val onOpen = openAtChange(path, changedAt, actions.onOpenPath)
     Row(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -49,7 +51,7 @@ internal fun ConversationAskFile(
         if (opens) {
             Row(
                 Modifier
-                    .clickable(role = Role.Button) { actions.onOpenPath(path) }
+                    .clickable(role = Role.Button, onClick = onOpen)
                     .heightIn(min = 28.dp)
                     .padding(end = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),

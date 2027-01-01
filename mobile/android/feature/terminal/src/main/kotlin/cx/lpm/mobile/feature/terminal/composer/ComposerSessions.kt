@@ -48,7 +48,7 @@ class ComposerSessions(
 
     private val actions = MutableStateFlow<List<ComposerAction>>(emptyList())
 
-    /** The Mac's enabled composer actions, for "Rewrite with AI". */
+    /** The Mac's enabled composer actions, for "Refine with AI". */
     val composerActions: StateFlow<List<ComposerAction>> = actions.asStateFlow()
 
     private val counts = MutableStateFlow<Map<String, Int>>(emptyMap())

@@ -14,7 +14,7 @@ vi.mock("../../bridge/commands", () => {
   const nothing = () => Promise.resolve();
   const names = [
     "OpenBrowser", "SetBrowserBounds", "SetBrowserTheme", "SetBrowserZoom", "NavigateBrowser", "BrowserBack",
-    "BrowserForward", "BrowserReload", "InspectBrowser", "LocalServerDown", "HideBrowser", "CloseBrowser", "KeepBrowsers",
+    "BrowserForward", "BrowserReload", "ClearSiteData", "InspectBrowser", "LocalServerDown", "HideBrowser", "CloseBrowser", "KeepBrowsers",
     "PageErrors", "ClearPageErrors", "CutPages", "StopBrowser",
   ];
   return {

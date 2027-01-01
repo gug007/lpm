@@ -34,7 +34,7 @@
     <string name="config_profile_none_picked">Pick at least one service.</string>
     <string name="config_profile_save_failed">Couldn\'t save profile</string>
     <string name="config_profile_delete_title">Delete this profile?</string>
-    <string name="config_profile_delete_message">Remove it from this project. The services themselves stay. This can\'t be undone.</string>
+    <string name="config_profile_delete_message">Remove it from this project. The services themselves stay.</string>
     <string name="config_profile_delete">Delete profile</string>
 
     <string name="config_layer_project">This Project</string>

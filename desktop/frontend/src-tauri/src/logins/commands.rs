@@ -241,7 +241,7 @@ pub fn login_remove(app: AppHandle, project: String, id: String) -> Result<(), S
     Ok(())
 }
 
-/// The page's browser buttons: "open", "stop", "use" (with `mode` "lpm" or
+/// The page's browser buttons: "open" (at `url`, in a new tab, if given), "stop", "use" (with `mode` "lpm" or
 /// "my-chrome"), "extension" or "clear".
 #[tauri::command(async)]
 pub fn agent_browser_act(
@@ -249,12 +249,18 @@ pub fn agent_browser_act(
     project: String,
     action: String,
     mode: Option<String>,
+    url: Option<String>,
 ) -> Result<Value, String> {
     let reply = if action == "clear" {
         crate::agentbrowser::clear(&project)?;
         crate::agentbrowser::info(&project)?
     } else {
-        crate::agentbrowser::act(&project, &action, "", mode.as_deref().unwrap_or_default())?
+        crate::agentbrowser::act(
+            &project,
+            &action,
+            url.as_deref().unwrap_or_default(),
+            mode.as_deref().unwrap_or_default(),
+        )?
     };
     changed(&app, &project);
     Ok(reply)

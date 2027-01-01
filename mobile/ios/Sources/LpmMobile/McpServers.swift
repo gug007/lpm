@@ -36,9 +36,14 @@ struct McpProblem: Equatable {
     let text: String
     /// Refused in Claude Code, not just waiting to be allowed.
     var turnedDown = false
+    /// `missing`: the program that isn't on the computer, as the server's file names it.
+    var program: String? = nil
 
     /// The chip's few words for the kind, as the desktop's McpProblemChip.
     var short: String {
+        if let program {
+            return "\(program.split(whereSeparator: { "/\\".contains($0) }).last.map(String.init) ?? program) not found"
+        }
         switch kind {
         case "unreadable": return "Can't edit"
         case "approval": return "Not allowed yet"
@@ -201,7 +206,7 @@ extension McpServerRow {
         }
         problem = (o["problem"] as? [String: Any]).map {
             McpProblem(kind: $0["kind"] as? String ?? "", text: $0["text"] as? String ?? "",
-                       turnedDown: $0["turnedDown"] as? Bool ?? false)
+                       turnedDown: $0["turnedDown"] as? Bool ?? false, program: $0["program"] as? String)
         }
         editable = o["editable"] as? Bool ?? false
     }

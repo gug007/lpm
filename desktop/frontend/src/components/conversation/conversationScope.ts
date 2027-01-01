@@ -8,6 +8,7 @@ import type { AgentVideo } from "../../conversation/agentVideos";
 import type { AnswerVideo, AnswerVideoDepth } from "../../conversation/answerVideo";
 import type { OwnWords } from "../../conversation/ownWords";
 import type { PromptItem } from "../../conversation/types";
+import type { AICLI } from "../../types";
 import type { TerminalUsage } from "../../store/conversationUsage";
 import type { ReadingOrigin } from "../../store/tts";
 import type { VideoQuality } from "../../videoQuality";
@@ -20,7 +21,7 @@ import { useKept } from "./useKept";
 export interface ConversationActions {
   /** The project's other conversations, to find words in and open at them; absent where they can't be read. */
   chats?: { label: string; open: (session: AgentSessionSummary, query: string, item?: string) => void };
-  openFile: (path: string) => void;
+  openFile: (path: string, line?: number) => void;
   /** What changed in a file, on the viewer's diff. */
   openDiff: (path: string) => void;
   /** A path as it reads from the project's folder. */
@@ -50,6 +51,8 @@ export interface ConversationActions {
   askAside?: (at: string, text: string) => void;
   /** Onto another Claude account; absent where the tab can't move. */
   accounts?: AccountMove;
+  /** On in another agent, from a memory of it; absent where the tab can't hand it over. */
+  continueIn?: (agent: AICLI) => void;
   /** The tab a reply read aloud is from, for the player to name and go back to. */
   origin?: () => ReadingOrigin;
   /** Puts another of the project's tabs on screen. */

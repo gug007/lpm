@@ -14,7 +14,7 @@ const NULL: string[] = [
   "claude_limit_stop", "claude_pool_state", "claude_session_choices", "claude_session_state", "claude_statusline_preset_spec", "clear_job_state",
   "clear_job_state_global", "clear_openai_key", "clear_port_suggestions",
   "copy_png_image", "crash_report_config", "create_template", "delete_agent_skill",
-  "delete_branch", "delete_job_history", "delete_memory_session", "delete_remote_tracking_ref",
+  "delete_branch", "delete_job_history", "delete_remote_tracking_ref",
   "delete_template", "detach_project", "dismiss_claude_limit_stop", "dismiss_port_suggestion", "download_project_file",
   "drain_pending_job_tasks", "finish_paused_agent",
   "focus_main_window", "forge_problem", "follow_pause", "ignored_sync_cancel", "ignored_sync_forget",
@@ -23,7 +23,7 @@ const NULL: string[] = [
   "git_abort_merge", "git_auto_pull", "git_auto_pull_last", "git_auto_pull_undo", "git_continue_merge",
   "git_mark_conflict_resolved", "git_stop_conflict_ai", "git_take_conflict_side",
   "git_discard_all", "git_discard_files", "git_restore_discarded", "git_fetch_all",
-  "git_file_diff_staged", "git_merge", "git_prune_remotes", "hide_browser", "cut_pages", "page_still", "hold_pane_status", "html_preview_root",
+  "git_file_diff_staged", "git_prune_remotes", "hide_browser", "cut_pages", "page_still", "hold_pane_status", "html_preview_root",
   "import_config", "preview_import", "install_kokoro", "install_update",
   "list_agent_capabilities", "list_agent_sessions", "list_dirs", "list_project_terminals",
   "load_claude_accounts", "load_composer_actions", "load_generators", "load_groups",
@@ -48,19 +48,19 @@ const NULL: string[] = [
   "peer_sync_status", "peer_term_attach", "peer_term_detach", "peer_uninstall_host",
   "peer_update_host", "peer_wake", "play_sound_preview", "popup_view_close", "popup_view_open", "popup_view_place",
   "popup_view_push", "popup_view_reply", "preview_agent_skill_delete", "pull_branch", "push_weekly_recap",
-  "quit_app", "quit_request_heard", "read_agent_capability", "read_clipboard_image", "record_slash_command", "read_host_file", "read_memory_sessions",
+  "quit_app", "quit_request_heard", "read_agent_capability", "read_clipboard_image", "record_slash_command", "read_host_file",
   "refresh_action_label", "refresh_agent_tools", "release_pane_status", "remote_rename_device",
   "remote_respond_pair_request", "remote_revoke_device", "remote_set_agent_options",
   "remote_set_composer_draft",
   "remote_set_terminal_labels", "remote_start_pairing", "remove_claude_account", "remove_codex_account",
-  "remove_port_forward", "rename_branch", "rename_memory_session", "rename_template",
+  "remove_port_forward", "rename_branch", "rename_template",
   "reorder_projects", "rerun_failed_checks", "reset_claude_hooks", "reset_codex_statusline",
   "restore_detached_windows", "resume_claude_pool", "resume_tts", "reveal_in_finder",
   "rollback_update", "save_claude_accounts", "save_codex_accounts",
   "save_composer_actions", "save_generators", "save_groups",
   "save_repo_config", "save_template", "save_window_size",
   "save_work_statuses", "set_attention_badge", "set_auto_pull",
-  "set_browser_bounds", "set_browser_theme", "set_browser_zoom", "set_claude_account", "set_claude_account_choice", "set_codex_account",
+  "clear_site_data", "set_browser_bounds", "set_browser_theme", "set_browser_zoom", "set_claude_account",
   "set_claude_pool", "set_clipboard_text", "set_openai_key", "set_project_label", "set_template_use", "share_png_image",
   "set_work_sharing", "set_work_sparing", "set_work_status", "start_clone_project", "start_tts", "start_watching_project", "stop_all",
   "stop_restarting_service", "stop_service", "stop_tts", "stop_watching_project", "stop_work", "sync_project_cancel",
@@ -71,7 +71,7 @@ const NULL: string[] = [
   "terminal_unpresent_control", "terminal_unsent_text", "test_job_check", "trash_project", "uninstall_app",
   "uninstall_kokoro", "update_agent_skill", "use_ai_account", "voice_to_text_cancel",
   "video_setup_install", "voice_to_text_open", "voice_to_text_stop", "voice_to_text_toggle", "watch_origin_refs", "write_agent_capability",
-  "write_memory_session", "work_output", "work_sharing_use",
+  "work_output", "work_sharing_use",
   "restart_services", "schedule_update", "scheduled_update", "take_update_note",
 ];
 
@@ -80,7 +80,7 @@ const EMPTY_LIST: string[] = [
   "peer_discovery_start",
   "remote_tab_phones",
   "agent_mention_computers", "check_action_port_conflict", "check_start",
-  "duplicate_projects", "follow_list", "locate_imported_project", "get_suggested_ports",
+  "duplicate_projects", "follow_list", "get_suggested_ports",
   "git_changed_files_staged", "git_discarded", "git_recent_commits", "git_merge_conflicts",
   "list_agent_commands", "list_detached_projects", "list_monospace_fonts", "list_terminal_looks", "list_open_in_targets",
   "list_port_forwards", "list_templates", "mail_stopped", "message_history_folders",
@@ -115,7 +115,7 @@ const EMPTY_STRING: string[] = [
 ];
 
 const ZERO: string[] = [
-  "audio_output_latency", "claude_account_conversations", "git_commit_count", "peer_port_forward",
+  "audio_output_latency", "claude_account_conversations", "peer_port_forward",
 ];
 
 const EMPTY_MAP: string[] = [

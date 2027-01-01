@@ -10,6 +10,7 @@
 import { askWaitingIn, holdsJob, waitingAsks } from "./jobAsk";
 import { nextRunLabel } from "./jobNextRun";
 import { quietSinceLastRun } from "./jobQuiet";
+import { skipsLabel } from "./jobSkip";
 import { runTrouble, type RunTrouble } from "./jobRunOutcome";
 import { jobResultTone, type JobInfo } from "./jobsFormat";
 
@@ -90,7 +91,7 @@ export function runBlocked(job: JobInfo, project?: string): string | undefined {
   return job.enabled ? undefined : "Turn it on to run it";
 }
 
-export type JobNext = { kind: "hold"; byCopy?: boolean } | { kind: "paused"; until?: number } | { kind: "run"; when: string } | { kind: "manual" };
+export type JobNext = { kind: "hold"; byCopy?: boolean } | { kind: "paused"; until?: number } | { kind: "run"; when: string; skips?: string } | { kind: "manual" };
 
 /** An on-hold job's words where its next run would stand. */
 export function holdLabel(next: JobNext & { kind: "hold" }): string {
@@ -109,5 +110,7 @@ export function jobNext(job: JobInfo, project?: string): JobNext | null {
   }
   if (job.paused) return { kind: "paused", until: job.paused.until };
   const when = nextRunLabel(job.nextFireAt);
-  return when ? { kind: "run", when } : null;
+  if (!when) return null;
+  const skips = skipsLabel(job);
+  return skips ? { kind: "run", when, skips } : { kind: "run", when };
 }

@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScheduledJob } from "../../../hooks/useJobs";
+import { nextRunLabel } from "../../../jobNextRun";
 import { JobListSections, type JobListActions } from "./JobListSections";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const names = ["runNow", "stop", "toggleEnabled", "open", "edit", "duplicate", "markSeen", "remove"] as const;
+const names = ["runNow", "stop", "toggleEnabled", "skipNext", "open", "edit", "duplicate", "markSeen", "remove"] as const;
 const actions = Object.fromEntries(names.map((name) => [name, vi.fn()])) as unknown as JobListActions;
 const row = (over: Partial<ScheduledJob>): ScheduledJob => ({ id: "ci", label: "Fix CI", valid: true, enabled: true, ...over });
 
@@ -67,4 +68,39 @@ it("stops one that's running, and leaves out what a row can't do", async () => {
     "Mark as read",
   ]);
   expect((await menuOf({ valid: false, enabled: false })).labels).toEqual(["Run now", "Edit", "Mark as read", "Remove…"]);
+});
+
+describe("leaving out one run", () => {
+  const daily = { mode: "calendar" as const, atMinutes: 120, days: [] };
+  const [first, second] = [4_102_444_800, 4_102_531_200];
+
+  it("skips the next one, named by its time, and takes it back", async () => {
+    const on = await menuOf({ schedule: daily, nextFireAt: first });
+    const skip = on.items.find((b) => b.textContent?.startsWith("Skip next run"))!;
+    expect(skip.textContent).toBe(`Skip next run${nextRunLabel(first)}`);
+    expect(on.items.indexOf(skip)).toBe(on.items.indexOf(on.item("Turn off")) - 1);
+    await act(async () => skip.click());
+    expect(actions.skipNext).toHaveBeenCalledWith(on.rows[1], true);
+
+    const left = await menuOf({ schedule: daily, nextFireAt: second, skips: first });
+    expect(host.textContent).toContain(`Skips ${nextRunLabel(first)}`);
+    expect(host.textContent).toContain(`Next run ${nextRunLabel(second)}`);
+    const back = left.items.find((b) => b.textContent?.startsWith("Don't skip"))!;
+    expect(back.textContent).toBe(`Don't skip${nextRunLabel(first)}`);
+    await act(async () => back.click());
+    expect(actions.skipNext).toHaveBeenLastCalledWith(left.rows[1], false);
+  });
+
+  it("isn't offered where no run comes by itself", async () => {
+    const without = [
+      { schedule: { mode: "manual" as const }, nextFireAt: null },
+      { schedule: daily, nextFireAt: null, enabled: false },
+      { schedule: daily, nextFireAt: first, asks: [{ id: "q", askedAt: 1, status: "open" as const, questions: [] }] },
+      { schedule: daily, nextFireAt: first, paused: {} },
+    ];
+    for (const over of without) {
+      const { labels } = await menuOf(over);
+      expect(labels.some((label) => label?.startsWith("Skip"))).toBe(false);
+    }
+  });
 });

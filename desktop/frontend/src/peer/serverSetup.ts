@@ -122,6 +122,13 @@ export function downloadDetail(view: StepView): string | undefined {
   return `${done} of ${formatBytes(view.total)}`;
 }
 
+/** Where a setup is, in one line: "Downloading lpm · 18 of 37 MB". */
+export function setupProgressText(steps: StepView[], host: string): string {
+  const view = steps.find((s) => s.state === "active") ?? steps.findLast((s) => s.state === "done") ?? steps[0];
+  const detail = downloadDetail(view);
+  return detail ? `${stepTitle(view, host)} · ${detail}` : stepTitle(view, host);
+}
+
 export function downloadPercent(view: StepView): number | null {
   if (view.step !== "download" || view.state !== "active" || !view.total || view.bytes == null) {
     return null;

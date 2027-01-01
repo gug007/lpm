@@ -154,6 +154,7 @@ fun TodosScreen(
     var adding by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<String?>(null) }
     var showDone by remember { mutableStateOf(false) }
+    var showEarlier by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     val now = tickingNow(periodMs = MINUTE_MS)
     val scope = rememberCoroutineScope()
@@ -205,7 +206,8 @@ fun TodosScreen(
                     ActivityIndicator()
                 }
 
-                state.sections.isEmpty() && state.done.isEmpty() -> Column(Modifier.fillMaxSize()) {
+                state.sections.isEmpty() && state.done.isEmpty() &&
+                    state.doneEarlier.isEmpty() -> Column(Modifier.fillMaxSize()) {
                     Chips(state, actions.setScope)
                     EmptyState(
                         title = stringResource(
@@ -238,12 +240,15 @@ fun TodosScreen(
                             section.items.forEach { TodoRow(it, state, now, rowActions) }
                         }
                     }
-                    if (state.done.isNotEmpty()) {
-                        ListSection {
-                            DoneToggle(state.done.size, showDone) { showDone = !showDone }
-                            if (showDone) state.done.forEach { TodoRow(it, state, now, rowActions) }
-                        }
-                    }
+                    DoneSection(
+                        state = state,
+                        weekOpen = showDone,
+                        earlierOpen = showEarlier,
+                        onWeek = { showDone = !showDone },
+                        onEarlier = { showEarlier = !showEarlier },
+                        now = now,
+                        rowActions = rowActions
+                    )
                 }
             }
             TodoUndoBar(
@@ -324,18 +329,6 @@ private fun Chips(state: TodosUiState, onScope: (TodoScope) -> Unit) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DoneToggle(count: Int, open: Boolean, onToggle: () -> Unit) {
-    ListRow(
-        onClick = onToggle,
-        trailing = {
-            DisclosureChevron(Modifier.rotate(if (open) 90f else 0f))
-        }
-    ) {
-        Text(stringResource(R.string.todos_done_week, count), style = LpmTheme.typography.body)
     }
 }
 

@@ -322,9 +322,28 @@ describe("WorkSharingButton", () => {
     await render();
     expect(pill()!.textContent).toBe("2 computers · 4 waiting");
     await act(async () => pill()!.click());
-    expect(menu()!.textContent).toContain("npm test 1npm test 2and 2 more");
+    expect(menu()!.textContent).toContain("npm test 1npm test 2npm test 3npm test 4");
     await act(async () => button("Cancel all").click());
     expect(bridge.stop).toHaveBeenCalledWith("web", [1, 2, 3, 4]);
+  });
+
+  it("cancels one waiting command, and lists the rest when asked", async () => {
+    bridge.waiting = [1, 2, 3, 4, 5, 6, 7].map((n) => command(n, `npm test ${n}`));
+    await render();
+    await act(async () => pill()!.click());
+    expect(menu()!.textContent).toContain("npm test 5and 2 more");
+    await act(async () => button("Cancel npm test 2").click());
+    expect(bridge.stop).toHaveBeenCalledWith("web", [2]);
+    await act(async () => button("and 2 more").click());
+    expect(menu()!.textContent).toContain("npm test 6npm test 7");
+  });
+
+  it("has one Cancel for the only command waiting", async () => {
+    bridge.waiting = [command(1, "npm test")];
+    await render();
+    await act(async () => pill()!.click());
+    expect(button("Cancel")).toBeDefined();
+    expect(menu()!.querySelector('[aria-label="Cancel npm test"]')).toBeNull();
   });
 
   it("makes a computer usable from the menu", async () => {

@@ -15,6 +15,8 @@ struct ConversationPartView: View {
     var rest: ConversationPartRest?
     /// What it's under already says what it is, so its label goes and Copy sits in its box.
     var titled = false
+    /// A command the agent asks to run.
+    var command = false
     @Environment(\.readerToggles) private var readerToggles
     /// The diff parsed for the full screen, with the text it's of.
     @State private var parsed: (text: String, diff: ParsedDiff)?
@@ -32,10 +34,11 @@ struct ConversationPartView: View {
 
     init(part: ConversationPart, ext: String = "", fold: Int = Self.fold, tail: Bool = false,
          file: ConversationDiffFile? = nil, rest: ConversationPartRest? = nil, titled: Bool = false,
-         onOpenPath: @escaping (String) -> Void = { _ in }) {
+         command: Bool = false, onOpenPath: @escaping (String) -> Void = { _ in }) {
         self.part = part
         self.rest = rest
         self.titled = titled
+        self.command = command
         self.ext = ext
         self.file = file
         self.onOpenPath = onOpenPath
@@ -126,14 +129,15 @@ struct ConversationPartView: View {
     private var box: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let file {
-                ConversationDiffHeader(file: file, wraps: part.offersWrap, onOpenPath: onOpenPath)
+                ConversationDiffHeader(file: file, wraps: part.offersWrap,
+                                       changedAt: { [part].changedLine }, onOpenPath: onOpenPath)
                 ConversationHairline()
             }
             HStack(alignment: .top, spacing: 0) {
                 if part.style == .diff {
                     ConversationFoldedDiff(text: shown)
                 } else {
-                    Text(shown)
+                    (command ? Text(CommandRisk.tinted(shown)) : Text(shown))
                         .font(.system(.footnote, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

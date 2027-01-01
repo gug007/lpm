@@ -96,6 +96,7 @@ fun ProjectActionsRoute(
             editingKey = null
             editorOpen = true
         },
+        onUndoDelete = viewModel::undoDelete,
         modifier = modifier
     )
     popup?.let { action ->

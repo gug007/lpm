@@ -120,8 +120,7 @@ export const STEPS: Steps = {
     await ctx.click(await button("Add project"));
     await ctx.click(await menuItem(/^Server/));
     await ctx.click(await menuItem(/^Just SSH in/));
-    await ctx.click(await button(/^Select a host/, layer()));
-    await ctx.click(await button(new RegExp(`^${escape(step.host)}( —|$)`), layer()));
+    await ctx.click(await button(new RegExp(`^${escape(step.host)}`), layer()));
     await confirm(ctx);
   },
   start: inProject(async (_step, ctx) => ctx.click(await button("Start"))),

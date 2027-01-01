@@ -55,7 +55,8 @@ import {
 import { noteAgentGone, notePastesMarked } from "../agentStarting";
 import { deliverInput, IMAGE_EXT_RE } from "./terminal/deliverInput";
 import { showImageSaveError } from "./terminal/imageSaveError";
-import { followCommands, lastCommandOutput, type CommandOutput } from "./terminal/commandOutput";
+import { commandAbove, followCommands, lastCommandOutput, type CommandOutput } from "./terminal/commandOutput";
+import { CommandStrip } from "./terminal/CommandStrip";
 import { screenText } from "./terminal/screenText";
 import { viewportShowsAppCopyHint } from "./terminal/appCopyHint";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
@@ -65,7 +66,9 @@ import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
 import { holdMouseModesWhileDragging } from "./terminal/holdMouseModesWhileDragging";
 import { steadyClicks } from "./terminal/steadyClicks";
 import { registerFileDropHandler } from "../fileDrop";
+import { useCommandAbove } from "../hooks/useCommandAbove";
 import { useTerminalFont } from "../hooks/useTerminalFont";
+import { useTerminalCommands } from "../store/terminalCommands";
 import { isPeerName, PEER_UPLOAD_MAX_BYTES } from "../peer/markers";
 import { uploadPeerFiles } from "../peer/uploadFiles";
 import { reclaimPeerSession } from "../peer/retainedSessions";
@@ -173,6 +176,8 @@ interface InteractivePaneProps {
   sshRoot?: string;
   // Where the web addresses in its output can open.
   pages?: PageOpeners;
+  // Find or the filter is open on it.
+  finding?: boolean;
   ref?: Ref<InteractivePaneHandle>;
 }
 
@@ -875,7 +880,7 @@ function createInteractiveSession(
   installLinkHoverRefresh(term, host, () => hoveredLink.current !== null);
   session.mouseModesDisposable = holdMouseModesWhileDragging(term, host);
   session.clicksDisposable = steadyClicks(term, host);
-  session.commandsDisposable = followCommands(term);
+  session.commandsDisposable = followCommands(term, () => useTerminalCommands.getState().byId[terminalId]?.last);
 
   term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
     if (params.includes(MARKED_PASTES)) notePastesMarked(terminalId);
@@ -1516,6 +1521,7 @@ export function InteractivePane({
   cwd = "",
   sshRoot = "",
   pages = OUTSIDE_ONLY,
+  finding = false,
   ref,
 }: InteractivePaneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1550,6 +1556,14 @@ export function InteractivePane({
     if (atBottomRef.current === bottom) return;
     atBottomRef.current = bottom;
     setAtBottom(bottom);
+  };
+
+  const above = useCommandAbove(sessionRef.current?.term, terminalId, visible && !covered && !atBottom && !finding);
+
+  const scrollToCommand = () => {
+    const term = sessionRef.current?.term;
+    const at = term && commandAbove(term);
+    if (at) term.scrollToLine(at.line);
   };
 
   const scrollToBottom = () => {
@@ -1815,6 +1829,7 @@ export function InteractivePane({
         }}
         className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
       >
+        {above && <CommandStrip above={above} onGo={scrollToCommand} />}
         {!atBottom && (
           <button
             aria-label="Scroll to bottom"
@@ -1836,6 +1851,7 @@ export function InteractivePane({
           appCopyAvailable={sessionRef.current.canAppCopy()}
           onAppCopy={() => sessionRef.current?.tryAppCopy()}
           onClear={clearConsole}
+          lastCommand={lastCommandOutput(sessionRef.current.term, 1)?.command}
           onQuote={quoteTo ? (term) => quoteSelectionInPrompt(term, quoteTo) : undefined}
           onPaste={() => {
             navigator.clipboard

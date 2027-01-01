@@ -1,0 +1,48 @@
+# The profiles a service starts with, in its editor: shown once the project has one.
+appId: cx.lpm.mobile
+name: 292-service-starts-with
+tags: [demo, config, services]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Review Changes.*"
+    timeout: 5000
+- runFlow: subflows/scroll-project-menu.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Configure…"
+      - extendedWaitUntil:
+          visible: "Configuration"
+          timeout: 5000
+- tapOn: "Add Profile"
+- extendedWaitUntil:
+    visible: "Starting this profile runs exactly these services."
+    timeout: 5000
+- tapOn: "Name"
+- inputText: "frontend"
+- tapOn: "web"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "1 service"
+    timeout: 5000
+- tapOn: "worker"
+- extendedWaitUntil:
+    visible: "Edit Service"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Starts with"
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-starts-with
+- tapOn: "frontend"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "2 services"
+    timeout: 5000

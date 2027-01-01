@@ -263,21 +263,61 @@ pub(crate) fn expand_prompt(
     project: &str,
     prompt: &str,
 ) -> Result<(String, Option<Scope>), String> {
-    let Some((name, args)) = parse_run(prompt) else {
+    let Some(filled) = fill_prompt(project, project, prompt)? else {
         return Ok((prompt.to_string(), None));
+    };
+    crate::lpm_commands_usage::record(project, filled.scope, &filled.name);
+    Ok((filled.text, Some(filled.scope)))
+}
+
+/// The skill a prompt runs, filled in.
+pub(crate) struct Filled {
+    pub text: String,
+    pub name: String,
+    pub scope: Scope,
+}
+
+/// `prompt` filled in for an agent in `target`, `project` itself or a copy of it,
+/// when it is `/name args` for one of the skills `project` has. None for any
+/// other prompt.
+pub(crate) fn fill_prompt(
+    project: &str,
+    target: &str,
+    prompt: &str,
+) -> Result<Option<Filled>, String> {
+    let Some((name, args)) = parse_run(prompt) else {
+        return Ok(None);
     };
     let place = project_place(project)?;
     let stores = stores_at(place.as_ref());
     let list = list_stores(&stores)?;
     let Some(command) = find(&list, name) else {
-        return Ok((prompt.to_string(), None));
+        return Ok(None);
     };
-    let expanded = fill(project, place.as_ref(), &stores, command, args);
+    let there = match target == project {
+        true => place,
+        false => project_place(target)?,
+    };
+    let expanded = fill(target, there.as_ref(), &stores, command, args);
     if !expanded.missing.is_empty() {
         return Err(missing_error(command, &expanded.missing));
     }
-    crate::lpm_commands_usage::record(project, command.scope, &command.name);
-    Ok((expanded.text, Some(command.scope)))
+    Ok(Some(Filled {
+        text: expanded.text,
+        name: command.name.clone(),
+        scope: command.scope,
+    }))
+}
+
+/// The name a prompt starts with, when a skill could have it: not a path.
+pub(crate) fn called_name(prompt: &str) -> Option<String> {
+    let name = parse_run(prompt)?.0.to_ascii_lowercase();
+    crate::lpm_commands_names::valid_name(&name).then_some(name)
+}
+
+pub(crate) fn is_skill(project: &str, name: &str) -> Result<bool, String> {
+    let list = list_stores(&stores_at(project_place(project)?.as_ref()))?;
+    Ok(find(&list, name).is_some())
 }
 
 #[cfg(test)]

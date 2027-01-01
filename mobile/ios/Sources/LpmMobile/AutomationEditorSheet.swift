@@ -271,6 +271,7 @@ struct AutomationEditorSheet: View {
         .onAppear {
             seedIfReady()
             model.loadAutomations()
+            savedJob.map(model.askAutomationMail)
             if model.canLaunchAgents && model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
         }
         .onChange(of: model.jobConfigBody == nil) { _, _ in seedIfReady() }
@@ -356,8 +357,7 @@ struct AutomationEditorSheet: View {
             case "action":
                 actionRows(facts)
             default:
-                TextField("What should the agent do?", text: $draft.prompt, axis: .vertical)
-                    .lineLimit(2...8)
+                AutomationPromptRows(prompt: $draft.prompt, project: runProject(draft))
                 Picker("Agent", selection: $draft.agent) {
                     Text(AutomationRunRules.defaultLabel(facts.defaultAgent)).tag("")
                     ForEach(AutomationRunRules.agents, id: \.id) { agent in
@@ -469,6 +469,9 @@ struct AutomationEditorSheet: View {
         if draft.keptSchedule != nil {
             Section {
                 Text(savedJob.map(automationScheduleText) ?? "Set on your Mac")
+                if let savedJob {
+                    AutomationMailRows(job: savedJob)
+                }
             } header: {
                 Text("Frequency")
             } footer: {

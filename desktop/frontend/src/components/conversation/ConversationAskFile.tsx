@@ -14,12 +14,15 @@ export function ConversationAskFile({
   path,
   opens,
   wraps,
+  changedAt,
 }: {
   path: string;
   /** It's there already, to open. */
   opens: boolean;
   /** A line of its code may be too long. */
   wraps: boolean;
+  /** The line the edit it's about starts at, which the file opens at. */
+  changedAt?: () => number;
 }) {
   const { openFile, relative } = useConversationScope();
   const folder = folderPart(relative(path));
@@ -31,7 +34,7 @@ export function ConversationAskFile({
         </span>
       )}
       {opens && (
-        <button type="button" onClick={() => openFile(path)} className={`${BUTTON} ${folder ? "" : "-ml-1.5"}`}>
+        <button type="button" onClick={() => openFile(path, changedAt?.())} className={`${BUTTON} ${folder ? "" : "-ml-1.5"}`}>
           <FileText size={12} aria-hidden="true" />
           Open file
         </button>

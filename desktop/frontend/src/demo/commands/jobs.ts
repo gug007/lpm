@@ -1,6 +1,9 @@
 import type { CommandMap } from "../backend";
+import type { JobSchedule } from "../../jobsFormat";
+import { expandSchedule } from "../../jobsOccurrences";
 import { continueRun } from "./continuedRuns";
 import { jobsChanged as changed, liveFields, liveOutput, startRun, stopRun } from "./jobRuns";
+import { savedMemory } from "./memory";
 import { projects, seedData } from "./state";
 
 interface JobRow {
@@ -10,6 +13,9 @@ interface JobRow {
   unread?: number;
   recentRuns?: { at: number; unread?: number }[];
   enabled?: boolean;
+  nextFireAt?: number | null;
+  skips?: number;
+  memory?: { session: string };
   [key: string]: unknown;
 }
 
@@ -26,7 +32,12 @@ let paused: { until?: number } | undefined;
 
 const rows = () => {
   if (paused?.until !== undefined && paused.until * 1000 <= Date.now()) paused = undefined;
-  return jobs().map((job) => ({ ...job, ...liveFields(job.id, targetsOf(job)), ...(paused && { paused }) }));
+  return jobs().map((job) => ({
+    ...job,
+    ...liveFields(job.id, targetsOf(job)),
+    ...(job.memory && { memory: savedMemory(job.memory, targetsOf(job)) }),
+    ...(paused && { paused }),
+  }));
 };
 
 // The automations an email starts, by the account each names ("" for any).
@@ -154,6 +165,18 @@ function followUp(project: unknown, jobId: unknown, at: unknown, message: unknow
   );
 }
 
+// Its next run left out: the one after it is next.
+function skipRun(job: JobRow): number | null {
+  const now = Date.now() / 1000;
+  if (job.skips !== undefined && job.skips > now) return job.skips;
+  const at = job.nextFireAt;
+  if (!at) return null;
+  const ahead = { from: at + 60, to: at + 40 * 86400 };
+  job.nextFireAt = expandSchedule(job.schedule as JobSchedule, ahead, { nextFireAt: at }).slots.at(0)?.at ?? null;
+  job.skips = at;
+  return at;
+}
+
 // A run is read up to the one opened; without `at`, all of them are.
 function markSeen(job: JobRow, project: string, at: unknown): void {
   const upTo = typeof at === "number" ? at : Infinity;
@@ -196,6 +219,20 @@ export const jobCommands: CommandMap = {
   continue_job_run: ({ project, jobId, at }) => continueJobRun(project, jobId, at),
   stop_job_run: ({ project, jobId }) => stopRun(String(jobId), String(project)),
   job_live_output: ({ project, jobId }) => liveOutput(String(jobId), String(project)),
+  skip_job_run: ({ jobId }) => {
+    const job = jobs().find((j) => j.id === jobId);
+    const at = job ? skipRun(job) : null;
+    changed();
+    return at;
+  },
+  unskip_job_run: ({ jobId }) => {
+    const job = jobs().find((j) => j.id === jobId);
+    if (job?.skips) {
+      job.nextFireAt = job.skips;
+      delete job.skips;
+    }
+    return changed();
+  },
   set_job_enabled: ({ jobId, enabled }) => {
     const job = jobs().find((j) => j.id === jobId);
     if (job) job.enabled = Boolean(enabled);

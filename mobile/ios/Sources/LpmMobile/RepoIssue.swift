@@ -48,7 +48,7 @@ struct RepoIssue: Identifiable, Equatable, Hashable {
 extension Array where Element == RepoIssue {
     /// What the @ menu shows: the newest few for an empty fragment, else the matches.
     func matching(_ fragment: String) -> [RepoIssue] {
-        fragment.isEmpty ? Array(prefix(5)) : Array(filter { $0.matches(fragment) }.prefix(20))
+        fragment.isEmpty ? Array(prefix(5)) : Array(found(by: fragment, word: .issues) { $0.matches(fragment) }.prefix(20))
     }
 }
 

@@ -51,6 +51,8 @@ const field = (id: string) => document.getElementById(`ssh-${id}`) as HTMLInputE
 const note = (id: string) => document.getElementById(`ssh-${id}-note`)?.textContent;
 const button = (label: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent === label || b.getAttribute("aria-label") === label)!;
+const option = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.startsWith(name))!;
 const type = (id: string, text: string) =>
   act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(id), text);
@@ -166,12 +168,50 @@ it("keeps showing the host picked until another is typed", async () => {
     { name: "staging", hostName: "10.0.0.9", user: "deploy", port: 2222, identityFile: "" },
   ]);
   await open();
-  await act(async () => button("Select a host…").click());
-  await act(async () => button("staging — deploy").click());
+  await act(async () => option("staging").click());
   expect(field("host").value).toBe("staging");
   expect(button("staging — deploy")).toBeDefined();
   await type("host", "prod");
-  expect(button("Enter manually…")).toBeDefined();
+  expect(button("Another server…")).toBeDefined();
+});
+
+it("offers the servers of the SSH config at once, to pick with the keyboard", async () => {
+  mocks.hosts.mockResolvedValue([
+    { name: "github.com", hostName: "github.com", user: "git", port: 22, identityFile: "" },
+    { name: "devbox", hostName: "devbox.local", user: "you", port: 22, identityFile: "" },
+    { name: "staging", hostName: "10.0.0.9", user: "deploy", port: 2222, identityFile: "" },
+  ]);
+  await open();
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!;
+  const press = (key: string) =>
+    act(async () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+  const current = () => document.getElementById(list.getAttribute("aria-activedescendant")!)?.textContent;
+  expect(document.activeElement).toBe(list);
+  expect([...list.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual([
+    "devboxyou@devbox.local",
+    "stagingdeploy@10.0.0.9, port 2222",
+    "Another server…",
+  ]);
+  expect(button("Add project").disabled).toBe(true);
+  expect(field("host")).toBeNull();
+
+  await press("End");
+  expect(current()).toBe("Another server…");
+  await press("ArrowUp");
+  await press("Enter");
+  expect(server()).toEqual(["staging", "deploy", "2222", ""]);
+  expect(button("Add project").disabled).toBe(false);
+  expect(document.querySelector('[role="listbox"]')).toBeNull();
+
+  await act(async () => button("staging — deploy").click());
+  await press("Escape");
+  expect(document.querySelector('[role="listbox"]')).toBeNull();
+  expect(mocks.state.closeSSHModal).not.toHaveBeenCalled();
+  await act(async () => button("staging — deploy").click());
+  await act(async () => option("Another server…").click());
+  expect(server()).toEqual(["", "", "", ""]);
 });
 
 const paste = (text: string) =>

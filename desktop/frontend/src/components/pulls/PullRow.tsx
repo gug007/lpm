@@ -10,6 +10,7 @@ import { checkStateIcon } from "../ChecksButton";
 import { LineCounts } from "../LineCounts";
 import { PullAction } from "./PullAction";
 import { PullStackPlace } from "./PullStackPlace";
+import { PullVerdict } from "./PullVerdict";
 
 interface PullRowProps {
   pull: ProjectPull;
@@ -91,6 +92,7 @@ export function PullRow({ pull, depth, projectName, canCheckOut, onRead }: PullR
               {checksLabel(checks)}
             </span>
           )}
+          {pull.review && <PullVerdict review={pull.review} className={FACT} />}
           {pull.openComments > 0 && (
             <span className={FACT}>
               <MessageSquare size={12} />

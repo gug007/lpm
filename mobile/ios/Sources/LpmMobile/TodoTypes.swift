@@ -139,11 +139,14 @@ enum TodoListing {
         ].filter { !$0.items.isEmpty }
     }
 
-    /// Done in the last week, most recent first.
-    static func recentlyDone(_ todos: [TodoItem], _ scope: TodoScope, now: Date = Date()) -> [TodoItem] {
+    /// Every done one the Mac still has (it keeps them 30 days), most recent first:
+    /// the last week's, and those from before it.
+    static func done(_ todos: [TodoItem], _ scope: TodoScope,
+                     now: Date = Date()) -> (week: [TodoItem], earlier: [TodoItem]) {
         let nowMs = now.timeIntervalSince1970 * 1000
-        return todos.filter { $0.status == .done && scope.holds($0) && nowMs - $0.doneAt < week }
-            .sorted { $0.doneAt > $1.doneAt }
+        let done = todos.filter { $0.status == .done && scope.holds($0) }.sorted { $0.doneAt > $1.doneAt }
+        let recent = done.prefix { nowMs - $0.doneAt < week }
+        return (Array(recent), Array(done.dropFirst(recent.count)))
     }
 
     static func openCount(_ todos: [TodoItem], _ scope: TodoScope = .all) -> Int {

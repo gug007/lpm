@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.data.services.ServiceLogsState
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.terminals.NoteMentionsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.releaseCtrl
 import cx.lpm.mobile.core.data.terminals.sendsNow
@@ -34,6 +35,7 @@ import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.model.MentionAgent
+import cx.lpm.mobile.core.model.MentionNote
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.QueuedPrompt
@@ -217,6 +219,13 @@ class ComposerViewModel @AssistedInject constructor(
         insert = { store?.appendText(it) }
     )
 
+    private val notes = ComposerNotes(
+        session?.stores?.filterIsInstance<NoteMentionsStore>()?.singleOrNull(),
+        target.project,
+        viewModelScope,
+        insert = { store?.appendText(it) }
+    )
+
     // The terminals, and the project's git branches and open issues: the @-mention
     // menu's sources.
     private val mentionSources = combine(
@@ -289,6 +298,12 @@ class ComposerViewModel @AssistedInject constructor(
     }.combine(warning) { state, sendWarning -> state.copy(sendWarning = sendWarning) }
         .combine(historyPicks.restore) { state, restore -> state.copy(restore = restore) }
         .combine(lpmCommands.notice) { state, notice -> state.copy(commandNotice = notice) }
+        .combine(notes.known) { state, all ->
+            val fragment = mentionQuery(state.composer.text) ?: return@combine state
+            state.copy(
+                mentions = state.mentions.copy(notes = all.matching(target.project, fragment))
+            )
+        }
         .combine(issues.error) { state, error -> state.copy(issueError = error) }
         .combine(queue.state) { state, queued -> state.copy(queue = queued) }
         .combine(queueError) { state, error -> state.copy(queueError = error) }
@@ -335,6 +350,7 @@ class ComposerViewModel @AssistedInject constructor(
         viewModelScope.launch {
             snapshotFlow { input.text.toString() }.collect { pushInput(it) }
         }
+        notes.follow(snapshotFlow { mentionQuery(input.text.toString()) })
         serviceLogs?.let { logs -> viewModelScope.launch { logs.state.collect(::flushPendingLog) } }
         viewModelScope.launch {
             snapshotFlow { slashQuery(input.text.toString()) != null }
@@ -850,6 +866,11 @@ class ComposerViewModel @AssistedInject constructor(
     fun pickIssue(issue: RepoIssue) {
         stripMentionFragment()
         issues.pick(issue)
+    }
+
+    fun pickNote(note: MentionNote) {
+        stripMentionFragment()
+        notes.pick(note)
     }
 
     fun dismissIssueError() = issues.dismissError()

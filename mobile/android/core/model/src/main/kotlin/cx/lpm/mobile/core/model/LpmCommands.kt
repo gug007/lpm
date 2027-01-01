@@ -44,7 +44,9 @@ data class LpmCommand(
      * first run, and from a Mac on an older lpm.
      */
     val runs: Int = 0,
-    val lastRunAt: Long? = null
+    val lastRunAt: Long? = null,
+    /** Its runs in the last 30 days. */
+    val recentRuns: Int = 0
 ) {
     val ref: CommandRef get() = CommandRef(scope, folder, name)
 
@@ -69,7 +71,8 @@ data class LpmCommand(
             tracked = o.bool("tracked") ?: false,
             agentsCanUse = o.bool("agentsCanUse"),
             runs = o.int("runs") ?: 0,
-            lastRunAt = o.long("lastRunAt")
+            lastRunAt = o.long("lastRunAt"),
+            recentRuns = o.int("recentRuns") ?: 0
         )
     }
 }

@@ -11,7 +11,7 @@ import { ConversationScopeContext, type ConversationScope } from "./conversation
 const screen = vi.hoisted(() => ({ dialog: null as AgentDialog | null, answer: vi.fn(async () => "sent" as const) }));
 vi.mock("../../agentDialogScreen", () => ({ useAgentDialog: () => screen.dialog, answerAgentDialog: screen.answer }));
 vi.mock("../../../bridge/commands", () => ({
-  AgentConversationDetail: async () => ({ ok: true, item: "c", parts: [{ label: "", style: "command", text: "rm -rf dist && npm run build" }] }),
+  AgentConversationDetail: async () => ({ ok: true, item: "c", parts: [{ label: "", style: "code", text: "rm -rf dist && npm run build" }] }),
 }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
@@ -97,7 +97,7 @@ it("names the file an edit is to, with the folder it's in and the way to it", as
   expect(lines()).toEqual(["Claude wants to edit deploy.yml+1−1"]);
   expect(host.textContent).toContain("ci/Open file");
   act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "Open file")!.click());
-  expect(openFile).toHaveBeenCalledWith("ci/deploy.yml");
+  expect(openFile).toHaveBeenCalledWith("ci/deploy.yml", 4);
 });
 
 it("fills the answer ↵ would pick", async () => {
@@ -105,4 +105,11 @@ it("fills the answer ↵ would pick", async () => {
   const [yes, no] = [...host.querySelectorAll('[aria-keyshortcuts]')];
   expect(yes.className).toContain("bg-[var(--accent-amber-fill)]");
   expect(no.className).not.toContain("bg-[var(--accent-amber-fill)]");
+});
+
+it("says over the answers what the command can't undo, and tints that part", async () => {
+  await show(command("Clear the cache and build the site"));
+  const section = host.querySelector("section")!;
+  expect([...section.children].map((el) => el.textContent)).toContain("Deletes files");
+  expect(host.querySelector("pre span")?.textContent).toBe("rm");
 });

@@ -1,13 +1,18 @@
 import { MAIN_LOGIN, cardTitle } from "../claudePoolText";
+import { projectCodexAccount } from "../codexProjectAccount";
 import type { AgentLimitsMap } from "../hooks/useAgentLimits";
 import { useCodexAccountsOn } from "../hooks/useCodexAccountsOf";
 import type { LimitRemindersState } from "../hooks/useLimitReminders";
+import { useUsageProject } from "../hooks/useUsageProject";
 import { limitsKey } from "../sidebarUsage";
+import { useAppStore } from "../store/app";
+import { pickCodexAccount } from "../store/codexAccountPick";
 import { providerMeta } from "./stats/limitsFormat";
 import { UsageAccountWaiting } from "./UsageAccountWaiting";
 import { UsageEmptyPanel } from "./UsageEmptyPanel";
 import { UsageProviderCard } from "./UsageProviderCard";
 import { UsageSameLoginCard } from "./UsageSameLoginCard";
+import { UsageUseHere } from "./UsageUseHere";
 
 interface CodexUsageCardsProps {
   // The paired machine shown; null for this computer.
@@ -24,6 +29,18 @@ export function CodexUsageCards({ host, limits, now, reminders }: CodexUsageCard
   const accounts = machine?.accounts ?? [];
   const statuses = machine?.statuses ?? {};
   const titleOf = (id: string) => cardTitle("Codex", id, machine?.mainLabel, accounts);
+  const here = useUsageProject(host);
+  const projects = useAppStore((s) => s.projects);
+  const inUse = here && projectCodexAccount(here.project, projects, accounts);
+
+  const use = (id: string) =>
+    here && accounts.length > 0 && statuses[id]?.signedIn !== false ? (
+      <UsageUseHere
+        project={here.label}
+        inUse={inUse === id}
+        onUse={() => void pickCodexAccount(here.project.name, id === MAIN_LOGIN ? "" : id)}
+      />
+    ) : undefined;
 
   return (
     <>
@@ -53,6 +70,7 @@ export function CodexUsageCards({ host, limits, now, reminders }: CodexUsageCard
               subtitle={email || undefined}
               reminders={reminders}
               limitKey={limitKey}
+              use={use(id)}
             />
           );
         }
@@ -64,6 +82,7 @@ export function CodexUsageCards({ host, limits, now, reminders }: CodexUsageCard
             name={titleOf(id)}
             signedIn={signedIn ?? true}
             projects={machine?.usage[id] ?? []}
+            action={use(id)}
           />
         );
       })}

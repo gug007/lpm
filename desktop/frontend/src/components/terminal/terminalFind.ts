@@ -1,6 +1,7 @@
 import type { SearchAddon } from "@xterm/addon-search";
 import type { Terminal } from "@xterm/xterm";
 import { findColors } from "./findColors";
+import { showFindMarks, styleFindMarks } from "./findMarks";
 import { dropStaleHighlights } from "./staleHighlights";
 
 // The search add-on's default highlight limit; it stops counting there too.
@@ -38,9 +39,12 @@ export function runFind(
 ): FindOutcome {
   const search = target?.search;
   if (!target || !search) return "none";
+  const colors = findColors(target.term.options.theme);
+  showFindMarks(target.term);
   try {
-    return find(search, query, direction, options, findColors(target.term.options?.theme));
+    return find(search, query, direction, options, colors);
   } finally {
+    styleFindMarks(target.term, colors);
     dropStaleHighlights(target.term);
   }
 }
@@ -48,6 +52,7 @@ export function runFind(
 export function clearFind(target: FindTarget | null | undefined): void {
   if (!target?.search) return;
   target.search.clearDecorations();
+  styleFindMarks(target.term, findColors(target.term.options.theme));
   dropStaleHighlights(target.term);
 }
 
@@ -86,6 +91,7 @@ export function watchFindResults(
   const search = target?.search;
   if (!target || !search) return () => {};
   const subscription = search.onDidChangeResults(({ resultIndex, resultCount }) => {
+    styleFindMarks(target.term, findColors(target.term.options.theme));
     dropStaleHighlights(target.term);
     onResults({ index: resultIndex, count: resultCount });
   });

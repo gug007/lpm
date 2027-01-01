@@ -8,6 +8,8 @@ struct AutomationNextRun: Equatable {
     /// The runner's zone, once its clock and this phone's read differently then.
     let zone: TimeZone?
     let here: TimeZone
+    /// The run before it, left out just this once.
+    let skips: Int?
     var locale = Locale.current
 
     /// Nil when nothing is coming, or when it can't be told: this phone doesn't hear of
@@ -16,13 +18,18 @@ struct AutomationNextRun: Equatable {
         guard job.valid, job.enabled, let next = job.nextFireAt else { return nil }
         let clock = AutomationHostClock(job, known: known, here: here)
         let times = AutomationTimes(job)
+        let now = Int(now.timeIntervalSince1970)
+        let left = job.skips.flatMap { $0 > now ? $0 : nil }
         if let clock, !clock.macsOwn, times.readsClock {
-            let now = Int(now.timeIntervalSince1970)
-            guard !times.needsRunner, let slot = times.firstSlot(after: now, in: clock.zone.zone),
-                  slot.at > now else { return nil }
+            guard !times.needsRunner, let first = times.firstSlot(after: now, in: clock.zone.zone),
+                  first.at > now else { return nil }
+            skips = left == nil ? nil : first.at
+            guard let slot = left == nil
+                ? first : times.firstSlot(after: first.untilAt ?? first.at, in: clock.zone.zone) else { return nil }
             self.slot = slot
         } else {
             slot = AutomationSlot(at: next)
+            skips = left
         }
         let at = slot.at
         zone = times.readsClock ? clock.flatMap { $0.differs(at: at) ? $0.zone.zone : nil } : nil

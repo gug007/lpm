@@ -24,7 +24,6 @@ interface ComposerActionsModalProps {
   zIndexClassName?: string;
   actions?: ComposerAction[];
   onSave?: (actions: ComposerAction[]) => void;
-  title?: string;
   defaultActions?: ComposerAction[];
 }
 
@@ -34,13 +33,11 @@ export function ComposerActionsModal({
   zIndexClassName = "z-[60]",
   actions: propActions,
   onSave,
-  title,
   defaultActions = DEFAULT_COMPOSER_ACTIONS,
 }: ComposerActionsModalProps) {
   const storeActions = useComposerActions();
   const actions = propActions ?? storeActions;
   const save = onSave ?? saveComposerActions;
-  const heading = title ?? "Composer actions";
   const ai = useAIPicker(open);
   // null = list view; otherwise the action draft being added/edited.
   const [draft, setDraft] = useState<ComposerAction | null>(null);
@@ -120,7 +117,6 @@ export function ComposerActionsModal({
             <ActionList
               actions={actions}
               ai={ai}
-              title={heading}
               onToggle={toggle}
               onEdit={startEdit}
               onRemove={remove}
@@ -133,7 +129,7 @@ export function ComposerActionsModal({
       </Modal>
       <ConfirmDialog
         open={confirmReset}
-        title={`Reset ${heading.toLowerCase()}`}
+        title="Reset the rewrites"
         confirmLabel="Reset"
         variant="destructive"
         zIndexClassName="z-[80]"
@@ -153,7 +149,6 @@ export function ComposerActionsModal({
 interface ActionListProps {
   actions: ComposerAction[];
   ai: AIPicker;
-  title: string;
   onToggle: (id: string) => void;
   onEdit: (action: ComposerAction) => void;
   onRemove: (id: string) => void;
@@ -162,13 +157,13 @@ interface ActionListProps {
   onClose: () => void;
 }
 
-function ActionList({ actions, ai, title, onToggle, onEdit, onRemove, onNew, onReset, onClose }: ActionListProps) {
+function ActionList({ actions, ai, onToggle, onEdit, onRemove, onNew, onReset, onClose }: ActionListProps) {
   return (
     <>
       <header className="flex items-start justify-between gap-4 px-6 pb-3 pt-5">
         <div className="min-w-0">
           <h2 className="text-[16px] font-semibold tracking-tight text-[var(--text-primary)]">
-            {title}
+            Refine with AI
           </h2>
           <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
             One-tap AI rewrites for your input. Enable the ones you want.

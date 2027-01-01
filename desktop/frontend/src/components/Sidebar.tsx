@@ -14,7 +14,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
-import { ProjectStatusLight } from "./ProjectStatusLight";
+import { SidebarRowLight } from "./SidebarRowLight";
 import { projectNoteLine } from "./projectNoteLine";
 import { RowMenuButton } from "./RowMenuButton";
 import { DEFAULT_SHOW_PINNED_AGENT_TABS, getSettings, saveSettings, useSettingsStore } from "../store/settings";
@@ -132,8 +132,8 @@ import { useIgnoredSyncStore } from "./ignored/ignoredSyncStore";
 import { syncPairsFor } from "./ignored/syncPairs";
 import { buildPeerSections, followForRow, type MirrorRow, type PeerSection } from "./peerSections";
 import { RemoveSyncedCopyDialog } from "./RemoveSyncedCopyDialog";
-import { DeleteCopyDialog } from "./DeleteCopyDialog";
-import { RemoveWithCopiesBody } from "./RemoveWithCopiesBody";
+import { RemoveProjectDialog } from "./RemoveProjectDialog";
+import { COPIES_DIALOG_WIDTH } from "./RemoveWithCopiesBody";
 import { TrashProjectBody } from "./TrashProjectBody";
 import { syncSupported } from "../syncApi";
 import { FollowIndicator } from "./FollowIndicator";
@@ -221,8 +221,6 @@ import { useIsPutOff } from "../store/updatePutOff";
 const ROW_HALF = "18px";
 // Line 1's midline on a two-line row, where `controlTop` also centres the arrow.
 const ROW_TWO_LINE_HALF = "14px";
-// Room for each copy's name beside the work it would lose.
-const COPIES_DIALOG_WIDTH = "w-[460px] max-w-[calc(100vw-32px)]";
 const MUTED_STYLE = { color: "var(--text-muted)" } as const;
 const EMPTY_FOLDER_CLASS = `mb-0.5 rounded-md px-3 py-1.5 text-[11px] italic text-[var(--text-muted)] ${ROW_INDENT_CLASS}`;
 // Select mode deals every deck out, a paired Mac's as well as this one's.
@@ -255,8 +253,6 @@ interface SidebarProps {
   onSettings: () => void;
   onAddProject: () => void;
   onBulkDuplicate: (name: string, count: number, opts: BulkDuplicateOptions & { editAgain: () => void }) => void;
-  onRemoveProject: (name: string) => void;
-  onRemoveProjectCascade: (name: string) => void;
   onRemoveProjectFromDisk: (name: string) => void;
   onRemoveProjectsBatch: (names: string[]) => void;
   onRenameProject: (name: string, label: string) => void;
@@ -320,7 +316,7 @@ interface PeerRowOptions {
   mark?: React.ReactNode;
 }
 
-export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, onCollapsedChange, onSelect, onOpenProjectView, onToggle, onTerminals, onTerminalTab, onStats, onUsage, onScheduled, onMobile, onFeedback, onSettings, onAddProject, onBulkDuplicate, onRemoveProject, onRemoveProjectCascade, onRemoveProjectFromDisk, onRemoveProjectsBatch, onRenameProject, onSetWorkStatus, onMoveProjectRoot, onApplySidebarLayout, onReorderDuplicate, onCreateGroup, onRenameGroup, onDeleteGroup, onToggleGroupCollapsed, onMoveProjectToGroup, onMoveProjectsToGroup, onDetachProject, onAttachProject, detached, detachedSelf, showTerminals, showStats, showUsage, showMobile, showScheduled, showSettings, duplicatingNames, pendingDuplicates }: SidebarProps) {
+export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, onCollapsedChange, onSelect, onOpenProjectView, onToggle, onTerminals, onTerminalTab, onStats, onUsage, onScheduled, onMobile, onFeedback, onSettings, onAddProject, onBulkDuplicate, onRemoveProjectFromDisk, onRemoveProjectsBatch, onRenameProject, onSetWorkStatus, onMoveProjectRoot, onApplySidebarLayout, onReorderDuplicate, onCreateGroup, onRenameGroup, onDeleteGroup, onToggleGroupCollapsed, onMoveProjectToGroup, onMoveProjectsToGroup, onDetachProject, onAttachProject, detached, detachedSelf, showTerminals, showStats, showUsage, showMobile, showScheduled, showSettings, duplicatingNames, pendingDuplicates }: SidebarProps) {
   const checkedUpdate = useUpdateCheck((s) => s.info);
   const updateInfo = checkedUpdate?.updateAvail ? checkedUpdate : null;
   const updatePutOff = useIsPutOff(updateInfo?.latestVersion ?? "");
@@ -917,44 +913,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   );
 
   const pendingRemove = confirmRemove ? allByName.get(confirmRemove) : undefined;
-  const pendingRemoveParent = pendingRemove?.parentName
-    ? allByName.get(pendingRemove.parentName)
-    : undefined;
-  const pendingRemoveLabel = pendingRemove
-    ? projectDisplayName(pendingRemove, pendingRemoveParent)
-    : "";
-  const pendingRemoveDuplicates =
-    pendingRemove && !pendingRemove.parentName
-      ? projects.filter((p) => p.parentName === pendingRemove.name)
-      : [];
-  const dupCount = pendingRemoveDuplicates.length;
-  const dupPlural = dupCount === 1 ? "" : "s";
-  const removeDialog =
-    dupCount > 0
-      ? {
-          title: `Delete project and ${dupCount} duplicate${dupPlural}`,
-          confirmLabel: "Delete",
-          onConfirm: onRemoveProjectCascade,
-          body: pendingRemove && (
-            <RemoveWithCopiesBody project={pendingRemove} copies={pendingRemoveDuplicates} />
-          ),
-        }
-      : {
-          title: "Remove project",
-          confirmLabel: "Remove",
-          onConfirm: onRemoveProject,
-          body: (
-            <>
-              Remove{" "}
-              <span className="font-medium text-[var(--text-primary)]">
-                {pendingRemoveLabel}
-              </span>{" "}
-              from lpm? This stops any running session and removes the project
-              entry. Your source folder stays on disk, so you can add it back
-              anytime.
-            </>
-          ),
-        };
 
   const pendingTrash = confirmTrash ? allByName.get(confirmTrash) : undefined;
   const pendingTrashLabel = pendingTrash ? projectDisplayName(pendingTrash) : "";
@@ -1329,7 +1287,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
                 ) : reading ? (
                   <SidebarReadingDot terminalId={reading} />
                 ) : (
-                  <ProjectStatusLight project={project} />
+                  <SidebarRowLight
+                    project={project}
+                    folded={deckCollapsed ? deckChildren : undefined}
+                    listed={listedAgents}
+                  />
                 )}
               </span>
             )}
@@ -2120,28 +2082,9 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         />
       )}
       <PeerFolderMenus />
-      {pendingRemove?.parentName && (
-        <DeleteCopyDialog
-          key={pendingRemove.name}
-          copy={pendingRemove}
-          label={pendingRemoveLabel}
-          onClose={() => setConfirmRemove(null)}
-        />
+      {pendingRemove && (
+        <RemoveProjectDialog project={pendingRemove} onClose={() => setConfirmRemove(null)} />
       )}
-      <ConfirmDialog
-        open={pendingRemove !== undefined && !pendingRemove.parentName}
-        title={removeDialog.title}
-        variant="destructive"
-        confirmLabel={removeDialog.confirmLabel}
-        confirmText={pendingRemoveLabel || undefined}
-        widthClassName={dupCount > 0 ? COPIES_DIALOG_WIDTH : undefined}
-        body={removeDialog.body}
-        onCancel={() => setConfirmRemove(null)}
-        onConfirm={() => {
-          if (confirmRemove) removeDialog.onConfirm(confirmRemove);
-          setConfirmRemove(null);
-        }}
-      />
       <ConfirmDialog
         open={confirmTrash !== null}
         title="Remove from disk"

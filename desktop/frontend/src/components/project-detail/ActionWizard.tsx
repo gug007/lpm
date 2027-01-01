@@ -78,7 +78,8 @@ import {
   textToPrompt,
   type ComposerValue,
 } from "../../composerValue";
-import { forEachAction } from "../../actionTree";
+import { findActionByPath, forEachAction } from "../../actionTree";
+import { leafKey, parentPath } from "../../actionIds";
 import { useShortcutCapture } from "../../hooks/useShortcutCapture";
 import { useSettingsStore } from "../../store/settings";
 import { configuredHotkeyCombos } from "../../hotkeys";
@@ -361,13 +362,13 @@ function runModeHint(mode: RunMode, reuse: boolean) {
   return "Runs once and shows the output in a pop-up.";
 }
 
-function wizardCopy(editing: boolean): {
+function wizardCopy(editing: boolean, option: string | null): {
   title: string;
   primary: string;
 } {
   if (editing) {
     return {
-      title: "Edit action",
+      title: option ? `Edit “${option}”` : "Edit action",
       primary: "Save changes",
     };
   }
@@ -451,6 +452,7 @@ interface FormDraft {
   configLayer: ActionConfigLayer;
   children: ChildDraft[];
   runMode: RunMode;
+  menuType?: ActionInfo["menuType"];
   reuse: boolean;
   confirm: boolean;
   // "header", "footer", the name of one of the project's zones, or zone/layer
@@ -516,6 +518,7 @@ function buildActionPatch({
   portConflict,
   children,
   runMode,
+  menuType,
   reuse,
   confirm,
   display,
@@ -564,7 +567,7 @@ function buildActionPatch({
     const inputMap = inputsToYamlMap(inputs);
     if (inputMap) set.inputs = inputMap;
     else remove.push("inputs");
-    if (runMode !== "once") set.type = runMode;
+    if (runMode !== "once" && runMode !== menuType) set.type = runMode;
     else remove.push("type");
     if (runMode === "terminal" && reuse) set.reuse = true;
     else remove.push("reuse");
@@ -697,6 +700,7 @@ function actionToDraft(action: ActionInfo, zones: readonly ZoneInfo[] = []): For
     configLayer: "project",
     children: children.length ? children : [newChild()],
     runMode: toRunMode(action.type),
+    menuType: action.menuType,
     reuse: action.reuse ?? false,
     confirm: action.confirm,
     display: placementOf(action.display, action.layer, zones),
@@ -946,7 +950,10 @@ export function ActionWizard({
     zones.some((zone) => zone.name === placementParts(display).display && zoneDisplayOf(zone) === "footer")
       ? "footer"
       : "header";
-  const { title, primary: primaryLabel } = wizardCopy(isEditing);
+  // An option in a button's menu: it goes where its button goes.
+  const menuPath = editing ? parentPath(editing.name) : null;
+  const menuName = menuPath && (findActionByPath(actions, menuPath)?.label ?? leafKey(menuPath));
+  const { title, primary: primaryLabel } = wizardCopy(isEditing, menuPath && (editing?.label ?? null));
   const savingLabel = isEditing ? "Saving..." : "Creating...";
 
   const updateField = <K extends keyof FormDraft>(
@@ -1279,7 +1286,11 @@ export function ActionWizard({
                     {title}
                   </h2>
                   <div className="mt-0.5">
-                    {isEditing ? (
+                    {menuPath ? (
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        In the {menuName} menu
+                      </div>
+                    ) : isEditing ? (
                       editSource ? (
                         <ConfigLayerMenu
                           project={projectLabel}
@@ -1518,20 +1529,22 @@ export function ActionWizard({
                       </Reveal>
                     )}
 
-                    <div
-                      onMouseEnter={() => setHoveredHint("placement")}
-                      onMouseLeave={() => setHoveredHint(null)}
-                    >
-                      <DisplayPicker
-                        display={display}
-                        zones={zones}
-                        onChange={(value) =>
-                          setDraft((prev) =>
-                            prev.display === value ? prev : { ...prev, display: value, displayTouched: true },
-                          )
-                        }
-                      />
-                    </div>
+                    {!menuPath && (
+                      <div
+                        onMouseEnter={() => setHoveredHint("placement")}
+                        onMouseLeave={() => setHoveredHint(null)}
+                      >
+                        <DisplayPicker
+                          display={display}
+                          zones={zones}
+                          onChange={(value) =>
+                            setDraft((prev) =>
+                              prev.display === value ? prev : { ...prev, display: value, displayTouched: true },
+                            )
+                          }
+                        />
+                      </div>
+                    )}
                   </WizardStep>
 
                   {shape !== "dropdown" && (
@@ -1611,6 +1624,7 @@ export function ActionWizard({
               </div>
 
               <ActionPreview
+                menuName={menuName}
                 name={name}
                 emoji={emoji}
                 color={color}

@@ -9,10 +9,12 @@ import cx.lpm.mobile.core.model.AUTOMATION_WAITING_LABEL
 import cx.lpm.mobile.core.model.AutomationCopyHold
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationMachine
+import cx.lpm.mobile.core.model.AutomationMemory
 import cx.lpm.mobile.core.model.AutomationRunHere
 import cx.lpm.mobile.core.model.copyHold
 import cx.lpm.mobile.core.model.lastRunWasTurnedAway
 import cx.lpm.mobile.core.model.pauseNow
+import cx.lpm.mobile.core.model.relativeAgo
 import cx.lpm.mobile.core.model.runHere
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationHostClock
@@ -69,6 +71,14 @@ data class SetupUi(
     val runsOn: String? = null
 )
 
+/** That its runs build on what earlier ones wrote down. */
+@Immutable
+data class MemoryUi(
+    val saved: String,
+    /** The session to open; null before the first save, and for a job in no project. */
+    val session: String?
+)
+
 /** Why the next run waits for the last one's copy to go. */
 @Immutable
 data class HoldUi(
@@ -110,12 +120,15 @@ data class AutomationDetailUiState(
     val pillTone: AutomationTone = AutomationTone.Secondary,
     val schedule: String = "",
     val nextRun: String? = null,
+    /** The run before it, left out: "Tomorrow at 2:00 AM". */
+    val skips: String? = null,
     /** Whose clock the schedule's times are, once that isn't this phone's. */
     val clockNote: String? = null,
     /** When it last looked and found nothing, once that's later than [lastRun]. */
     val lastCheck: TimeRowUi? = null,
     val lastRun: TimeRowUi? = null,
     val setup: SetupUi? = null,
+    val memory: MemoryUi? = null,
     /** The run going now, as this page's project sees it. */
     val here: AutomationRunHere = AutomationRunHere(),
     /** The run's output so far, while it runs here. */
@@ -183,6 +196,7 @@ internal fun AutomationsState.detailState(
         projects = job.projectChoices(projects),
         schedule = automationScheduleText(job),
         nextRun = job.nextRunText(project, machines, clock),
+        skips = job.skipsText(project, machines, clock),
         clockNote = AutomationHostClock.of(job.machines.map { it.id }, machines)
             ?.note(AutomationTimes.of(job), clock),
         lastCheck = job.quietAt?.takeIf { automationQuietSinceLastRun(job) }?.let {
@@ -209,6 +223,7 @@ internal fun AutomationsState.detailState(
             )
         },
         setup = job.setup(AutomationMachines.label(job, machines)),
+        memory = job.memory?.ui(project, clock),
         here = here,
         live = if (here.running) liveOutput[key]?.text.orEmpty() else null,
         liveNote = if (here.stopping) {
@@ -250,6 +265,15 @@ private fun AutomationJob.nextRunText(
     return AutomationNextRun.of(this, machines, clock)?.onClock()
 }
 
+private fun AutomationJob.skipsText(
+    project: String,
+    machines: List<AutomationMachine>,
+    clock: AutomationClock
+): String? {
+    if (automationOnHold(this, project) || isPaused(clock, project)) return null
+    return AutomationNextRun.of(this, machines, clock)?.skips?.let(clock::clock)
+}
+
 private fun AutomationCopyHold.ui(clock: AutomationClock, projects: ProjectsState): HoldUi {
     val listed = projects.project(copy) != null
     return HoldUi(
@@ -259,6 +283,16 @@ private fun AutomationCopyHold.ui(clock: AutomationClock, projects: ProjectsStat
             removing = !listed && copy in projects.removedHere
         ),
         copy = copy.takeIf { listed }
+    )
+}
+
+private fun AutomationMemory.ui(project: String, clock: AutomationClock): MemoryUi {
+    val at = saved[project]
+    return MemoryUi(
+        saved = at?.let {
+            "Saved ${relativeAgo(it, clock.now.epochSecond)}"
+        } ?: "Nothing saved yet",
+        session = session.takeIf { at != null && project.isNotEmpty() }
     )
 }
 

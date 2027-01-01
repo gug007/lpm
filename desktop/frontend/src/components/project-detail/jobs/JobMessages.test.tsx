@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContentZoom } from "../../../hooks/useContentZoom";
 import type { JobHistoryEntry, JobInfo } from "../../../jobsFormat";
 import { useAppStore } from "../../../store/app";
+import { useMemoryOpen } from "../../../store/memoryOpen";
 import type { ProjectInfo } from "../../../types";
 import { JobMessages } from "./JobMessages";
 
@@ -109,6 +110,29 @@ describe("an automation held up by its last copy", () => {
     await show({ holds });
     expect(host.textContent).toContain("shop-2, the last run's copy.");
     expect(button("Remove copy…")).toBeUndefined();
+  });
+});
+
+describe("what an automation remembers", () => {
+  const savedAt = Math.floor(Date.now() / 1000) - 2 * 3600 - 60;
+  const task = { runKind: "prompt", description: "Make the checks pass.", agent: "claude" } as const;
+
+  it("says when it was last saved and opens that session in the project's Memory tab", async () => {
+    const openProjectDetailView = vi.fn();
+    useAppStore.setState({ openProjectDetailView });
+    await show({ ...task, memory: { session: "job-fix-ci", saved: [{ project: "shop", at: savedAt }] } });
+    expect(host.textContent).toContain("Remembers earlier runs · saved 2h ago");
+    await press("Open memory");
+    expect(openProjectDetailView).toHaveBeenCalledWith("shop", "terminal");
+    expect(useMemoryOpen.getState().open).toMatchObject({ project: "shop", session: "job-fix-ci" });
+  });
+
+  it("has nothing to open before the first save, and no line with Memory off", async () => {
+    await show({ ...task, memory: { session: "job-fix-ci", saved: [{ project: "docs", at: savedAt }] } });
+    expect(host.textContent).toContain("Remembers earlier runs · nothing saved yet");
+    expect(button("Open memory")).toBeUndefined();
+    await show(task);
+    expect(host.textContent).not.toContain("Remembers");
   });
 });
 

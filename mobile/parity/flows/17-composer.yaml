@@ -40,7 +40,7 @@ tags: [demo, terminal, composer]
     notVisible: "Favorites"
     timeout: 5000
 - tapOn: "Add"
-- tapOn: "Rewrite with AI"
+- tapOn: "Refine with AI"
 - extendedWaitUntil:
     visible: "Improve writing"
     timeout: 5000

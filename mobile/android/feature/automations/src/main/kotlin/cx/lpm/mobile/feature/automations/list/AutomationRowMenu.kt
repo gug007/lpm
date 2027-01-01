@@ -59,6 +59,22 @@ internal fun AutomationRowMenu(
                 icon = painterResource(R.drawable.ic_drafts)
             )
         }
+        row.skip?.let { skip ->
+            ContextMenuItem(
+                title = stringResource(
+                    if (skip.skipped) {
+                        AutomationsR.string.row_dont_skip
+                    } else {
+                        AutomationsR.string.row_skip_next
+                    }
+                ),
+                onClick = { actions.skipNext(job, !skip.skipped) },
+                icon = painterResource(
+                    if (skip.skipped) R.drawable.ic_undo else R.drawable.ic_skip_next
+                ),
+                subtitle = skip.time
+            )
+        }
         if (switches) {
             ContextMenuItem(
                 title = stringResource(

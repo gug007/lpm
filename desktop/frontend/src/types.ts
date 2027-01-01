@@ -192,6 +192,8 @@ export interface ActionInfo {
   // is ready. Only meaningful for terminal actions whose cmd starts an agent CLI.
   prompt?: string;
   type?: ActionType;
+  // Set for an option being edited: its button's type, which it has anyway.
+  menuType?: ActionType;
   reuse?: boolean;
   position?: number;
   inputs?: ActionInputInfo[];
@@ -349,6 +351,9 @@ export interface ProjectInfo {
   // known, whatever the two lists above hold.
   statusUnknown?: boolean;
   configError?: string;
+  // Where its folder was, when it was moved or deleted outside lpm: nothing
+  // starts in it until it's back.
+  folderGone?: string;
   // Actions left out because they don't parse, each naming where and why.
   actionErrors?: string[];
   // Why the repo's .lpm.yml doesn't load; absent while it does.

@@ -130,7 +130,7 @@ struct ProfileEditorSheet: View {
             Button("Delete", role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Remove it from this project. The services themselves stay. This can't be undone.")
+            Text("Remove it from this project. The services themselves stay.")
         }
     }
 
@@ -183,8 +183,8 @@ struct ProfileEditorSheet: View {
 
     private func remove() {
         guard let editing = editingName else { return }
-        pendingToken = model.configMutationDoneToken
-        model.deleteProfile(project: project.name, name: editing)
+        model.deleteFromConfig(.profile, editing, in: project)
+        dismiss()
     }
 }
 

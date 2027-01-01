@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { useSettingsStore } from "../store/settings";
 import { FOOTER_LESSONS } from "../footerLessons";
+import { hideTips } from "../hideTips";
 import { APP_TIPS, shuffledTips } from "./appTips";
-import { AppTipLesson } from "./AppTipLesson";
-import { AppTipText } from "./AppTipText";
+import { AppTipItem } from "./AppTipItem";
 import { AppTipsModal } from "./AppTipsModal";
 import { footerItemAt } from "./tipRotation";
 
@@ -29,6 +29,8 @@ export function AppTip({ rowHeight }: { rowHeight?: number }) {
   const [showAll, setShowAll] = useState(false);
   const slotRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  // How many more tips Next tip may pass over, for one that fits.
+  const passes = useRef(0);
 
   useEffect(() => {
     if (paused || count <= 1) return;
@@ -44,15 +46,33 @@ export function AppTip({ rowHeight }: { rowHeight?: number }) {
     const slot = slotRef.current;
     const content = contentRef.current;
     if (!slot || !content) return;
-    const measure = () => setFits(content.offsetWidth <= slot.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
+    const measure = () => {
+      const fitting = content.offsetWidth <= slot.clientWidth;
+      setFits(fitting);
+      return fitting;
+    };
+    if (measure()) passes.current = 0;
+    else if (passes.current > 0) {
+      passes.current -= 1;
+      setIndex((i) => i + 1);
+    }
+    const ro = new ResizeObserver(() => void measure());
     ro.observe(slot);
     return () => ro.disconnect();
   }, [index, count, dismissed]);
 
   const item = footerItemAt(index, tips, lessons);
   if (dismissed || !item) return null;
+
+  const next = () => {
+    passes.current = count;
+    setIndex((i) => i + 1);
+  };
+  const hide = () => {
+    // The pointer is on the card, which goes without it ever leaving.
+    setPaused(false);
+    void hideTips();
+  };
 
   return (
     <>
@@ -69,30 +89,21 @@ export function AppTip({ rowHeight }: { rowHeight?: number }) {
             fits ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          {item.kind === "lesson" ? (
-            <span key={`lesson:${item.lesson.id}`} className="app-tip-in flex items-center">
-              <AppTipLesson lesson={item.lesson} />
-            </span>
-          ) : (
-            <>
-              {DEV ? (
-                <button
-                  type="button"
-                  onClick={() => setShowAll(true)}
-                  aria-label="Show all tips"
-                  title="Show all tips"
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--accent-amber)] transition-colors hover:bg-[var(--composer-hover-bg)]"
-                >
-                  <Lightbulb className="h-3.5 w-3.5" />
-                </button>
-              ) : (
-                <Lightbulb className="h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]" />
-              )}
-              <span key={item.tip.id} className="app-tip-in flex items-center">
-                <AppTipText tip={item.tip} />
-              </span>
-            </>
-          )}
+          {item.kind === "tip" &&
+            (DEV ? (
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                aria-label="Show all tips"
+                title="Show all tips"
+                className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[var(--accent-amber)] transition-colors hover:bg-[var(--composer-hover-bg)]"
+              >
+                <Lightbulb className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <Lightbulb className="h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]" />
+            ))}
+          <AppTipItem item={item} onNext={next} onHide={hide} />
         </div>
       </div>
       {DEV && <AppTipsModal open={showAll} onClose={() => setShowAll(false)} />}

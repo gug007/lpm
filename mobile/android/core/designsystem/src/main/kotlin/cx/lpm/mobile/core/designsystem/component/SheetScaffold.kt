@@ -20,7 +20,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 /**
  * A sheet's chrome as iOS draws a `NavigationStack` in a sheet: grouped background,
  * the centered [title] with an optional [titleTrailing] beside it, an optional
- * [leading] button ("Cancel") and the trailing "Done" glass capsule, with an optional
+ * [leading] button ("Cancel"), or two of them when [leadingWide], and the trailing "Done" glass capsule, with an optional
  * [beforeDone] ahead of it.
  */
 @Composable
@@ -31,6 +31,7 @@ fun SheetScaffold(
     doneLabel: String = "Done",
     doneEnabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    leadingWide: Boolean = false,
     titleTrailing: (@Composable () -> Unit)? = null,
     beforeDone: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -49,7 +50,11 @@ fun SheetScaffold(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(
-                        start = if (beforeDone == null) 96.dp else 56.dp,
+                        start = when {
+                            leadingWide -> 100.dp
+                            beforeDone == null -> 96.dp
+                            else -> 56.dp
+                        },
                         end = if (beforeDone == null) 96.dp else 148.dp
                     ),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

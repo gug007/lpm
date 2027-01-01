@@ -187,6 +187,14 @@ export const ROWS = {
     description: "Double-click a project in the sidebar to start it, or stop it if it's running",
     keywords: ["toggle", "run"],
   },
+  "general.stopServicesOnQuit": {
+    kind: "row",
+    tab: "general",
+    id: "general.stopServicesOnQuit",
+    label: "Stop services when lpm quits",
+    description: "Otherwise they keep running with lpm closed. A restart for an update never stops them",
+    keywords: ["quit", "close", "exit", "dev server", "servers", "ports", "running", "background", "battery", "memory"],
+  },
   "general.sidebarRows": {
     kind: "row",
     tab: "general",
@@ -787,9 +795,9 @@ export const ROWS = {
     kind: "row",
     tab: "agents",
     id: "agents.quickActions",
-    label: "Quick actions",
-    description: "Saved instructions in the input's Actions menu. lpm Link shows them too",
-    keywords: ["composer actions", "actions", "prompt", "instruction", "snippet", "template"],
+    label: "Refine with AI",
+    description: "The rewrites its menu offers in the prompt box. lpm Link shows them too",
+    keywords: ["quick actions", "composer actions", "rewrite", "prompt", "instruction", "snippet", "template"],
   },
   "ai.voiceToText": {
     kind: "row",
@@ -880,7 +888,7 @@ export const ROWS = {
     reach: "any",
     label: "Claude accounts",
     description: "Every Claude login lpm knows here. Sign in, sign in again, rename or remove each one",
-    keywords: ["login", "sign in", "account", "accounts", "multiple", "switch", "claude", "ai & integrations"],
+    keywords: ["login", "sign in", "account", "accounts", "multiple", "switch", "turn order", "claude", "ai & integrations"],
   },
   "ai.addClaudeAccount": {
     kind: "row",
@@ -1147,7 +1155,7 @@ export const ROWS = {
     id: "backup.export",
     label: "Export config",
     description: `Saves your projects, templates and settings in one file, to bring to ${MACHINE.anotherMachine}`,
-    keywords: ["backup", "archive", "transfer"],
+    keywords: ["backup", "archive", "transfer", "to-dos", "memory", "folders", "refine", "new computer"],
   },
   "backup.import": {
     kind: "row",

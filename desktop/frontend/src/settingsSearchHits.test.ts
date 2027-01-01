@@ -9,6 +9,13 @@ function grouped(query: string) {
   return groupSearchResults(matchSettings(entries, query), query);
 }
 
+describe("Refine with AI", () => {
+  it.each(["refine", "rewrite", "quick actions"])("is found by %s", (query) => {
+    const agents = grouped(query).find((g) => g.page === "Agents");
+    expect(agents?.hits.map((h) => h.entry.label)).toContain("Refine with AI");
+  });
+});
+
 describe("groupSearchResults", () => {
   it("puts twins under the page each lives on", () => {
     const groups = grouped("caffeinate");

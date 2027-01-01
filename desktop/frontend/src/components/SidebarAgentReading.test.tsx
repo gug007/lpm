@@ -85,7 +85,7 @@ describe("the row being read aloud", () => {
 
   it("offers Play once paused, and nothing to press while the voice is prepared", () => {
     read("paused");
-    expect(labelled("Play reading")).toHaveLength(2);
+    expect(labelled("Resume reading")).toHaveLength(2);
     read("loading");
     const preparing = labelled("Preparing voice");
     expect(preparing).toHaveLength(2);

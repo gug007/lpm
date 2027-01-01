@@ -27,6 +27,8 @@ struct ActionPopupWebView: UIViewRepresentable {
     let name: String?
     /// Changes when the page's errors were cleared.
     let clears: Int
+    /// Where the app screen's Find reaches the page.
+    var find: PreviewTextHandle?
     let onFailure: () -> Void
     /// A report of `page-errors.js`, as JSON.
     let onErrors: (String) -> Void
@@ -54,6 +56,11 @@ struct ActionPopupWebView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: ActionPopupPage.handler)
         config.userContentController.add(context.coordinator, name: ActionPopupPage.errorsHandler)
         context.coordinator.web = web
+        if let find {
+            web.isFindInteractionEnabled = true
+            context.coordinator.find = find
+            find.attach(web)
+        }
         return web
     }
 
@@ -83,6 +90,7 @@ struct ActionPopupWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
+        coordinator.find?.detach(web)
         web.stopLoading()
         web.navigationDelegate = nil
         web.uiDelegate = nil
@@ -101,6 +109,7 @@ struct ActionPopupWebView: UIViewRepresentable {
         var onFailure: (() -> Void)?
         var onErrors: ((String) -> Void)?
         var onAsk: ((ActionPageAsk, @escaping (ActionPageRunResult) -> Void) -> Void)?
+        var find: PreviewTextHandle?
         let files = ActionPageFiles()
         weak var web: WKWebView?
         /// The next main-frame navigation is the page's own load.

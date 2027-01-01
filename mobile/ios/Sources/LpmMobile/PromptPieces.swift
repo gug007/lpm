@@ -4,7 +4,7 @@ import Foundation
 /// "@" menu captured (logs, output, changes, a commit, a pull request, an issue)
 /// or a file or folder.
 struct PromptChip: Equatable {
-    enum Kind: Equatable { case terminal, service, diff, commit, pr, issue, file, folder }
+    enum Kind: Equatable { case terminal, service, diff, commit, pr, issue, note, file, folder }
     /// The composer's chip families: places indigo, git orange, output teal, the rest sky.
     enum Hue { case place, git, output, sky }
 
@@ -19,7 +19,7 @@ struct PromptChip: Equatable {
         case .terminal, .service: return .output
         case .diff, .commit, .pr, .issue: return .git
         case .folder: return .place
-        case .file: return .sky
+        case .file, .note: return .sky
         }
     }
 
@@ -31,6 +31,7 @@ struct PromptChip: Equatable {
         case .commit: return "smallcircle.filled.circle"
         case .pr: return "arrow.triangle.pull"
         case .issue: return "circle.circle"
+        case .note: return "note"
         case .file: return "doc"
         case .folder: return "folder"
         }
@@ -45,6 +46,7 @@ struct PromptChip: Equatable {
         case .commit: return "Commit"
         case .pr: return "Pull request"
         case .issue: return "Issue"
+        case .note: return "Note"
         case .file: return "File"
         case .folder: return "Folder"
         }
@@ -176,6 +178,9 @@ enum PromptPieces {
         }
         if let m = line.firstMatch(of: #/Issue \#(\d+)$/#) {
             return (m.range.lowerBound, chip(.issue, "#\(m.output.1)", Thread(body).title))
+        }
+        if let m = line.firstMatch(of: #/Project note$/#) {
+            return (m.range.lowerBound, chip(.note, MentionNote.name(body), nil))
         }
         return nil
     }

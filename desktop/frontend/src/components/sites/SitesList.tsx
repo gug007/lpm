@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import {
+  AgentBrowserAct,
   LoginAdd,
   LoginEdit,
   LoginRemove,
@@ -11,12 +12,13 @@ import {
   SiteSignOut,
 } from "../../../bridge/commands";
 import { MACHINE } from "../../machineWords";
-import { siteOfAddress, type LoginInput, type SiteRow } from "../../sites";
+import { siteAddress, siteOfAddress, type LoginInput, type SiteRow } from "../../sites";
 import { toast } from "../../notifications/toast";
 import { BTN_SECONDARY_SM } from "../ui/buttons";
 import { CARD_CLASS } from "../ui/fields";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
+import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { ChromeImportDialog } from "./ChromeImportDialog";
 import { LoginDialog } from "./LoginDialog";
@@ -42,6 +44,7 @@ export function SitesList({
   onePassword,
   myChrome,
   onServer = false,
+  noScreen = false,
 }: {
   project: string;
   /** A project as the sidebar names it. */
@@ -53,6 +56,8 @@ export function SitesList({
   myChrome: boolean;
   /** A paired server's project: nobody can sign in on it by hand, and its logins aren't shared. */
   onServer?: boolean;
+  /** Its computer has no screen to show the browser on. */
+  noScreen?: boolean;
 }) {
   const name = nameOf(project);
   const [states, setStates] = useState<Record<string, SiteRowState>>({});
@@ -97,6 +102,14 @@ export function SitesList({
   const done = (row: SiteRow, finished: boolean) => {
     setState(row.site, "idle");
     void SiteSignedIn(project, row.site, finished).catch(() => undefined);
+  };
+
+  const openSite = async (row: SiteRow) => {
+    try {
+      await AgentBrowserAct(project, "open", undefined, siteAddress(row));
+    } catch (err) {
+      toast.error(`Couldn't open ${row.site}`, { description: String(err) });
+    }
   };
 
   const signOut = async (row: SiteRow) => {
@@ -154,6 +167,7 @@ export function SitesList({
     }
   };
 
+  const openLabel = myChrome ? "Open in Chrome" : "Open in the agent browser";
   const everyone = (row: SiteRow) => row.sharedWith.includes("*");
   const removingOwner = removing ? nameOf(removing.owner) : "";
 
@@ -221,6 +235,8 @@ export function SitesList({
               state={states[row.site] ?? "idle"}
               myChrome={myChrome}
               onServer={onServer}
+              openLabel={openLabel}
+              onOpen={noScreen ? undefined : () => void openSite(row)}
               onSignIn={() => void signIn(row)}
               onSignOut={() => void signOut(row)}
               onDone={(finished) => done(row, finished)}
@@ -243,6 +259,15 @@ export function SitesList({
           minWidth={200}
           onClose={() => setMenu(null)}
         >
+          {!noScreen && (
+            <>
+              <ContextMenuItem
+                label={openLabel}
+                onClick={() => (void openSite(menu.row), setMenu(null))}
+              />
+              <ContextMenuSeparator />
+            </>
+          )}
           {menu.row.never && (
             <ContextMenuItem
               label="Let agents ask again"

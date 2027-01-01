@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.automations.detail
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -68,7 +71,8 @@ class AutomationDetailScreenTest {
                     runBar = { events += "run bar" },
                     stopHere = { events += "stop here" },
                     openCopy = { events += "open $it" },
-                    removeCopy = { events += "remove $it" }
+                    removeCopy = { events += "remove $it" },
+                    openMemory = { events += "memory $it" }
                 )
             )
         }
@@ -85,6 +89,22 @@ class AutomationDetailScreenTest {
         compose.onNodeWithContentDescription("Edit automation").performClick()
         compose.onNodeWithText("Run now").performClick()
         assertEquals(listOf("schedule", "setup", "edit", "run bar"), events)
+    }
+
+    @Test
+    fun whatItsRunsRememberOpensOnceItWasSaved() {
+        var memory by mutableStateOf(MemoryUi("Saved 2h ago", "job-release-notes"))
+        compose.setContent {
+            LpmTheme { AutomationMemoryRow(memory, onOpen = { events += "memory $it" }) }
+        }
+        compose.onNodeWithText("Saved 2h ago", substring = true).assertExists()
+        compose.onNode(hasText("Remembers earlier runs") and hasClickAction()).performClick()
+        assertEquals(listOf("memory job-release-notes"), events)
+        memory = MemoryUi("Nothing saved yet", null)
+        compose.onNodeWithText("Nothing saved yet", substring = true).assertExists()
+        compose.onAllNodes(
+            hasText("Remembers earlier runs") and hasClickAction()
+        ).assertCountEquals(0)
     }
 
     @Test

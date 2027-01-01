@@ -9,7 +9,7 @@ import { isWindows } from "./platform";
 // zooms the page (interface_size.rs), in every window at once; terminal text
 // keeps its own size (useTerminalFontSize).
 
-export const INTERFACE_SIZES = [0.9, 1, 1.1, 1.25] as const;
+export const INTERFACE_SIZES = [0.9, 1, 1.1, 1.25, 1.5] as const;
 
 /** The offered size nearest `value`; unset or unreadable is 100%. */
 export function interfaceSizeOf(value: unknown): number {

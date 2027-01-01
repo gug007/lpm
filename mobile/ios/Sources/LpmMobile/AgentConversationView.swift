@@ -329,18 +329,15 @@ private struct ConversationAtWork: View {
     let activity: WorkingActivity?
     let tokens: Int?
 
+    private var held: ConversationHeld? { model.conversations.list(source.key).held }
+
     var body: some View {
         if let pause = agent.pause {
-            HStack(spacing: 6) {
-                ConversationWorkingMark(provider: agent.provider, breathing: false)
-                Text("\(AgentPause.label) · \(pause.shellsLabel)").agentTone(agent)
-            }
-            .font(.subheadline.weight(.medium))
-            .accessibilityElement(children: .combine)
-        } else if case .retry(let reason, let next, let attempt, let of) = model.conversations.list(source.key).held {
+            ConversationPausedLine(agent: agent, pause: pause)
+        } else if case .retry(let reason, let next, let attempt, let of) = held {
             ConversationRetryingLine(provider: agent.provider, reason: reason, next: next, attempt: attempt, of: of)
         } else {
-            ConversationWorkingLine(agent: agent, activity: activity, tokens: tokens)
+            ConversationWorkingLine(agent: agent, activity: held == .compact ? .compacting : activity, tokens: tokens)
         }
     }
 }

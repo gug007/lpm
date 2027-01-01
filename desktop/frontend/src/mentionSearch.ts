@@ -2,8 +2,9 @@
 // ways to say where a file is. "src/content/" lists that folder and words after
 // it search below it, "auth-service/session" searches another project's files,
 // and a ":40" or ":40-60" at the end is the place in the file, not its name.
+// The word in a row's tag finds it too, after the rows with it in their name.
 
-import { rankMentions, type MentionItem } from "./mentions";
+import { rankMentions, type MentionItem, type MentionKind } from "./mentions";
 import { basename } from "./path";
 
 // A folder is listed to be walked through, so nearly any fits whole.
@@ -57,6 +58,39 @@ export function splitLines(frag: string): { path: string; lines: string } | null
 
 export const linesLabel = (lines: string) => (lines.includes("-") ? `lines ${lines.replace("-", "–")}` : `line ${lines}`);
 
+// In the order their rows are listed. Files have no word: "@file" would list them all.
+const KIND_WORDS: [MentionKind, string][] = [
+  ["service-log", "logs"],
+  ["terminal-log", "logs"],
+  ["agent", "agents"],
+  ["diff", "diffs"],
+  ["branch-diff", "diffs"],
+  ["pr", "pull requests"],
+  ["issue", "issues"],
+  ["commit", "commits"],
+  ["branch", "branches"],
+  ["memory", "memory"],
+  ["project", "projects"],
+  ["duplicate", "duplicates"],
+  ["computer", "computers"],
+  ["note", "notes"],
+];
+
+// Fewer letters than this begin too many of the words.
+const MIN_WORD = 2;
+const WORD_LIMIT = 50;
+
+/** Whether `frag` is how the word for rows of `kind` starts. */
+export function namesKind(frag: string, kind: MentionKind): boolean {
+  const typed = frag.toLowerCase();
+  return typed.length >= MIN_WORD && KIND_WORDS.some(([of, word]) => of === kind && word.startsWith(typed));
+}
+
+function ofKind(pool: MentionItem[], frag: string): MentionItem[] {
+  const kinds = KIND_WORDS.filter(([kind]) => namesKind(frag, kind));
+  return kinds.flatMap(([kind]) => pool.filter((it) => it.kind === kind).slice(0, WORD_LIMIT));
+}
+
 export function searchMentions(
   pool: MentionItem[],
   frag: string,
@@ -67,7 +101,9 @@ export function searchMentions(
     const theirs = other?.items.filter(keep) ?? [];
     return [...find(from, text), ...(other?.rest ? find(theirs, other.rest) : contents(theirs, ""))];
   };
-  const asTyped = search(pool, frag, () => true);
+  const named = search(pool, frag, () => true);
+  const listed = new Set(named);
+  const asTyped = [...named, ...ofKind(pool, frag).filter((it) => !listed.has(it))];
   const at = splitLines(frag);
   if (!at) return asTyped;
   const files = search(pool.filter(isFile), at.path, isFile);

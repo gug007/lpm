@@ -37,6 +37,9 @@
     <string name="notes_chat_empty_description">Write the first note in this chat below.</string>
     <string name="notes_note_edit">Edit</string>
     <string name="notes_note_copy">Copy</string>
+    <string name="notes_note_save_todo">Save as To-do</string>
+    <string name="notes_todo_saved">Saved to %1$s\'s to-dos</string>
+    <string name="notes_todo_open">Open</string>
     <string name="notes_note_edited">Edited</string>
     <plurals name="notes_deleted">
         <item quantity="one">Note deleted</item>

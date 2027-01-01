@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.dictation.plusDictated
 import cx.lpm.mobile.core.data.dictation.projectHint
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.navigation.NoteChatKey
@@ -30,8 +31,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -72,7 +75,13 @@ class NoteChatViewModel @AssistedInject constructor(
 
     private fun chatState(s: MacSession) = s.store<NotesStore>().let { notes ->
         val draft = drafts.draft(s.noteDraftKey(key.project, key.chatId))
-        combine(notes.state, notes.attachments.state, draft) { state, files, draft ->
+        val keepsTodos = s.store<TodosStore>().state.map { it.available }.distinctUntilChanged()
+        combine(
+            notes.state,
+            notes.attachments.state,
+            draft,
+            keepsTodos
+        ) { state, files, draft, todos ->
             noteChatUiState(
                 key.project,
                 key.chatId,
@@ -80,7 +89,8 @@ class NoteChatViewModel @AssistedInject constructor(
                 state,
                 files,
                 draft,
-                NotesClock(clock.instant(), clock.zone)
+                NotesClock(clock.instant(), clock.zone),
+                todos
             )
         }
     }
@@ -113,6 +123,14 @@ class NoteChatViewModel @AssistedInject constructor(
 
     fun delete(note: NoteMessage) {
         store?.deletes?.remove(key.project, note)
+    }
+
+    /** Saves [note] as a to-do of its project, and has the composer say where. It stays here too. */
+    fun keepAsTodo(note: NoteMessage): Boolean {
+        val mac = sessions[key.session] ?: return false
+        val saved = mac.keepNoteAsTodo(key.project, note)
+        editDraft { it.copy(savedTo = saved, warning = if (saved == null) TODO_OFFLINE else null) }
+        return saved != null
     }
 
     fun undoDelete() {
@@ -205,7 +223,7 @@ class NoteChatViewModel @AssistedInject constructor(
         draftKey?.let { drafts.dropFile(it, id) }
     }
 
-    fun dismissWarning() = editDraft { it.copy(warning = null) }
+    fun dismissToast() = editDraft { it.copy(warning = null, savedTo = null) }
 
     private suspend fun encode(to: NoteDraftKey, id: Long, uri: String) {
         val encoded = media.encodeImage(uri)

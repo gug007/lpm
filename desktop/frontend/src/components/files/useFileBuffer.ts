@@ -3,6 +3,7 @@ import { toast } from "../../notifications/toast";
 import { ReadProjectFile, WriteFileIfUnchanged } from "../../../bridge/commands";
 import { useGitChanged } from "../../hooks/useGitChanged";
 import { joinAbs } from "../../path";
+import type { SaveResult } from "../../store/unsavedEdits";
 import { heldFiles, holdFiles, type DirtyBuffer } from "./fileDrafts";
 
 export interface OpenFile {
@@ -154,9 +155,10 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
 
   // Compare-and-swap write: lands only while the disk still matches
   // `expected`, otherwise raises the conflict for the user to resolve.
-  // Resolves to whether the text reached the disk.
+  // `quiet` leaves the good news, and a conflict in a file that isn't open, to
+  // the caller.
   const casWrite = useCallback(
-    async (path: string, expected: string, content: string): Promise<boolean> => {
+    async (path: string, expected: string, content: string, quiet = false): Promise<SaveResult> => {
       savingRef.current = true;
       savesRef.current++;
       setSaving(true);
@@ -168,14 +170,14 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
         if (res?.written) {
           markClean(path, content);
           setConflict((c) => (c?.path === path ? null : c));
-          toast.success("Saved");
-          return true;
+          if (!quiet) toast.success("Saved");
+          return "saved";
         }
-        setConflict({ path, theirs: res?.currentContent ?? "" });
-        return false;
+        if (!quiet || fileRef.current?.path === path) setConflict({ path, theirs: res?.currentContent ?? "" });
+        return "conflict";
       } catch (err) {
         toast.error(typeof err === "string" && err ? err : err instanceof Error ? err.message : "Could not save file");
-        return false;
+        return "failed";
       } finally {
         savingRef.current = false;
         setSaving(false);
@@ -189,8 +191,17 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
     if (!f || !f.writable || savingRef.current) return false;
     const held = buffersRef.current.get(f.path);
     if (!held) return false;
-    return casWrite(f.path, held.baseline, held.draft);
+    return (await casWrite(f.path, held.baseline, held.draft)) === "saved";
   }, [casWrite]);
+
+  /** Saves `path`'s draft, whichever file is open. */
+  const saveDraft = useCallback(
+    async (path: string): Promise<SaveResult> => {
+      const held = buffersRef.current.get(path);
+      return held ? casWrite(path, held.baseline, held.draft, true) : "saved";
+    },
+    [casWrite],
+  );
 
   const resolveConflict = useCallback(
     async (mode: "overwrite" | "theirs" | "dismiss") => {
@@ -298,6 +309,7 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
     close,
     setDraft,
     save,
+    saveDraft,
     resolveConflict,
   };
 }

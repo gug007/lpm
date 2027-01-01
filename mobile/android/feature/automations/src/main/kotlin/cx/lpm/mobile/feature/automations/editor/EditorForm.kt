@@ -133,6 +133,7 @@ private fun PromptRows(state: AutomationEditorUiState, onEdit: DraftEdit) {
         fieldModifier = Modifier.heightIn(min = 44.dp),
         maxLines = PROMPT_MAX_LINES
     )
+    PromptSkills(draft.prompt, state.skills) { v -> onEdit { it.copy(prompt = v) } }
     val defaultLabel = state.defaultAgent
         ?.let { stringResource(R.string.editor_agent_default_named, agentLabel(it)) }
         ?: stringResource(R.string.editor_agent_default)

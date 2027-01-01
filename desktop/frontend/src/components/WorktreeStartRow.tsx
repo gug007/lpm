@@ -3,6 +3,9 @@ import { BranchPicker } from "./BranchPicker";
 import { branchKey } from "./branchUtils";
 import { CARD_CLASS, HELPER_TEXT, SECTION_LABEL } from "./ui/fields";
 
+const LATEST_LINK =
+  "text-[var(--text-primary)] underline decoration-[var(--text-muted)] underline-offset-[3px] transition-colors hover:decoration-[var(--text-primary)]";
+
 interface WorktreeStartRowProps {
   root: string;
   start: WorktreeStart;
@@ -35,7 +38,23 @@ export function WorktreeStartRow({ root, start }: WorktreeStartRowProps) {
         </div>
       </div>
       <p className={`-mt-1 min-h-4 px-4 pb-3 ${HELPER_TEXT}`}>
-        {outdated ? `Update lpm on ${outdated} to start from another branch.` : note}
+        {outdated ? (
+          `Update lpm on ${outdated} to start from another branch.`
+        ) : (
+          <>
+            {note?.text}
+            {note?.behind && <span className="text-[var(--accent-amber-text)]">{note.behind}</span>}
+            {note?.rest}
+            {note?.latest && (
+              <>
+                {" "}
+                <button type="button" onClick={() => pick(note.latest!)} className={LATEST_LINK}>
+                  Start from {branchKey(note.latest)}
+                </button>
+              </>
+            )}
+          </>
+        )}
       </p>
     </div>
   );

@@ -1,3 +1,4 @@
+import { accountPins } from "./accountPins";
 import { joinPath } from "../../path";
 import { EVERY_SERVICE } from "../../projectStartProfile";
 import type { ActionInfo, ProjectInfo } from "../../types";
@@ -57,6 +58,7 @@ function info(p: Project): ProjectInfo {
     root: p.root,
     label: p.label,
     about: p.about,
+    ...accountPins(p.name),
     running: p.running.size > 0,
     services: p.services.filter((s) => p.running.has(s.name)).map((s) => serviceInfo(p, s)),
     allServices: p.services.map((s) => serviceInfo(p, s)),
@@ -75,6 +77,7 @@ function info(p: Project): ProjectInfo {
     ...copyPortsInfo(p),
     setup: p.setup,
     installing: p.installing,
+    folderGone: p.folderGone ? p.root : undefined,
   };
 }
 
@@ -173,6 +176,15 @@ export const projectCommands: CommandMap = {
       port: h.port,
       identityFile: "~/.ssh/id_ed25519",
     })),
+  project_folder_gone: ({ name }) => !!project(String(name))?.folderGone,
+  locate_imported_project: ({ project: name, folder }) => {
+    const p = project(String(name));
+    if (!p) return [];
+    p.root = String(folder).replace(/^~(?=\/)/, HOME);
+    p.folderGone = undefined;
+    changed();
+    return [{ project: p.name, root: String(folder) }];
+  },
   remove_project: ({ name, keepBranch }) => {
     if (keepBranch) leaveBranch(String(name));
     return remove([String(name)]);

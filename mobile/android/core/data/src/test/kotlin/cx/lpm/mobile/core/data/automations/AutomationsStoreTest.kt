@@ -1,8 +1,10 @@
 package cx.lpm.mobile.core.data.automations
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.AutomationCopyHold
+import cx.lpm.mobile.core.model.AutomationMailAnswer
 import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +51,34 @@ class AutomationsStoreTest {
         assertEquals(2, state.unread("storefront"))
         assertEquals(1, state.unread("api-gateway"))
         assertEquals(0, state.unread("blog"))
+    }
+
+    @Test
+    fun `a mail check the link took is asked for again, and a silent Mac ends it`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf(LpmClient.MAIL_PREVIEW_FEATURE))
+        socket.receive(
+            """{"t":"jobs","ok":true,"jobs":[{"id":"bills","project":"web","valid":true,""" +
+                """"schedule":{"mode":"event","on":"mailReceived"}}]}"""
+        )
+        testScheduler.runCurrent()
+        val store = h.store
+        store.loadMail(h.job("bills"))
+        testScheduler.runCurrent()
+        assertEquals(1, socket.sentOf("mailPreview").size)
+        store.onConnectionReset()
+        assertTrue(store.state.value.mail.isEmpty())
+        store.onReady(checkNotNull(h.session.client))
+        testScheduler.runCurrent()
+        assertEquals(2, socket.sentOf("mailPreview").size)
+        val answer = { store.state.value.mail.values.single() }
+        assertEquals(AutomationMailAnswer.Checking, answer())
+        repeat(10) {
+            testScheduler.advanceTimeBy(10_000)
+            socket.receive("""{"t":"pong"}""")
+            testScheduler.runCurrent()
+        }
+        assertEquals(AutomationMailAnswer.Failed("The Mac didn't respond."), answer())
     }
 
     @Test

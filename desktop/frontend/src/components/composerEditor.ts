@@ -544,6 +544,14 @@ export function lineBeforeCaret(root: HTMLElement): string | null {
 
 // Everything from the field start up to a collapsed caret, chips as in
 // lineBeforeCaret — for triggers that need to know where the prompt begins.
+// Where a menu opened at the caret anchors: the caret, or the field when it has
+// no box of its own.
+export function caretRect(root: HTMLElement): DOMRect {
+  const sel = window.getSelection();
+  const caret = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).getBoundingClientRect() : null;
+  return caret && caret.height > 0 ? caret : root.getBoundingClientRect();
+}
+
 export function textBeforeCaret(root: HTMLElement): string | null {
   return serializedPrefixToCaret(root, () => LINE_CHIP_PLACEHOLDER);
 }

@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { gutterDigits, hunkLabel, parseDiffRows, type DiffRow } from "./diffRows";
+import { firstChangedLine, gutterDigits, hunkLabel, parseDiffRows, type DiffRow } from "./diffRows";
 
 const code = (rows: DiffRow[]) =>
   rows.flatMap((r) => (r.kind === "code" ? [[r.type, r.oldNo, r.newNo, r.text]] : []));
+
+describe("firstChangedLine", () => {
+  const at = (...lines: string[]) => firstChangedLine(parseDiffRows(lines.join("\n")));
+
+  it("is where the first change is, added or taken out", () => {
+    expect(at("@@ -79,4 +79,4 @@", " a", " b", "-old", "+new", " c")).toBe(81);
+    expect(at("@@ -79,2 +79,3 @@", " a", " b", "+new")).toBe(81);
+    expect(at("@@ -5,2 +5,3 @@", " a", "+b", " c", "@@ -90,1 +91,1 @@", "-x", "+y")).toBe(6);
+  });
+
+  it("is the top for a new file, and where there are no numbers", () => {
+    expect(at("@@ -0,0 +1,2 @@", "+a", "+b")).toBe(0);
+    expect(at("@@", "-a", "+b")).toBe(0);
+    expect(at("")).toBe(0);
+  });
+});
 
 describe("parseDiffRows", () => {
   it("numbers both sides of a hunk and drops the file header", () => {

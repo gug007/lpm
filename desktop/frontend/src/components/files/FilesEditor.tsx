@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { uriPath } from "../../path";
 import type { HostFile } from "../../sshProjects";
 import { formatBytes } from "../../syncApi";
@@ -41,6 +42,7 @@ interface FilesEditorProps {
   wordWrap: boolean;
   // Looks the open file up by name, once it is gone from where it was.
   onFind: () => void;
+  onEditorReady?: ComponentProps<typeof MonacoEditor>["onReady"];
   onClose: () => void;
   // A spot to put the cursor on, in the file at `path`.
   jump?: FileJump | null;
@@ -74,6 +76,7 @@ export function FilesEditor({
   onSave,
   wordWrap,
   onFind,
+  onEditorReady,
   onClose,
   jump = null,
 }: FilesEditorProps) {
@@ -177,6 +180,7 @@ export function FilesEditor({
       wordWrap={wordWrap}
       reveal={at}
       jumpTo={at}
+      onReady={onEditorReady}
     />
   );
 }

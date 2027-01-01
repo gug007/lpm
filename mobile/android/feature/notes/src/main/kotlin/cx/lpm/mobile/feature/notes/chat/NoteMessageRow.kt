@@ -43,13 +43,15 @@ import cx.lpm.mobile.feature.notes.data.NoteAttachmentsState
 class NoteMenuActions(
     val edit: (NoteMessage) -> Unit = {},
     val copy: (NoteMessage) -> Unit = {},
+    /** Null on a Mac without to-dos. */
+    val todo: ((NoteMessage) -> Unit)? = null,
     val delete: (NoteMessage) -> Unit = {}
 )
 
 /**
  * One note in a transcript: its markdown, attachments, time and an "Edited" mark,
- * with Edit / Copy / Delete behind a long press. Every note is the user's own, so the
- * bubble sits trailing like a message you sent.
+ * with Edit / Copy / Save as To-do / Delete behind a long press. Every note is the user's
+ * own, so the bubble sits trailing like a message you sent.
  */
 @Composable
 internal fun NoteMessageRow(
@@ -98,6 +100,13 @@ internal fun NoteMessageRow(
                     onClick = { menu.copy(message) },
                     icon = painterResource(DesignR.drawable.ic_content_copy)
                 )
+                menu.todo?.let { save ->
+                    ContextMenuItem(
+                        title = stringResource(R.string.notes_note_save_todo),
+                        onClick = { save(message) },
+                        icon = painterResource(DesignR.drawable.ic_checklist)
+                    )
+                }
             }
             ContextMenuItem(
                 title = stringResource(R.string.notes_delete),

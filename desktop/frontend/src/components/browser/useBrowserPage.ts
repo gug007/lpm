@@ -3,6 +3,7 @@ import {
   BrowserBack,
   BrowserForward,
   BrowserReload,
+  ClearSiteData,
   NavigateBrowser,
   OpenBrowser,
   SetBrowserTheme,
@@ -180,7 +181,8 @@ export function useBrowserPage(id: string, projectName: string, { dark, place }:
     void open(addr);
   };
 
-  const reload = async () => {
+  // `fresh` is past the cache too.
+  const reload = async (fresh = false) => {
     if (waiting) return void open(wait.typed);
     if (failure) return void open(failure.url);
     const url = useBrowserUrls.getState().urls[id];
@@ -189,7 +191,7 @@ export function useBrowserPage(id: string, projectName: string, { dark, place }:
     // A connected computer takes most of a second to say its server is up. The
     // page needn't wait for that where a failed reload leaves it as it was.
     const now = peerSlugOf(projectName) !== null && !isWindows;
-    if (now) void BrowserReload(id);
+    if (now) void BrowserReload(id, fresh);
     const down = await serverDown(projectName, url);
     if (turn !== turnRef.current) return;
     if (down) {
@@ -197,7 +199,19 @@ export function useBrowserPage(id: string, projectName: string, { dark, place }:
       return;
     }
     drop();
-    if (!now) void BrowserReload(id);
+    if (!now) void BrowserReload(id, fresh);
+  };
+
+  /** Empties what the site on show keeps here, then loads the page again. */
+  const clearSite = async () => {
+    const turn = ++turnRef.current;
+    try {
+      await ClearSiteData(id);
+    } catch (err) {
+      toast.error(`Couldn't clear this site's data: ${err}`);
+      return;
+    }
+    if (turn === turnRef.current) await reload(true);
   };
 
   const stopWaiting = () => {
@@ -259,6 +273,7 @@ export function useBrowserPage(id: string, projectName: string, { dark, place }:
     open,
     openAddress,
     reload,
+    clearSite,
     start,
     stop,
     stopWaiting,

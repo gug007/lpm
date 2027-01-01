@@ -21,6 +21,8 @@ interface EmptyTerminalStateProps extends LaunchpadTargets {
   projectName: string;
   projectLabel: string;
   projectRoot: string;
+  // The project's folder is gone, so nothing opens here.
+  off?: boolean;
   // The terminals' font size, so the prompt reads like their composer.
   fontSize: number;
   actions: ActionInfo[];
@@ -39,6 +41,7 @@ export function EmptyTerminalState({
   projectName,
   projectLabel,
   projectRoot,
+  off = false,
   fontSize,
   actions,
   sessionHistory,
@@ -70,7 +73,10 @@ export function EmptyTerminalState({
   // under it.
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-[var(--border)] bg-[var(--terminal-bg)]">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-x border-t border-[var(--border)]">
+      <div
+        inert={off}
+        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-x border-t border-[var(--border)] ${off ? "opacity-40" : ""}`}
+      >
         <EmptyTabStrip onNewTerminal={targets.onNewTerminal} onPick={() => setFocusRequest((n) => n + 1)} />
         <div
           ref={pageRef}

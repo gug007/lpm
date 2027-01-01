@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { ChevronDownIcon, PlayIcon } from "../icons";
 import type { ProfileInfo, ServiceInfo } from "../../types";
 
@@ -34,6 +35,7 @@ export function StartMenuPreview({
   onPickProfile,
 }: StartMenuPreviewProps) {
   const hasProfilesSection = profiles.length > 0;
+  const draftService = services.find((s) => s.isDraft)?.service.name;
   return (
     <aside
       className={`flex min-h-0 flex-col overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-secondary)] px-6 py-6 lg:shrink-0 lg:border-l lg:border-t-0 ${asideWidthClass}`}
@@ -61,6 +63,7 @@ export function StartMenuPreview({
                   key={`${profile.name}-${i}`}
                   profile={profile}
                   isDraft={isDraft}
+                  draftService={draftService}
                   onClick={!isDraft && onPickProfile ? () => onPickProfile(profile) : undefined}
                 />
               ))}
@@ -130,13 +133,15 @@ function PreviewServiceRow({
 function PreviewProfileRow({
   profile,
   isDraft,
+  draftService,
   onClick,
 }: {
   profile: ProfileInfo;
   isDraft: boolean;
+  // The service being edited, lit in the list.
+  draftService?: string;
   onClick?: () => void;
 }) {
-  const subline = profile.services.join(" · ");
   const draftStyle = isDraft
     ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
     : "text-[var(--text-secondary)]";
@@ -157,8 +162,15 @@ function PreviewProfileRow({
         ) : (
           <span className="inline-block h-3 w-24 rounded bg-[var(--border)]" />
         )}
-        {subline ? (
-          <span className="truncate text-[11px] text-[var(--text-muted)] font-mono">{subline}</span>
+        {profile.services.length > 0 ? (
+          <span className="truncate text-[11px] text-[var(--text-muted)] font-mono">
+            {profile.services.map((name, i) => (
+              <Fragment key={name}>
+                {i > 0 && " · "}
+                <span className={name === draftService ? "text-[var(--text-primary)]" : undefined}>{name}</span>
+              </Fragment>
+            ))}
+          </span>
         ) : (
           <span className="mt-1 inline-block h-2 w-32 rounded bg-[var(--border)] opacity-60" />
         )}

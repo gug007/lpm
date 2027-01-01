@@ -43,6 +43,16 @@ class ConversationHeldTest {
     }
 
     @Test
+    fun `a compaction is said`() {
+        assertEquals(
+            ConversationHeld.Compact,
+            ConversationHeld.parse(json("""{"kind":"compact"}"""))
+        )
+        assertEquals("Compacting", WorkingActivity.Compacting.verb)
+        assertEquals("the conversation to free up context", WorkingActivity.Compacting.subject)
+    }
+
+    @Test
     fun `an error says the agent went on by itself`() {
         fun item(extra: String) = ConversationItem.parse(
             json(

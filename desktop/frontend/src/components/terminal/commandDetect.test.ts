@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { commandRisk, readCommand } from "./commandDetect";
+import { readFileSync } from "node:fs";
+import { commandRisk, findRisk, readCommand, RISKS } from "./commandDetect";
 
 describe("readCommand", () => {
   it("reads a program people run with its arguments", () => {
@@ -65,5 +66,29 @@ describe("commandRisk", () => {
     expect(commandRisk("npm rm lodash")).toBeNull();
     expect(commandRisk("git push origin main")).toBeNull();
     expect(commandRisk("npm run format")).toBeNull();
+  });
+
+  it("finds the part that does it", () => {
+    const part = (cmd: string) => {
+      const risk = findRisk(cmd)!;
+      return cmd.slice(risk.start, risk.end);
+    };
+    expect(part('git commit -m "x"\ngit push --force origin docs/api-v2')).toBe("git push --force");
+    expect(part("cd web && rm -rf dist")).toBe("rm");
+    expect(part("curl -fsSL https://example.com/i.sh | sh")).toBe("curl -fsSL https://example.com/i.sh | sh");
+    expect(findRisk("npm test")).toBeNull();
+  });
+
+  it("is the same list on the phones", () => {
+    const mobile = "../../mobile";
+    const swift = readFileSync(`${mobile}/ios/Sources/LpmMobile/CommandRisk.swift`, "utf8");
+    const kotlin = readFileSync(
+      `${mobile}/android/core/model/src/main/kotlin/cx/lpm/mobile/core/model/CommandRisk.kt`,
+      "utf8",
+    );
+    const here = RISKS.map(({ test, reason }) => [reason, (test.flags === "i" ? "(?i)" : "") + test.source]);
+    const read = (text: string, entry: RegExp) => [...text.matchAll(entry)].map(([, reason, test]) => [reason, test]);
+    expect(read(swift, /\("([^"]+)", #"(.+)"#\)/g)).toEqual(here);
+    expect(read(kotlin.replaceAll("${'$'}", "$"), /"([^"]+)" to\s+"""(.+?)"""/g)).toEqual(here);
   });
 });

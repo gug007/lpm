@@ -7,6 +7,8 @@ export interface JobListActions {
   runNow: (job: ScheduledJob) => void;
   stop: (job: ScheduledJob) => void;
   toggleEnabled: (job: ScheduledJob, enabled: boolean) => void;
+  // Leaves its next run out, or puts it back.
+  skipNext: (job: ScheduledJob, skip: boolean) => void;
   open: (job: ScheduledJob) => void;
   edit: (job: ScheduledJob) => void;
   duplicate: (job: ScheduledJob) => void;

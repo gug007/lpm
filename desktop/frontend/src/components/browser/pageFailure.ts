@@ -28,3 +28,8 @@ export function failureText({ reason, message }: PageFailure): string {
       return message || "It didn't answer with a page.";
   }
 }
+
+/** The same address over http, for a site that only answers to that. */
+export function plainAddress({ url, reason }: PageFailure): string | null {
+  return reason === "insecure" && /^https:/i.test(url) ? url.replace(/^https:/i, "http:") : null;
+}

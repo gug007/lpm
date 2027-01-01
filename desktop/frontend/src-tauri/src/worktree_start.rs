@@ -2,6 +2,7 @@
 //! of a branch picked for it.
 use crate::git::{git_commit_count, git_default_branch, git_out, Branch};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::Path;
 
 /// This build takes `from` for a new worktree. An older one ignores it and starts
@@ -31,19 +32,42 @@ pub(crate) fn commit(root: &Path, from: Option<&str>) -> Result<String, String> 
         .ok_or_else(|| format!("This project has no branch called {name}."))
 }
 
-/// The branches as the phone's Start from lists them: the default one with how many
+/// How many commits origin's branch has that the local one of its name lacks, for
+/// those that track it. One Git call, however many there are.
+fn behind_origin(cwd: &str) -> HashMap<String, i64> {
+    let format = "--format=%(refname:short)%00%(upstream:short)%00%(upstream:track,nobracket)";
+    let out = git_out(cwd, &["for-each-ref", format, "refs/heads"]).unwrap_or_default();
+    out.lines()
+        .filter_map(|line| {
+            let mut parts = line.split('\0');
+            let (name, upstream, track) = (parts.next()?, parts.next()?, parts.next()?);
+            if upstream.strip_prefix("origin/") != Some(name) {
+                return None;
+            }
+            let behind = track.split(", ").find_map(|t| t.strip_prefix("behind "))?;
+            Some((name.to_string(), behind.parse().ok()?))
+        })
+        .collect()
+}
+
+/// The branches as the phone's Start from lists them: a local one with how many
 /// commits origin's has that it lacks, so the phone can offer origin's too.
 pub(crate) fn listed(cwd: &str, branches: &[Branch]) -> Value {
     let mut list = json!(branches);
+    let mut behind = behind_origin(cwd);
     let default = git_default_branch(cwd.into());
-    let here = branches
+    let local = |b: &&Branch| b.remote.is_empty();
+    if !behind.contains_key(&default) && branches.iter().filter(local).any(|b| b.name == default) {
+        let count = git_commit_count(cwd.into(), default.clone(), format!("origin/{default}"));
+        behind.insert(default, count);
+    }
+    for (at, branch) in branches
         .iter()
-        .position(|b| b.remote.is_empty() && b.name == default);
-    if let Some(at) = here {
-        let origin = format!("origin/{default}");
-        let behind = git_commit_count(cwd.into(), default, origin);
-        if behind > 0 {
-            list[at]["behind"] = json!(behind);
+        .enumerate()
+        .filter(|(_, b)| b.remote.is_empty())
+    {
+        if let Some(count) = behind.get(&branch.name).filter(|n| **n > 0) {
+            list[at]["behind"] = json!(count);
         }
     }
     list

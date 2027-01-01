@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.automations.editor
 
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.string
@@ -51,6 +52,19 @@ class AutomationEditorViewModelTest {
         vm.edit { it.copy(cmd = "npm test") }
         t.scheduler.runCurrent()
         assertFalse(vm.uiState.value.unsaved)
+    }
+
+    @Test
+    fun `a prompt can start with its project's skills, or the global ones for none`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, AutomationEditorTarget.Create("storefront"))
+        val own = vm.uiState.value.skills
+        assertTrue(own.any { it.scope == CommandScope.Project })
+        assertTrue(own.any { it.scope == CommandScope.Global })
+        vm.edit { it.copy(targets = emptyList()) }
+        t.settle()
+        val global = vm.uiState.value.skills
+        assertTrue(global.isNotEmpty() && global.all { it.scope == CommandScope.Global })
     }
 
     @Test

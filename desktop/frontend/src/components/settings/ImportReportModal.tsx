@@ -16,7 +16,8 @@ export function ImportReportModal({
 
   const { imported, skipped, missingRoots, missingTools } = report;
   const unportable: string[] = report.unportable ?? [];
-  const nothingHappened = imported.length === 0 && skipped.length === 0;
+  const failed: string[] = report.failed ?? [];
+  const nothingHappened = imported.length + skipped.length + failed.length === 0;
 
   return (
     <Modal
@@ -46,6 +47,16 @@ export function ImportReportModal({
           note="You had these already, and they stayed as they were."
         >
           <ImportReportList items={skipped} />
+        </ImportReportSection>
+      )}
+
+      {failed.length > 0 && (
+        <ImportReportSection
+          title={`Couldn't import (${failed.length})`}
+          tone="warn"
+          note="The rest was imported. Fix what is named here, then import the file again."
+        >
+          <ImportReportList items={failed} />
         </ImportReportSection>
       )}
 

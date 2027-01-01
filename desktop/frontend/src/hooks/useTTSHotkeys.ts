@@ -3,7 +3,7 @@ import { getTerminalSelection } from "./useTerminalSelection";
 import { useTTSStore } from "../store/tts";
 import { getSettings } from "../store/settings";
 import { chatReader } from "../tts/chatReading";
-import { READ_CHORD } from "../tts/readChord";
+import { PAUSE_CHORD, READ_CHORD, STOP_CHORD } from "../tts/readChord";
 
 export function useTTSHotkeys(terminalId: string | null) {
   const status = useTTSStore((s) => s.status);
@@ -23,13 +23,13 @@ export function useTTSHotkeys(terminalId: string | null) {
   );
 
   useKeyboardShortcut(
-    { key: "s", meta: true, shift: true },
+    STOP_CHORD,
     () => stopReading(),
     status !== "idle",
   );
 
   useKeyboardShortcut(
-    { key: "p", meta: true, shift: true },
+    PAUSE_CHORD,
     () => togglePause(),
     status === "playing" || status === "paused",
   );

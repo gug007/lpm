@@ -97,6 +97,11 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     val available: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.LPM_COMMANDS_FEATURE) == true
 
+    /** A skill an automation's prompt starts with is filled in on each run. */
+    val fillsAutomations: Boolean
+        get() = available &&
+            client?.hostFeatures?.contains(LpmClient.JOB_SKILLS_FEATURE) == true
+
     override fun wire(client: LpmClient) {
         client.onLpmCommands = ::receive
     }

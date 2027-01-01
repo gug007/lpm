@@ -14,7 +14,8 @@
 // its "NAME:PATH" reference with no "@", worded so the agent reaches it with
 // `lpm exec --on` and `lpm cp` (see computerMentions.ts). An "agent" is another
 // agent tab, named with its tab id and how to act once it finishes its turn
-// (see agentMentions.ts).
+// (see agentMentions.ts). A "note" is one of the project's Notes, put in whole
+// (see noteMentions.ts).
 //
 // A bare "@" folds the bulkier sources (memory sessions, projects, terminals,
 // services, issues) behind one group row each — an item carrying `children` — that
@@ -40,7 +41,8 @@ export type MentionKind =
   | "commit"
   | "pr"
   | "issue"
-  | "computer";
+  | "computer"
+  | "note";
 
 export interface MentionItem {
   kind: MentionKind;
@@ -72,6 +74,8 @@ export interface MentionItem {
   root?: string;
   // For a folder, what ⇥ types after the "@" to go into it, when it isn't `insert`.
   step?: string;
+  // For a note, its whole text.
+  body?: string;
   // Present on a group row: the items it drills into instead of inserting
   // anything itself. The row's kind only picks its icon and tag.
   children?: MentionItem[];
@@ -130,6 +134,7 @@ const GROUP_ORDER: Record<MentionKind, number> = {
   commit: 5,
   dir: 6,
   file: 6,
+  note: 7,
 };
 
 // Group rows lead regardless of kind, so a bare "@" opens with the drill-ins

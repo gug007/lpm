@@ -75,6 +75,7 @@ final class LpmClient: NSObject {
     var onJobs: ((_ jobs: [AutomationJob], _ machines: [AutomationMachine], _ defaultAgent: String?,
                   _ missingAgents: [String], _ error: String?) -> Void)?
     var onJobHistory: ((_ project: String, _ jobId: String, _ entries: [AutomationHistoryEntry], _ error: String?) -> Void)?
+    var onMailPreview: ((_ project: String, _ jobId: String, _ mail: AutomationMail?, _ error: String?) -> Void)?
     var onJobLiveOutput: ((_ project: String, _ jobId: String, _ live: AutomationLiveOutput?, _ error: String?) -> Void)?
     var onAutomationsPause: ((_ error: String?) -> Void)?
     var onAutomationMutation: ((_ project: String, _ jobId: String, _ error: String?) -> Void)?
@@ -344,6 +345,7 @@ final class LpmClient: NSObject {
     var onNotesEditMessage: ((_ project: String, _ id: String, _ error: String?) -> Void)?
     var onNotesDeleteMessage: ((_ project: String, _ id: String, _ error: String?) -> Void)?
     var onNotesSearch: ((_ project: String, _ query: String, _ hits: [NoteSearchHit], _ error: String?) -> Void)?
+    var onNotesMentions: ((_ reqId: String, _ notes: [MentionNote]?, _ error: String?) -> Void)?
     var onNotesSearchOthers: ((_ project: String, _ query: String, _ hits: [NoteSearchHit]) -> Void)?
     var onNotesAttachment: ((_ project: String, _ hash: String, _ data: String?, _ error: String?) -> Void)?
 
@@ -392,6 +394,7 @@ final class LpmClient: NSObject {
     static let serviceLogsWatchFeature = "serviceLogsWatch"
     static let serviceRestartFeature = "serviceRestart"
     static let agentAnswersFeature = "agentAnswers"
+    static let sessionAnswersFeature = "sessionAnswers"
     static let agentConversationFeature = "agentConversation"
     static let conversationImagesFeature = "conversationImages"
     /// The Mac reads a subagent's own conversation, named with `agent`.
@@ -465,10 +468,17 @@ final class LpmClient: NSObject {
     static let finishPausedFeature = "finishPaused"
     /// The Mac pauses every automation at once: `pauseJobs` and `resumeJobs`.
     static let pauseJobsFeature = "pauseJobs"
+    /// The Mac leaves out one run of an automation: `skipJobRun`.
+    static let skipJobRunFeature = "skipJobRun"
+    /// What recent mail would have started an automation: `mailPreview`.
+    static let mailPreviewFeature = "mailPreview"
+    /// A skill an automation's prompt starts with is filled in on each run.
+    static let jobSkillsFeature = "jobSkills"
     static let projectPinsFeature = "projectPins"
     static let notesPinFeature = "notesPin"
     /// The Mac searches the notes of the other projects too.
     static let notesSearchOthersFeature = "notesSearchOthers"
+    static let notesMentionsFeature = "notesMentions"
     /// The Mac looks through the whole text of the memory sessions: `memorySearch`.
     static let memorySearchFeature = "memorySearch"
     static let gitHistoryFeature = "gitHistory"
@@ -576,6 +586,8 @@ final class LpmClient: NSObject {
     static let todoRunOpenTabFeature = "todoRunOpenTab"
     // `todoResult`: what the run of a to-do to review left.
     static let todoResultFeature = "todoResult"
+    /// `profiles` on `saveService`: the profiles the service starts with.
+    static let serviceProfilesFeature = "serviceProfiles"
     // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
     // push: prompts sent while an agent works wait on the Mac for it to finish.
     static let queuedPromptsFeature = "queuedPrompts"
@@ -818,7 +830,7 @@ final class LpmClient: NSObject {
             if case .ready = self.state { return }
             self.injectInbound(Wire.json([
                 "t": "ready", "serverId": DemoServer.serverId, "serverName": DemoServer.serverName,
-                "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.serviceRestartFeature, Self.agentAnswersFeature, Self.answerAgentFeature,
+                "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.serviceRestartFeature, Self.agentAnswersFeature, Self.sessionAnswersFeature, Self.answerAgentFeature,
                              Self.agentConversationFeature, Self.conversationAgentsFeature, Self.rewindAgentFeature,
                              Self.agentStatusFeature,
                              Self.restartTerminalFeature, Self.restartAgentFeature, Self.agentLaunchFeature, Self.launchAccountFeature, Self.agentModeFeature,
@@ -828,8 +840,8 @@ final class LpmClient: NSObject {
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
                              Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature, Self.revealTabFeature,
                              Self.tabAccountFeature, Self.limitWaysFeature,
-                             Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature, Self.pauseJobsFeature,
-                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.allowClaudeAccountFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.notesSearchOthersFeature, Self.memorySearchFeature, Self.gitHistoryFeature,
+                             Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature, Self.pauseJobsFeature, Self.skipJobRunFeature, Self.jobSkillsFeature, Self.mailPreviewFeature,
+                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.allowClaudeAccountFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.notesSearchOthersFeature, Self.notesMentionsFeature, Self.memorySearchFeature, Self.gitHistoryFeature,
                              Self.gitHistorySearchFeature, Self.gitBranchPullsFeature, Self.gitBranchIssueFeature,
                              Self.keepAwakeFeature, Self.powerFeature, Self.diskCleanFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
                              Self.lpmSkillUpdatesFeature, Self.lpmSkillChangesFeature, Self.lpmSkillAgentUseFeature,
@@ -849,6 +861,7 @@ final class LpmClient: NSObject {
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.makeDirFeature, Self.checkSshProjectFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.tellWhenFeature, Self.todosFeature, Self.todosNextOnFeature,
                              Self.todoRunInTabFeature, Self.todoRunOpenTabFeature, Self.todoResultFeature,
+                             Self.serviceProfilesFeature,
                              Self.queuedPromptsFeature, Self.historyRestoreFeature,
                              Self.historyRenameFolderFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.copyScriptsFeature, Self.undoTurnFeature,
@@ -1281,6 +1294,9 @@ final class LpmClient: NSObject {
     func requestAnswers(id: String, project: String, limit: Int, reqId: String) {
         send(Wire.answers(id: id, project: project, limit: limit, reqId: reqId))
     }
+    func requestLastAnswer(of session: AgentSession, project: String, reqId: String) {
+        send(Wire.lastAnswer(of: session, project: project, reqId: reqId))
+    }
     /// Live like a subscription: worth nothing on a later link, which asks again.
     func watchConversation(id: String, project: String, agent: String? = nil) {
         sendLive(Wire.conversationWatch(id: id, project: project, agent: agent))
@@ -1384,6 +1400,13 @@ final class LpmClient: NSObject {
     }
     func pauseJobs(until: Int?) { send(Wire.pauseJobs(until: until)) }
     func resumeJobs() { send(Wire.resumeJobs()) }
+    func mailPreview(project: String, jobId: String) {
+        send(Wire.mailPreview(project: project, jobId: jobId))
+    }
+
+    func skipJobRun(project: String, jobId: String, skip: Bool, seen: Int?) {
+        send(Wire.skipJobRun(project: project, jobId: jobId, skip: skip, seen: seen))
+    }
     func setJobEnabled(project: String, jobId: String, enabled: Bool) {
         send(Wire.setJobEnabled(project: project, jobId: jobId, enabled: enabled))
     }
@@ -1623,8 +1646,10 @@ final class LpmClient: NSObject {
     }
     func requestServiceBody(project: String, key: String) { send(Wire.serviceBody(project: project, key: key)) }
     func requestActionBody(project: String, key: String) { send(Wire.actionBody(project: project, key: key)) }
-    func saveService(project: String, key: String, payload: [String: Any], previousKey: String?) {
-        send(Wire.saveService(project: project, key: key, payload: payload, previousKey: previousKey))
+    func saveService(project: String, key: String, payload: [String: Any], previousKey: String?,
+                     profiles: [String]?) {
+        send(Wire.saveService(project: project, key: key, payload: payload, previousKey: previousKey,
+                              profiles: profiles))
     }
     func deleteService(project: String, key: String) { send(Wire.deleteService(project: project, key: key)) }
     func saveProfile(project: String, name: String, services: [String], previousName: String?) {
@@ -1685,6 +1710,9 @@ final class LpmClient: NSObject {
     }
     func notesSearchOthers(project: String, query: String, limit: Int) {
         send(Wire.notesSearchOthers(project: project, query: query, limit: limit))
+    }
+    func notesMentions(project: String, query: String, limit: Int, reqId: String) {
+        send(Wire.notesMentions(project: project, query: query, limit: limit, reqId: reqId))
     }
     func notesSearch(project: String, query: String, limit: Int) {
         send(Wire.notesSearch(project: project, query: query, limit: limit))
@@ -1813,8 +1841,8 @@ final class LpmClient: NSObject {
     func tellWhenCancel(runId: String) { send(Wire.tellWhenCancel(runId: runId)) }
     func requestTellWhenList() { send(Wire.tellWhenList()) }
     func requestTodos() { send(Wire.todos()) }
-    func todoAdd(project: String, text: String, nextOn: String) {
-        send(Wire.todoAdd(project: project, text: text, nextOn: nextOn))
+    func todoAdd(project: String, text: String, nextOn: String, pictures: [NoteAttachment] = []) {
+        send(Wire.todoAdd(project: project, text: text, nextOn: nextOn, pictures: pictures))
     }
     func todoUpdate(id: String, status: String) { send(Wire.todoUpdate(id: id, status: status)) }
     func todoUpdate(id: String, project: String) { send(Wire.todoUpdate(id: id, project: project)) }
@@ -2295,6 +2323,8 @@ final class LpmClient: NSObject {
                 self.onJobs?(jobs, machines, defaultAgent, missingAgents, error)
             case .jobHistory(let project, let jobId, let entries, let error):
                 self.onJobHistory?(project, jobId, entries, error)
+            case .mailPreview(let project, let jobId, let mail, let error):
+                self.onMailPreview?(project, jobId, mail, error)
             case .jobLiveOutput(let project, let jobId, let live, let error):
                 self.onJobLiveOutput?(project, jobId, live, error)
             case .automationsPause(let error): self.onAutomationsPause?(error)
@@ -2568,6 +2598,8 @@ final class LpmClient: NSObject {
                 self.onNotesDeleteMessage?(project, id, error)
             case .notesSearch(let project, let query, let hits, let error):
                 self.onNotesSearch?(project, query, hits, error)
+            case .notesMentions(let reqId, let notes, let error):
+                self.onNotesMentions?(reqId, notes, error)
             case .notesSearchOthers(let project, let query, let hits):
                 self.onNotesSearchOthers?(project, query, hits)
             case .notesAttachment(let project, let hash, let data, let error):

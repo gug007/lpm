@@ -23,9 +23,12 @@ struct ConversationDiffFile: Equatable {
 /// path.
 struct ConversationDiffHeader: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openConversationFile) private var openFile
     let file: ConversationDiffFile
     /// A line may run past the edge, so it offers Wrap.
     var wraps = false
+    /// The line its change starts at, which the file opens at.
+    var changedAt: () -> Int = { 0 }
     let onOpenPath: (String) -> Void
 
     var body: some View {
@@ -55,7 +58,7 @@ struct ConversationDiffHeader: View {
                     .layoutPriority(1)
             }
             if wraps { CodeWrapButton().layoutPriority(1) }
-            Button { onOpenPath(file.path) } label: {
+            Button(action: open) {
                 // Beside Wrap its icon says enough, which leaves the name its room.
                 Group {
                     if wraps {
@@ -78,6 +81,11 @@ struct ConversationDiffHeader: View {
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .frame(minHeight: 32)
+    }
+
+    private func open() {
+        let line = changedAt()
+        if line > 0, let openFile { openFile(file.path, at: line) } else { onOpenPath(file.path) }
     }
 
     private func title(_ name: String) -> some View {

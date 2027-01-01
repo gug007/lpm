@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.terminals.NoteMentionsStore
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.ServiceInfo
@@ -64,6 +65,7 @@ class ComposerViewModelTest {
                 SessionStore.Factory(::GitStore),
                 SessionStore.Factory(::GitExtrasStore),
                 SessionStore.Factory(::QueuedPromptsStore),
+                SessionStore.Factory(::NoteMentionsStore),
                 SessionStore.Factory(::LpmCommandsStore),
                 SessionStore.Factory(::AgentDialogStore),
                 SessionStore.Factory { AskAnswerStore() }
@@ -299,6 +301,36 @@ class ComposerViewModelTest {
         s.vm.dismissIssueError()
         testScheduler.runCurrent()
         assertNull(s.vm.uiState.value.issueError)
+    }
+
+    @Test
+    fun `a note holding what's typed is offered, and goes in whole`() = runTest {
+        val s = setup(features = listOf("notesMentions"))
+        type(s.vm, "before you start @bill")
+        testScheduler.runCurrent()
+        val asked = s.socket.sentOf("notesMentions").last()
+        assertEquals("bill", asked.string("query"))
+        s.socket.receive(
+            """{"t":"notesMentions","project":"storefront","query":"bill","ok":true,""" +
+                """"reqId":"${asked.string("reqId")}","notes":[{"id":"n1","ts":1,""" +
+                """"chatTitle":"General","text":"Before the billing release, migrate"}]}"""
+        )
+        testScheduler.runCurrent()
+        val note = s.vm.uiState.value.mentions.notes.single()
+        s.vm.pickNote(note)
+        testScheduler.runCurrent()
+        assertEquals(
+            "before you start Project note:\n```\nBefore the billing release, migrate\n```\n",
+            s.vm.input.text.toString()
+        )
+    }
+
+    @Test
+    fun `a Mac that can't send its notes is never asked for them`() = runTest {
+        val s = setup()
+        type(s.vm, "@bill")
+        testScheduler.runCurrent()
+        assertTrue(s.socket.sentOf("notesMentions").isEmpty())
     }
 
     @Test

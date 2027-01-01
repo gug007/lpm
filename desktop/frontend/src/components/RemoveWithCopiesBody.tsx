@@ -4,6 +4,9 @@ import { count } from "../count";
 import { useCopyChecks } from "../hooks/useCopyChecks";
 import type { ProjectInfo } from "../types";
 
+// Room for each copy's name beside the work it would lose.
+export const COPIES_DIALOG_WIDTH = "w-[460px] max-w-[calc(100vw-32px)]";
+
 interface RemoveWithCopiesBodyProps {
   project: ProjectInfo;
   copies: ProjectInfo[];

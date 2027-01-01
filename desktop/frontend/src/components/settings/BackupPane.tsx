@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExportConfig, ImportConfig, PreviewImport, VaultBackedUpAt, VaultExportKey } from "../../../bridge/commands";
 import type { main } from "../../../bridge/models";
-import { EXPORT_LEAVES_OUT, EXPORT_LEFT_OUT } from "../../configExport";
+import { EXPORT_LEAVES_OUT, exportExtras, exportLeftOut } from "../../configExport";
 import type { ImportPreview } from "../../configImport";
 import { MACHINE } from "../../machineWords";
 import { toast } from "../../notifications/toast";
 import { rowProps } from "../../settings-registry";
+import { saveSettings, useSettingsStore } from "../../store/settings";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSection } from "../SettingsSection";
 import { BTN_PRIMARY, BTN_SECONDARY } from "../ui/buttons";
+import { ExportExtraBoxes } from "./ExportExtraBoxes";
 import { ImportConfigDialog } from "./ImportConfigDialog";
 import { ImportReportModal } from "./ImportReportModal";
 import { KeyBackupNote } from "./KeyBackupNote";
@@ -21,6 +23,7 @@ const EXPORTED_MS = 20_000;
 
 export function BackupPane() {
   const [exporting, setExporting] = useState(false);
+  const extras = exportExtras(useSettingsStore((s) => s.exportIncludes));
   const [importing, setImporting] = useState(false);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [showVaultExport, setShowVaultExport] = useState(false);
@@ -42,8 +45,8 @@ export function BackupPane() {
     if (exporting) return;
     setExporting(true);
     try {
-      const path = await ExportConfig();
-      if (path) toast.success(`Exported to ${path}`, { description: EXPORT_LEFT_OUT, duration: EXPORTED_MS });
+      const path = await ExportConfig(Object.fromEntries(extras.map((extra) => [extra, true])));
+      if (path) toast.success(`Exported to ${path}`, { description: exportLeftOut(extras), duration: EXPORTED_MS });
     } catch (err) {
       toast.error(`Export failed: ${err}`);
     } finally {
@@ -86,7 +89,16 @@ export function BackupPane() {
       <SettingsSection title="Projects and settings">
         <SettingsRow
           {...rowProps("backup.export")}
-          below={<p className="mt-1 text-[11px] text-[var(--text-secondary)]">{EXPORT_LEAVES_OUT}</p>}
+          below={
+            <>
+              <ExportExtraBoxes
+                on={extras}
+                disabled={exporting}
+                onChange={(on) => void saveSettings({ exportIncludes: on }).catch((err) => toast.error(String(err)))}
+              />
+              <p className="text-[11px] text-[var(--text-muted)]">{EXPORT_LEAVES_OUT}</p>
+            </>
+          }
         >
           <button onClick={handleExport} disabled={exporting} className={BTN_SECONDARY}>
             {exporting ? <Spinner /> : "Export…"}

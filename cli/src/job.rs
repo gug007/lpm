@@ -4,6 +4,7 @@ use crate::job_edit;
 use crate::job_open;
 use crate::job_pause;
 use crate::job_runtime::{self, Target};
+use crate::job_skip;
 use crate::error::{resolve_or_infer, RunError};
 use crate::statussock::quote_arg;
 use crate::style::Style;
@@ -64,6 +65,20 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    #[command(about = "Leave out an automation's next run while it stays on")]
+    Skip {
+        #[command(flatten)]
+        target: Target,
+        #[arg(long)]
+        json: bool,
+    },
+    #[command(about = "Put back the run `skip` left out")]
+    Unskip {
+        #[command(flatten)]
+        target: Target,
+        #[arg(long)]
+        json: bool,
+    },
     #[command(
         name = "pause-all",
         about = "Pause every automation at once, each keeping its own on/off switch"
@@ -117,7 +132,7 @@ pub enum Command {
     MarkRead(crate::job_manage::MarkReadArgs),
     #[command(
         name = "test-check",
-        about = "Try an automation's check command now, the way a scheduled run would"
+        about = "Try an automation's check command now, or see which recent emails would start it"
     )]
     TestCheck(crate::job_manage::TestCheckArgs),
     #[command(about = "Continue an AI automation conversation")]
@@ -159,6 +174,8 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
         Command::Disable { target, json } => {
             job_runtime::mutate(ctx, "set_job_enabled", "disabled", &target, "false", json)
         }
+        Command::Skip { target, json } => job_skip::skip(ctx, &target, json),
+        Command::Unskip { target, json } => job_skip::unskip(ctx, &target, json),
         Command::PauseAll(args) => job_pause::pause_all(ctx, args),
         Command::ResumeAll { json } => job_pause::resume_all(ctx, json),
         Command::Continue(args) => crate::job_continue::continue_run(ctx, args),
@@ -346,7 +363,10 @@ fn render_table(style: &Style, jobs: &[Value], now_secs: i64) -> String {
                 .get("nextFireAt")
                 .and_then(Value::as_i64)
                 .filter(|_| enabled)
-                .map(|at| if on_hold(job) { "on hold".into() } else { humanize_until(at - now_secs) })
+                .map(|at| match on_hold(job) {
+                    true => "on hold".into(),
+                    false => job_skip::next_cell(job, humanize_until(at - now_secs), now_secs),
+                })
                 .unwrap_or_else(|| "—".into());
             let unread = job.get("unread").and_then(Value::as_u64).unwrap_or(0);
             [

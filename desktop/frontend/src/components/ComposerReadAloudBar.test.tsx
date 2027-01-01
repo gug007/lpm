@@ -38,6 +38,7 @@ vi.mock("./ReadAloudOffer", () => ({ ReadAloudOffer: () => <p>offer</p> }));
 vi.mock("./TTSSpeedMenu", () => ({ TTSSpeedMenu: () => <button type="button">1.5×</button> }));
 
 import { useVoiceOffer } from "../store/voiceOffer";
+import { chordLabel } from "../keys";
 import { ComposerReadAloudBar } from "./ComposerReadAloudBar";
 
 const TEXT = "The four reviews are running. I'll apply fixes once all of them report.";
@@ -76,7 +77,24 @@ it("shows the sentence being heard, the time and the controls", () => {
 
   act(() => stores.tts.setState({ status: "paused" }));
   expect(host.textContent).toContain("Paused");
-  expect(labelled("Play")).not.toBeNull();
+  expect(labelled("Resume")).not.toBeNull();
+});
+
+const hint = (name: string) => {
+  act(() => void labelled(name)!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+  const shown = document.querySelector("[role=tooltip]")?.textContent;
+  act(() => void labelled(name)!.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
+  return shown;
+};
+
+it("says the key of each button as it's hovered", () => {
+  show(<ComposerReadAloudBar docked terminalId="t1" projectName="app" />);
+  expect(hint("Pause")).toBe(`Pause  ·  ${chordLabel({ key: "p", meta: true, shift: true })}`);
+  expect(hint("Stop reading")).toBe(`Stop reading  ·  ${chordLabel({ key: "s", meta: true, shift: true })}`);
+  act(() => stores.tts.setState({ status: "paused" }));
+  expect(hint("Resume")).toBe(`Resume  ·  ${chordLabel({ key: "p", meta: true, shift: true })}`);
+  act(() => stores.tts.setState({ status: "loading" }));
+  expect(hint("Preparing voice")).toBe("Preparing voice");
 });
 
 it("waits on the voice without a time to show", () => {

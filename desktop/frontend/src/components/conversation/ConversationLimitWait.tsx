@@ -30,7 +30,7 @@ export function ConversationLimitWait({ text, when }: ConversationLimitWaitProps
         (accounts ? (
           <ConversationLimitActions accounts={accounts} instead={{ label: "Don't continue", run: stay }} always />
         ) : (
-          <ConversationNoticeActions label="Don't continue" run={stay} />
+          <ConversationNoticeActions label="Don't continue" run={stay} limited />
         ))}
     </div>
   );

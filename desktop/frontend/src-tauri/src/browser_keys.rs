@@ -1,5 +1,5 @@
 //! lpm's Find and zoom shortcuts, pressed while a browser tab's page has the
-//! keyboard. A script of lpm's own (browser_keys.js) says which one it was, with
+//! keyboard, and Find while a mini app's has it. A script of lpm's own (browser_keys.js) says which one it was, with
 //! a secret the page never sees, so the page can't press one itself.
 use crate::page_messages::{self, From};
 use crate::rt::Webview;
@@ -45,20 +45,15 @@ fn secrets() -> &'static Mutex<HashMap<String, String>> {
     SECRETS.get_or_init(Default::default)
 }
 
-/// The script for a new tab's pages.
-pub(crate) fn script(id: &str) -> String {
+/// The script for a new tab's pages. Only a browser tab's `zooms`.
+pub(crate) fn script(id: &str, zooms: bool) -> String {
     let secret = uuid::Uuid::new_v4().simple().to_string();
     let script = SCRIPT
         .replace("__LPM_KEYS_SECRET__", &format!("{secret:?}"))
         .replace("__LPM_KEYS_CHANNEL__", &format!("{CHANNEL:?}"))
-        .replace(
-            "__LPM_KEYS_MAC__",
-            if cfg!(target_os = "macos") {
-                "true"
-            } else {
-                "false"
-            },
-        );
+        .replace("__LPM_KEYS_MAC__", &cfg!(target_os = "macos").to_string())
+        .replace("__LPM_KEYS_ZOOMS__", &zooms.to_string())
+        .replace("__LPM_KEYS_FRAMED__", "false");
     secrets().lock().unwrap().insert(id.to_string(), secret);
     script
 }
@@ -126,7 +121,7 @@ mod tests {
 
     #[test]
     fn the_script_is_filled_in() {
-        let script = script("browser-keys-test");
+        let script = script("browser-keys-test", true);
         assert!(!script.contains("__LPM_KEYS"));
         forget("browser-keys-test");
     }

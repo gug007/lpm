@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { parseSshTarget, sshAccount, SSH_TARGET_HINT } from "../../peer/sshTarget";
-import { folderInstead } from "../../peer/serverSetup";
+import { folderInstead, setupProgressText } from "../../peer/serverSetup";
 import { useServerSetup } from "../../peer/useServerSetup";
 import { useAppStore } from "../../store/app";
 import { useSshConfigHosts } from "../../hooks/useSshConfigHosts";
@@ -21,13 +21,15 @@ import { SetupFailureNotice } from "./SetupFailureNotice";
 // string, and asking them to do it by hand is asking them to move a pairing secret
 // through a clipboard.
 export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
+  // A setup goes on while the row is folded; "itself" is the row opened again by
+  // what it stopped on, which leaves the keyboard where it is.
+  const [open, setOpen] = useState<false | "byHand" | "itself">(false);
   const [value, setValue] = useState("");
   const [install, setInstall] = useState(true);
   const openSSHProjectFor = useAppStore((s) => s.openSSHProjectFor);
   const setup = useServerSetup();
   const field = useRef<HTMLInputElement>(null);
-  const configHosts = useSshConfigHosts(open);
+  const configHosts = useSshConfigHosts(!!open);
   const suggesting = !setup.steps && !setup.failure && matchingSshHosts(configHosts, value).length > 0;
 
   const target = parseSshTarget(value);
@@ -35,10 +37,20 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
   const unreadable = !target && value.trim() !== "";
   const folderTarget = folderInstead(setup.failure, target);
 
+  const folded = !open && setup.busy && setup.steps;
+
+  const toggle = () => {
+    if (open && setup.need) setup.cancel();
+    setOpen(open ? false : "byHand");
+  };
+
   // The host names itself during pairing, the same way a pasted invite does,
   // rather than being pinned to the address typed here.
   const done = async (slug: string | null) => {
-    if (!slug) return;
+    if (!slug) {
+      setOpen((was) => was || "itself");
+      return;
+    }
     await refresh();
     setValue("");
     setup.cancel();
@@ -53,23 +65,26 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
   return (
     <>
       <AddRow
-        title="Add a Linux host"
-        action="Add host…"
+        title={folded ? `Setting up ${host}` : "Add a Linux host"}
+        action={folded ? "Show" : "Add host…"}
         description={
-          open && unreadable
-            ? SSH_TARGET_HINT
-            : "Type what you'd type after ssh — lpm installs and pairs itself there."
+          folded
+            ? setupProgressText(folded, host)
+            : open && unreadable
+              ? SSH_TARGET_HINT
+              : "Type what you'd type after ssh — lpm installs and pairs itself there."
         }
-        expanded={open}
+        expanded={!!open}
+        working={setup.busy}
         settingsRow="connections.addLinuxHost"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
       />
       {open && (
         <>
           <Row className="flex-wrap">
             <input
               ref={field}
-              autoFocus
+              autoFocus={open === "byHand"}
               value={value}
               disabled={setup.locked}
               onChange={(e) => setValue(e.target.value)}
@@ -125,6 +140,7 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
               <div className="min-w-0 flex-1">
                 <ServerSetupQuestion
                   need={setup.need}
+                  autoFocus={open === "byHand"}
                   host={host}
                   account={sshAccount(target)}
                   onAnswer={(answers) => void setup.answer(answers).then(done)}

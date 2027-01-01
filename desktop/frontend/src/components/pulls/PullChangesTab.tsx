@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import { useContentZoom } from "../../hooks/useContentZoom";
+import { usePullAbout } from "../../hooks/usePullAbout";
 import { usePullChanges } from "../../hooks/usePullChanges";
 import type { PullTabSeed } from "../../paneTree";
 import { plural } from "../../projectArchive";
@@ -12,6 +13,7 @@ import { DiffStackControls } from "../review/DiffStackControls";
 import { BTN_SECONDARY_SM, ICON_ACTION } from "../ui/buttons";
 import { EmptyState } from "../ui/EmptyState";
 import { ZoomControl } from "../ui/ZoomControl";
+import { PullAboutBlock } from "./PullAboutBlock";
 import { PullChangesView } from "./PullChangesView";
 import { PullReviewButton } from "./PullReviewButton";
 
@@ -32,7 +34,9 @@ export const PullChangesTab = memo(function PullChangesTab({
   visible,
   focused,
 }: PullChangesTabProps) {
-  const { changes, error, loading, reload } = usePullChanges(projectName, projectRoot, pull.number, visible);
+  const { changes, error, loading, reads, reload } = usePullChanges(projectName, projectRoot, pull.number, visible);
+  const about = usePullAbout(projectRoot, pull.number, reads);
+  const lead = useMemo(() => about && <PullAboutBlock about={about} />, [about]);
   const layout = useDiffLayout();
   const zoom = useContentZoom(focused, CHANGES_ZOOM_KEY);
   const [canSplit, setCanSplit] = useState(true);
@@ -121,6 +125,7 @@ export const PullChangesTab = memo(function PullChangesTab({
             changedSinceViewed={seen.changed}
             onToggleViewed={toggleViewed}
             onSplitFitsChange={setCanSplit}
+            lead={lead}
           />
         )}
         {changes && files === 0 && <EmptyState title="No changes" body="This pull request changes no files." />}

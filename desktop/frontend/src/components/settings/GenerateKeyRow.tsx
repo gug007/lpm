@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GenerateProvider } from "../../generate";
 import { forgetSpeechVoices } from "../../hooks/useSpeechVoices";
+import { keyRemovalText } from "../../keyUses";
 import { rowProps, type SettingsRowId } from "../../settings-registry";
 import { KeyNote, type KeyOutcome } from "../KeyNote";
 import { OpenAIKeyField } from "../OpenAIKeyField";
@@ -48,6 +49,7 @@ export function GenerateKeyRow({
         note={note}
         onNote={setNote}
         onSave={(key) => commands.generate.setKey(provider, key).then(changed)}
+        removal={keyRemovalText(provider, where)}
         onClear={() => commands.generate.clearKey(provider).then(changed)}
       />
     </SettingsRow>

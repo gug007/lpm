@@ -52,6 +52,8 @@ class AutomationsActions(
     val markRead: (AutomationJob) -> Unit = {},
     val selectFilter: (AutomationListFilter) -> Unit = {},
     val toggleEnabled: (AutomationJob) -> Unit = {},
+    /** Leaves its next run out, or puts it back. */
+    val skipNext: (AutomationJob, Boolean) -> Unit = { _, _ -> },
     val run: (AutomationJob) -> Unit = {},
     val stop: (AutomationJob) -> Unit = {},
     val duplicate: (AutomationJob) -> Unit = {},

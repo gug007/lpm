@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +25,9 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentModeChoice
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ChatAgentChoices
+import cx.lpm.mobile.core.model.LastOutputChoice
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TerminalOutputChoices
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.navigation.CommandEditorKey
@@ -45,10 +48,12 @@ import cx.lpm.mobile.feature.terminal.conversation.ConversationModeUiState
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
+import cx.lpm.mobile.feature.terminal.conversation.LocalOpenFileAt
 import cx.lpm.mobile.feature.terminal.conversation.chatModelChoice
 import cx.lpm.mobile.feature.terminal.conversation.conversationLimitOffered
 import cx.lpm.mobile.feature.terminal.conversation.conversationModeViewModel
 import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
+import cx.lpm.mobile.feature.terminal.conversation.rememberCopy
 import cx.lpm.mobile.feature.terminal.undo.UndoTurnHost
 import cx.lpm.mobile.feature.terminal.undo.undoTurnViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -150,6 +155,16 @@ internal fun TerminalRoute(
                 )
             )
         }
+        val copy = rememberCopy()
+        val copyLastOutput = {
+            scope.launch {
+                controller.lastOutput().takeIf { it.isNotEmpty() }?.let {
+                    copy(it)
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+            }
+            Unit
+        }
         // Terminal and Chat, in the "…" menu and on the composer's key bar.
         val views = TerminalViewChoice(
             mode = state.viewMode,
@@ -225,7 +240,12 @@ internal fun TerminalRoute(
                             },
                             model
                         ),
-                        onFind.takeIf { state.showsComposer && !state.showsConversation },
+                        TerminalOutputChoices(
+                            onFind.takeIf { state.showsComposer && !state.showsConversation },
+                            controller.lastCommand
+                                .takeIf { it.isNotEmpty() && !state.showsConversation }
+                                ?.let { LastOutputChoice(it, copyLastOutput) }
+                        ),
                         onUndoTurns.takeIf {
                             undoModel.canUndoTurn() && terminal.cli.isNotEmpty() &&
                                 !state.showsConversation
@@ -315,52 +335,62 @@ internal fun TerminalRoute(
                     val git by rememberUpdatedState(state.git)
                     var forkingIntoCopy by remember { mutableStateOf<String?>(null) }
                     ConversationTheme(state.conversationView) {
-                        ConversationRoute(
-                            target = ConversationTarget(terminal.id, terminal.project, key.session),
-                            background = state.look.theme.backgroundColor,
-                            onOpenPath = { path -> openPaths(listOf(path), 0) },
-                            onCompose = viewModel::compose,
-                            onEditPrompt = viewModel::editPrompt,
-                            onPutBack = viewModel::putBackPrompt,
-                            onFocusComposer = viewModel::focusComposer,
-                            onSend = viewModel::submit,
-                            onCloseAndSend = viewModel::closePanelAndSubmit,
-                            rewindable = terminal.cli == "claude",
-                            slots = slots,
-                            onReview = { path ->
-                                navigator.navigate(
-                                    GitReviewKey(
-                                        key.project,
-                                        key.session,
-                                        focus = path,
-                                        terminal = terminal.id
+                        CompositionLocalProvider(
+                            LocalOpenFileAt provides { path, line -> openPaths(listOf(path), line) }
+                        ) {
+                            ConversationRoute(
+                                target = ConversationTarget(
+                                    terminal.id,
+                                    terminal.project,
+                                    key.session
+                                ),
+                                background = state.look.theme.backgroundColor,
+                                onOpenPath = { path -> openPaths(listOf(path), 0) },
+                                onCompose = viewModel::compose,
+                                onEditPrompt = viewModel::editPrompt,
+                                onPutBack = viewModel::putBackPrompt,
+                                onFocusComposer = viewModel::focusComposer,
+                                onSend = viewModel::submit,
+                                onCloseAndSend = viewModel::closePanelAndSubmit,
+                                rewindable = terminal.cli == "claude",
+                                slots = slots,
+                                onReview = { path ->
+                                    navigator.navigate(
+                                        GitReviewKey(
+                                            key.project,
+                                            key.session,
+                                            focus = path,
+                                            terminal = terminal.id
+                                        )
                                     )
-                                )
-                            },
-                            projectPath = { path -> conversationProjectPath(path, git) },
-                            onShowTerminal = { viewModel.setViewMode(TerminalViewMode.Terminal) },
-                            onFork = if (state.canFork && terminal.cli == "claude") {
-                                { at -> viewModel.fork(at, openSpawned) }
-                            } else {
-                                null
-                            },
-                            onForkCopy = if (state.canForkCopy && terminal.cli == "claude") {
-                                { at -> forkingIntoCopy = at }
-                            } else {
-                                null
-                            },
-                            onAskAside = if (state.canFork) {
-                                { at, words -> viewModel.askAside(at, words, openSpawned) }
-                            } else {
-                                null
-                            },
-                            onRunCommand = if (state.canTypeInNewTerminal) {
-                                { command -> viewModel.typeInNewTerminal(command, openSpawned) }
-                            } else {
-                                null
-                            },
-                            onOpenTerminal = openSpawned
-                        )
+                                },
+                                projectPath = { path -> conversationProjectPath(path, git) },
+                                onShowTerminal = {
+                                    viewModel.setViewMode(TerminalViewMode.Terminal)
+                                },
+                                onFork = if (state.canFork && terminal.cli == "claude") {
+                                    { at -> viewModel.fork(at, openSpawned) }
+                                } else {
+                                    null
+                                },
+                                onForkCopy = if (state.canForkCopy && terminal.cli == "claude") {
+                                    { at -> forkingIntoCopy = at }
+                                } else {
+                                    null
+                                },
+                                onAskAside = if (state.canFork) {
+                                    { at, words -> viewModel.askAside(at, words, openSpawned) }
+                                } else {
+                                    null
+                                },
+                                onRunCommand = if (state.canTypeInNewTerminal) {
+                                    { command -> viewModel.typeInNewTerminal(command, openSpawned) }
+                                } else {
+                                    null
+                                },
+                                onOpenTerminal = openSpawned
+                            )
+                        }
                     }
                     forkingIntoCopy?.let { at ->
                         ForkIntoCopyDialog(

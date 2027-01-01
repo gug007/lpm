@@ -158,7 +158,7 @@ private fun StandingText(todo: Todo, asks: Boolean, now: Long) {
             stringResource(R.string.todos_agent_age, agent, TodoListing.age(todo.runAt, now))
         }
 
-        Todo.Status.Done -> TodoListing.age(todo.doneAt, now)
+        Todo.Status.Done -> TodoListing.doneAge(todo.doneAt, now)
 
         Todo.Status.Todo -> if (todo.waitingTab == null) {
             TodoListing.age(todo.createdAt, now)

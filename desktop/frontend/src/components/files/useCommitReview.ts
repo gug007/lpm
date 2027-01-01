@@ -52,6 +52,7 @@ export function useCommitReview(
 
   return {
     dirtyPaths,
+    stackDirty,
     onStackDirty: setStackDirty,
     checks,
     onCheck: onSetSelection ? onCheck : undefined,

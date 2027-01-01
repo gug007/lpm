@@ -15,6 +15,9 @@ final class AgentLaunchStore {
     /// What each project's conversations say of the words searched for.
     var chatSearches: [String: ChatSearchList] = [:]
 
+    /// How the past sessions held so far ended, by `AgentSession.key`.
+    var pastAnswers: [String: PastAnswer] = [:]
+
     /// Each project's task for an agent that is being installed, for the next New Tab.
     @ObservationIgnored var keptTasks: [String: String] = [:]
 

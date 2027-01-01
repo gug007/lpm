@@ -10,6 +10,14 @@ final class StartProfileTests: XCTestCase {
         return Project(o)
     }
 
+    func testStartRunsADeclaredProfileOrEveryService() {
+        let both = ["default", "web"]
+        XCTAssertEqual(project(profiles: both).runProfile, "default")
+        XCTAssertEqual(project(last: "web", profiles: both).runProfile, "web")
+        XCTAssertNil(project().runProfile)
+        XCTAssertNil(project(last: "gone", profiles: both).runProfile)
+    }
+
     func testStartsTheProfileInUseElseTheLastOne() {
         XCTAssertEqual(project(running: true, active: "api", last: "web").startProfile, "api")
         XCTAssertEqual(project(last: "web").startProfile, "web")

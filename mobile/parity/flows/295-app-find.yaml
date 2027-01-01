@@ -1,0 +1,22 @@
+# Find on a mini app's page.
+appId: cx.lpm.mobile
+name: 295-app-find
+tags: [demo, actions]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "Tap a service for its logs."
+    timeout: 10000
+- tapOn: "Actions"
+- extendedWaitUntil:
+    visible: "Stars"
+    timeout: 5000
+- tapOn: "Stars"
+- extendedWaitUntil:
+    visible: "Open on GitHub"
+    timeout: 10000
+- tapOn: "Find on Page"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-find

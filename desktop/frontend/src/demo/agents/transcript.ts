@@ -173,6 +173,13 @@ export function rewindConversation(sessionId: string, n: number): string | null 
   return prompt.text;
 }
 
+/** A fork of the whole session, as `forkId`: what was said so far. */
+export function copyConversation(sessionId: string, forkId: string): void {
+  const found = sessions.get(sessionId);
+  if (!found || sessions.has(forkId)) return;
+  sessions.set(forkId, { items: structuredClone(found.items), steps: new Map(found.steps), edits: new Map() });
+}
+
 // A fork from the entry `at`: the session up to the end of that entry's turn,
 // as `forkId`, the way lpm writes a Claude fork from one message. Without
 // `forkId`, only whether it can.

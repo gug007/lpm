@@ -60,6 +60,8 @@ data class Project(
     val actionErrors: List<String> = emptyList(),
     /** Why the repo's .lpm.yml doesn't load; null while it does, or from an older Mac. */
     val repoConfigError: RepoConfigError? = null,
+    /** Where its folder was, while it's moved or deleted outside lpm; null while it's there. */
+    val folderGone: String? = null,
     val zones: List<Zone>,
     /** Why the Mac couldn't read the project's YAML; the rest of the entry is then empty. */
     val configError: String?
@@ -142,6 +144,7 @@ data class Project(
             actions = o.list("actions", Action::parse),
             actionErrors = o.strings("actionErrors").orEmpty(),
             repoConfigError = o.obj("repoConfigError")?.let(RepoConfigError::parse),
+            folderGone = o.string("folderGone")?.ifEmpty { null },
             zones = o.list("zones", Zone::parse),
             configError = o.string("configError")?.ifEmpty { null }
         )

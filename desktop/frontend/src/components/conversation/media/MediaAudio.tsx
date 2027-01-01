@@ -11,7 +11,7 @@ const TIME = "shrink-0 text-[12px] tabular-nums";
 // A sound the reply made: play, a line to go along it, its length, and its name,
 // which opens the file. The file isn't read until it plays.
 export function MediaAudio({ media }: { media: ReplyMedia }) {
-  const { openFile, scroller } = useConversationScope();
+  const { openFile, scroller, projectName, terminalId } = useConversationScope();
   const name = basename(media.path);
   const key = `${media.path}?${media.version ?? ""}`;
   const { src, error } = useMediaPreview(media.path, "audio", false, media.version);
@@ -28,7 +28,7 @@ export function MediaAudio({ media }: { media: ReplyMedia }) {
           type="button"
           aria-label={`${playing ? "Pause" : "Play"} ${name}`}
           disabled={media.gone || !!error || !src}
-          onClick={() => src && toggleChatAudio(key, src, scroller)}
+          onClick={() => src && toggleChatAudio(key, src, scroller, terminalId ? { projectName, terminalId } : null)}
           className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-primary)] outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-primary)] disabled:opacity-35"
         >
           {playing ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" className="ml-0.5" />}

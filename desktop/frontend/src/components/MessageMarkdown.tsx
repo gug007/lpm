@@ -18,6 +18,8 @@ interface MessageMarkdownProps {
   components?: Components;
   /** An agent's words by default. */
   remarkPlugins?: Options["remarkPlugins"];
+  /** HTML in the text stays as its tags by default. */
+  rehypePlugins?: Options["rehypePlugins"];
 }
 
 const REHYPE_PLUGINS: Options["rehypePlugins"] = [rehypeBreaks];
@@ -64,11 +66,12 @@ export const MessageMarkdown = memo(function MessageMarkdown({
   speakingLine = null,
   components = markdownComponents,
   remarkPlugins = AGENT_PLUGINS,
+  rehypePlugins = REHYPE_PLUGINS,
 }: MessageMarkdownProps) {
   return (
     <div className="markdown-body select-text text-sm text-[var(--text-primary)]">
       <SpeakingLineContext.Provider value={speakingLine}>
-        <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={REHYPE_PLUGINS} components={components}>
+        <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
           {text}
         </ReactMarkdown>
       </SpeakingLineContext.Provider>

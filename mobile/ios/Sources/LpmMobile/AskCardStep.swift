@@ -15,4 +15,8 @@ struct AskCardStep {
     var folded = 0
     /// A line of its change may run past the edge.
     var wraps = false
+    /// The line its change starts at, which its file opens at.
+    var changedAt: () -> Int = { 0 }
+    /// The command it waits to run.
+    var command: String?
 }

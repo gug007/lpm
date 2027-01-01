@@ -16,6 +16,8 @@ interface DiscardGuardOptions {
   blocked: () => string | null | undefined;
   saving?: boolean;
   onClose: () => void;
+  // The form stays open after all.
+  onStay?: () => void;
   // Closes the form itself once saved, and leaves it open when that fails.
   onSave: () => void;
 }
@@ -28,6 +30,7 @@ export function useDiscardGuard({
   blocked,
   saving = false,
   onClose,
+  onStay,
   onSave,
 }: DiscardGuardOptions) {
   const [guardOpen, setGuardOpen] = useState(false);
@@ -52,7 +55,7 @@ export function useDiscardGuard({
     name,
     noun,
     blocked: problem ? sentence(problem) : null,
-    onCancel: () => setGuardOpen(false),
+    onCancel: leaving(() => onStay?.()),
     onDiscard: leaving(onClose),
     onSave: leaving(onSave),
   });

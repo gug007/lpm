@@ -63,6 +63,27 @@ beforeEach(() => {
 });
 
 describe("checking", () => {
+  it("orders the groups by size once it ends, and keeps that while it checks again", async () => {
+    const sizes: Record<string, DiskItem> = {
+      "project/web": item("build/web"),
+      "cache/npm": item("cache/npm", { group: "caches", bytes: 900 }),
+    };
+    api.readPlaces.mockResolvedValue(Object.keys(sizes).map(place));
+    api.lookIn.mockImplementation(async (_: string, { id }: DiskPlace) => found(sizes[id]!));
+    useDisk.getState().open();
+    expect(useDisk.getState().order).toEqual([]);
+    await scanned();
+    expect(useDisk.getState().order).toEqual(["caches", "build"]);
+    useDisk.getState().pick("caches", false);
+    expect(useDisk.getState().order).toEqual(["caches", "build"]);
+    sizes["cache/npm"] = item("cache/npm", { group: "caches", bytes: 1 });
+    const again = useDisk.getState().scan();
+    expect(useDisk.getState().order).toEqual(["caches", "build"]);
+    await again;
+    await scanned();
+    expect(useDisk.getState().order).toEqual(["build", "caches"]);
+  });
+
   it("lists what it finds and what it leaves alone", async () => {
     api.lookIn.mockImplementation(async (_: string, { id }: DiskPlace) => {
       if (id === "project/api") return { items: [], leftAlone: { why: "Its services are running", inUse: true } };

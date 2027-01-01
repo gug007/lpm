@@ -1,6 +1,6 @@
 import { AudioLines, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, SkipForward, X } from "lucide-react";
 import { canHighlight } from "../conversation/findHighlights";
-import { BACK_SECONDS, useReadAloudControls } from "../hooks/useReadAloudControls";
+import { BACK_SECONDS, STOP_HINT, useReadAloudControls } from "../hooks/useReadAloudControls";
 import { useDockReadAloud } from "../store/readAloudDock";
 import { useTTSStore } from "../store/tts";
 import { useVoiceOffer, useVoiceOfferPlace } from "../store/voiceOffer";
@@ -30,7 +30,7 @@ export function ComposerReadAloudBar({
   terminalId: string;
   projectName: string;
 }) {
-  const { status, loading, playing, duration, elapsed, toggleLabel, togglePause, seekBack, lastPart, skipPart, stop } =
+  const { status, loading, playing, duration, elapsed, toggleLabel, toggleHint, togglePause, seekBack, lastPart, skipPart, stop } =
     useReadAloudControls();
   const fromChat = useTTSStore((s) => s.source !== null);
   const from = useTTSStore((s) => readingFrom(s.origin, { terminalId, projectName }));
@@ -47,7 +47,7 @@ export function ComposerReadAloudBar({
   return (
     <div role="group" aria-label="Reading aloud" className="@container">
       <div className="flex h-9 items-center gap-1.5 pl-1.5 pr-1 text-[var(--composer-fg-muted)]">
-        <Tooltip content={toggleLabel}>
+        <Tooltip content={toggleHint}>
           <button
             type="button"
             aria-label={toggleLabel}
@@ -126,7 +126,7 @@ export function ComposerReadAloudBar({
             </button>
           </Tooltip>
         )}
-        <Tooltip content="Stop reading">
+        <Tooltip content={STOP_HINT}>
           <button type="button" aria-label="Stop reading" onClick={stop} className={QUIET}>
             <X size={13} aria-hidden="true" />
           </button>

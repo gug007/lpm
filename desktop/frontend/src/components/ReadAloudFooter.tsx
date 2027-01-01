@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, X } from "lucide-react";
+import { STOP_HINT, useReadAloudControls } from "../hooks/useReadAloudControls";
 import { useTTSStore } from "../store/tts";
 import { readingClock } from "./TTSSeekTrack";
 import { ReadAloudPopover } from "./ReadAloudPopover";
@@ -14,20 +15,13 @@ const QUIET =
 // whose reply it is, the time, and a line along the bottom for how far it has
 // got. Its title opens the rest of the controls and the way back to the chat.
 export function ReadAloudFooter({ projectName, rowHeight }: { projectName: string; rowHeight?: number }) {
-  const status = useTTSStore((s) => s.status);
+  const { loading, playing, duration, elapsed, toggleLabel, toggleHint, togglePause, stop } = useReadAloudControls();
   const label = useTTSStore((s) => s.origin?.label ?? null);
   const progress = useTTSStore((s) => s.progress);
-  const duration = useTTSStore((s) => s.duration);
-  const togglePause = useTTSStore((s) => s.togglePause);
-  const stop = useTTSStore((s) => s.stopReading);
   const chip = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
 
-  const loading = status === "loading";
-  const playing = status === "playing";
-  const toggleLabel = loading ? "Preparing voice" : playing ? "Pause" : "Play";
   const pct = Math.min(100, Math.max(0, progress));
-  const elapsed = (pct / 100) * duration;
 
   return (
     <div className="flex min-w-0 flex-1 items-center" style={rowHeight ? { height: rowHeight } : undefined}>
@@ -37,7 +31,7 @@ export function ReadAloudFooter({ projectName, rowHeight }: { projectName: strin
         aria-label="Reading aloud"
         className="relative flex h-[26px] min-w-0 max-w-[380px] items-center gap-0.5 overflow-hidden rounded-md border border-[var(--composer-border)] bg-[var(--composer-surface)] px-[3px] text-[11px] text-[var(--composer-fg-secondary)]"
       >
-        <Tooltip content={toggleLabel}>
+        <Tooltip content={toggleHint}>
           <button
             type="button"
             aria-label={toggleLabel}
@@ -74,7 +68,7 @@ export function ReadAloudFooter({ projectName, rowHeight }: { projectName: strin
           )}
         </button>
         <TTSSpeedMenu className="shrink-0 rounded px-1 py-0.5 text-[11px] font-medium tabular-nums text-[var(--composer-fg-muted)] transition-colors hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] data-[open=true]:bg-[var(--composer-hover-bg)] data-[open=true]:text-[var(--composer-fg)]" />
-        <Tooltip content="Stop reading">
+        <Tooltip content={STOP_HINT}>
           <button type="button" aria-label="Stop reading" onClick={stop} className={QUIET}>
             <X size={12} aria-hidden="true" />
           </button>

@@ -136,6 +136,11 @@ extension Wire {
     static func notesSearchOthers(project: String, query: String, limit: Int) -> String {
         json(["t": "notesSearchOthers", "project": project, "query": query, "limit": limit])
     }
+    /// The newest notes, or those with every word of `query`, each with its whole text:
+    /// a Mac whose `features` has "notesMentions".
+    static func notesMentions(project: String, query: String, limit: Int, reqId: String) -> String {
+        json(["t": "notesMentions", "project": project, "query": query, "limit": limit, "reqId": reqId])
+    }
     static func notesAttachment(project: String, hash: String) -> String {
         json(["t": "notesAttachment", "project": project, "hash": hash])
     }

@@ -5,7 +5,7 @@ import SCRIPT from "../../../src-tauri/src/browser_keys.js?raw";
 const post = vi.fn();
 const stops: (() => void)[] = [];
 
-function run(mac: boolean) {
+function run(mac: boolean, { zooms = true, framed = false } = {}) {
   const added: Parameters<typeof window.addEventListener>[] = [];
   const own = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation((...args) => {
@@ -13,7 +13,9 @@ function run(mac: boolean) {
     own(...args);
   });
   Object.assign(window, { webkit: { messageHandlers: { keys: { postMessage: post } } } });
-  const js = SCRIPT.replace("__LPM_KEYS_SECRET__", '"s"').replace("__LPM_KEYS_CHANNEL__", '"keys"').replace("__LPM_KEYS_MAC__", String(mac));
+  const js = SCRIPT.replace("__LPM_KEYS_SECRET__", '"s"').replace("__LPM_KEYS_CHANNEL__", '"keys"').replace("__LPM_KEYS_MAC__", String(mac))
+    .replace("__LPM_KEYS_ZOOMS__", String(zooms))
+    .replace("__LPM_KEYS_FRAMED__", String(framed));
   new Function(js)();
   stops.push(() => added.forEach((args) => window.removeEventListener(...args)));
 }
@@ -48,6 +50,21 @@ describe("shortcuts pressed on a browser tab's page", () => {
     press({ key: "-", metaKey: true });
     press({ key: "0", metaKey: true });
     expect(acts()).toEqual(["find", "zoomIn", "zoomIn", "zoomOut", "zoomReset"].map((act) => ({ secret: "s", act })));
+  });
+
+  it("leave zooming to the page on a mini app's", () => {
+    run(true, { zooms: false });
+    expect(press({ key: "=", metaKey: true }).defaultPrevented).toBe(false);
+    press({ key: "f", metaKey: true });
+    expect(acts()).toEqual([{ secret: "s", act: "find" }]);
+  });
+
+  it("go to the window around a page drawn in a frame", () => {
+    const told = vi.spyOn(window.parent, "postMessage").mockImplementation(() => {});
+    run(false, { zooms: false, framed: true });
+    press({ key: "f", ctrlKey: true });
+    expect(post).not.toHaveBeenCalled();
+    expect(told).toHaveBeenCalledWith({ keys: { secret: "s", act: "find" } }, "*");
   });
 
   it("are the page's when it takes them", () => {

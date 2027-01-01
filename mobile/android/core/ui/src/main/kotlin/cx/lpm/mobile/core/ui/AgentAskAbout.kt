@@ -43,7 +43,12 @@ internal fun AgentAskAbout(summary: AskSummary) {
         }
 
         command != null -> SelectionContainer(box) {
-            Text(command, Modifier.padding(8.dp), color = colors.label, style = mono)
+            Text(
+                rememberRiskTint(command),
+                Modifier.padding(8.dp),
+                color = colors.label,
+                style = mono
+            )
         }
 
         else -> summary.words?.let { Text(it, color = colors.secondaryLabel, style = mono) }

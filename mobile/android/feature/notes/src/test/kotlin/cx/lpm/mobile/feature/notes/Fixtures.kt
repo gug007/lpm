@@ -1,13 +1,19 @@
 package cx.lpm.mobile.feature.notes
 
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.notes.data.NotesStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 
-/** The notes store as the app contributes it. */
-val NotesStores: Set<SessionStore.Factory> = setOf(SessionStore.Factory(::NotesStore))
+/** The stores a notebook reads, as the app contributes them. */
+val NotesStores: Set<SessionStore.Factory> = setOf(
+    SessionStore.Factory(::NotesStore),
+    SessionStore.Factory(::ProjectsStore),
+    SessionStore.Factory(::TodosStore)
+)
 
 /** A session in Demo Mode with the sample Mac's first answers in. */
 fun TestScope.demoSession(): TestSession = TestSession(this, NotesStores).apply {

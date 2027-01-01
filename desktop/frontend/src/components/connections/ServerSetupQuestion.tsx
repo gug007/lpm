@@ -10,6 +10,7 @@ export function ServerSetupQuestion({
   need,
   host,
   account,
+  autoFocus = true,
   action = "Continue",
   trustTitle = `This computer hasn't connected to ${host} before`,
   onAnswer,
@@ -18,6 +19,7 @@ export function ServerSetupQuestion({
   need: SetupNeed;
   host: string;
   account: string;
+  autoFocus?: boolean;
   action?: string;
   trustTitle?: string;
   onAnswer: (answers: SetupAnswers) => void;
@@ -85,7 +87,7 @@ export function ServerSetupQuestion({
             <input
               {...modalInputDefaults}
               type="password"
-              autoFocus
+              autoFocus={autoFocus}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={modalInputClass}

@@ -12,6 +12,7 @@ mod form;
 mod found;
 mod list;
 mod places;
+mod program;
 mod save;
 
 pub use def::Agent;
@@ -174,6 +175,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests_accounts.rs"]
 mod tests_accounts;
+
+#[cfg(test)]
+#[path = "tests_program.rs"]
+mod tests_program;
 
 #[cfg(test)]
 #[path = "tests_codex.rs"]

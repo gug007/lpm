@@ -5,7 +5,7 @@ import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { OutputLinkItems, type OutputLinkItemsProps } from "./OutputLinkItems";
 import { copyTerminalSelection } from "./copySelection";
-import { copyConsole, saveConsole, type ConsoleFilter } from "./consoleActions";
+import { copyConsole, copyLastOutput, saveConsole, type ConsoleFilter } from "./consoleActions";
 import { chordLabel } from "../../keys";
 import { isMac } from "../../platform";
 
@@ -27,6 +27,8 @@ interface ConsoleContextMenuProps {
   onQuote?: (term: Terminal) => void;
   // The link the menu was opened on.
   link?: Omit<OutputLinkItemsProps, "onClose"> | null;
+  // The last command its shell finished, whose output can be copied alone.
+  lastCommand?: string;
   onClose: () => void;
 }
 
@@ -43,6 +45,7 @@ export function ConsoleContextMenu({
   onPaste,
   onQuote,
   link,
+  lastCommand,
   onClose,
 }: ConsoleContextMenuProps) {
   const hasSelection = term.hasSelection();
@@ -83,6 +86,18 @@ export function ConsoleContextMenu({
         onClick={run(onClear)}
       />
       <div className="my-1 h-px bg-[var(--border)]" />
+      {lastCommand && (
+        <ContextMenuItem
+          label={
+            <span className="flex items-baseline gap-4">
+              <span className="shrink-0">Copy last output</span>
+              <span className="ml-auto max-w-40 truncate font-mono text-[10px] text-[var(--text-muted)]">{lastCommand}</span>
+            </span>
+          }
+          title={lastCommand}
+          onClick={run(() => void copyLastOutput(term))}
+        />
+      )}
       <ContextMenuItem
         label="Copy console"
         onClick={run(() => void copyConsole(term, filter))}

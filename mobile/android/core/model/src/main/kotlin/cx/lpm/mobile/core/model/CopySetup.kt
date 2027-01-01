@@ -15,7 +15,7 @@ data class CopySetup(val command: String, val startedAt: Long) {
 }
 
 /**
- * Its services wait: half its packages may be missing. Ones it already runs can be
- * stopped.
+ * Its services wait: half a copy's packages may be missing, or its whole folder. Ones
+ * it already runs can be stopped.
  */
-val Project.startWaits: Boolean get() = setup != null && !running
+val Project.startWaits: Boolean get() = (setup != null || folderGone != null) && !running

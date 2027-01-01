@@ -4,12 +4,13 @@ import { folderName } from "../path";
 import { plural } from "../projectArchive";
 import { relativeAgo } from "../relativeTime";
 import { useAppStore } from "../store/app";
-import { STATUS_DISPLAY } from "./ChangedFilesTree";
+import { ChipFileLine } from "./ChipFileLine";
 import { LineCounts } from "./LineCounts";
 import { chipBranchLine } from "./composerChipBranch";
 import {
   blockBody,
   CHIP_KINDS,
+  chipDiffFiles,
   commandOutcome,
   commitInfo,
   diffFiles,
@@ -62,9 +63,7 @@ function fileList(files: DiffFile[], max: number): ReactNode {
     <div className="flex flex-col gap-0.5 font-mono text-[11.5px] leading-[18px]">
       {files.slice(0, max).map((f) => (
         <div key={f.path} className="flex items-center gap-2">
-          <span className={`w-3 shrink-0 ${STATUS_DISPLAY[f.status].color}`}>{STATUS_DISPLAY[f.status].label}</span>
-          <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">{f.path}</span>
-          <LineCounts added={f.added} removed={f.removed} />
+          <ChipFileLine path={f.path} file={f} />
         </div>
       ))}
       {files.length > max && (
@@ -151,6 +150,10 @@ export function ComposerChipDetails({ text, spec, full }: ComposerChipDetailsPro
       meta = spec.kind === "paste" ? pasteDetail(body) : linesDetail(body);
       if (!full) content = <pre className={PRE}>{first(body, 5)}</pre>;
       break;
+    case "note":
+      meta = "Note";
+      content = <pre className={`${full ? PRE_FULL : PRE} whitespace-pre-wrap`}>{full ? body : first(body, 5)}</pre>;
+      break;
     case "diff": {
       const leftOut = spec.source?.leftOut;
       if (leftOut) {
@@ -163,7 +166,7 @@ export function ComposerChipDetails({ text, spec, full }: ComposerChipDetailsPro
         );
         break;
       }
-      const files = diffFiles(body);
+      const files = chipDiffFiles(spec, body);
       meta = (
         <LineCounts
           added={files.reduce((sum, f) => sum + f.added, 0)}

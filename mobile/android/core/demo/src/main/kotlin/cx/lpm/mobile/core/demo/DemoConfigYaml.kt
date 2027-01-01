@@ -59,6 +59,14 @@ internal fun DemoServer.renameServiceReferences(p: DemoWorld.Project, from: Stri
     rewriteDependsOn(project) { if (it == from) to else it }
 }
 
+internal fun setServiceProfiles(p: DemoWorld.Project, service: String, picked: List<String>) {
+    for (profile in p.profiles) {
+        val wanted = profile.name in picked
+        if (wanted == service in profile.services) continue
+        profile.services = if (wanted) profile.services + service else profile.services - service
+    }
+}
+
 internal fun DemoServer.rewriteDependsOn(project: String, transform: (String) -> String?) {
     for ((k, extras) in world.serviceExtras.entries.toList()) {
         if (!k.startsWith("$project\n")) continue

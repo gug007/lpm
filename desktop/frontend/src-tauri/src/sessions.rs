@@ -139,7 +139,6 @@ pub fn capture_pane(pane_id: &str, lines: i64) -> Result<String, String> {
     Ok(text.trim().to_string())
 }
 
-#[cfg_attr(windows, allow(dead_code))]
 pub fn kill_session(name: &str) -> Result<(), String> {
     client::query(&Request::KillSession {
         session: name.to_string(),

@@ -17,7 +17,7 @@ fn root() -> PathBuf {
     config::lpm_dir().join("todos")
 }
 
-fn own_dir(root: &Path, id: &str) -> Option<PathBuf> {
+pub(crate) fn own_dir(root: &Path, id: &str) -> Option<PathBuf> {
     let plain = !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\']);
     plain.then(|| root.join(id))
 }

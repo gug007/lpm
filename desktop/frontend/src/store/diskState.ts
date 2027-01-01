@@ -30,6 +30,8 @@ export interface DiskState {
   // What each item took before today, once a check is done.
   earlier: Earlier;
   checkedAt: number | null;
+  // The groups by their size when the last check ended, so that ticking moves no row.
+  order: readonly DiskGroupId[];
   // From when the sizes are that a new check hasn't got to; null on the first one.
   sizesFrom: number | null;
   error: string | null;
@@ -99,6 +101,7 @@ export const UNSEEN = {
   waiting: [],
   earlier: {},
   checkedAt: null,
+  order: [],
   sizesFrom: null,
   error: null,
 } satisfies Partial<DiskState>;

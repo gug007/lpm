@@ -20,7 +20,6 @@ import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
-import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.stopProject
 import cx.lpm.mobile.core.model.Service
@@ -85,9 +84,7 @@ fun ProjectDetailRoute(
     var reviewOpen by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var addingService by remember { mutableStateOf(false) }
-    var removingPlaceholder by remember { mutableStateOf(false) }
     val configWrites by viewModel.configWrites.collectAsStateWithLifecycle()
-    LaunchedEffect(configWrites.mutationDoneToken) { removingPlaceholder = false }
     val scope = rememberCoroutineScope()
     val confirmRisky = LocalConfirmRisky.current
     val haptics = LocalHapticFeedback.current
@@ -144,6 +141,7 @@ fun ProjectDetailRoute(
             back = onBack,
             openTerminal = openTerminal,
             newTerminal = newTab,
+            undoDelete = viewModel::undoDelete,
             pin = { viewModel.pin(it.id) },
             rename = { renaming = it },
             // A close takes effect at once and the screen offers Undo for a few seconds,
@@ -212,11 +210,8 @@ fun ProjectDetailRoute(
             state.placeholder?.let { placeholder ->
                 NoServicesSection(
                     onAddService = { addingService = true },
-                    onJustTerminals = {
-                        removingPlaceholder = true
-                        viewModel.removeService(placeholder.name)
-                    },
-                    removing = configWrites.mutationInFlight
+                    onJustTerminals = { viewModel.removeService(placeholder.name) },
+                    removing = configWrites.deletesInFlight > 0
                 )
             }
         },
@@ -326,17 +321,6 @@ fun ProjectDetailRoute(
             editingKey = null,
             session = key.session,
             onDismiss = { addingService = false }
-        )
-    }
-    configWrites.mutationError?.takeIf { removingPlaceholder }?.let { error ->
-        LpmAlert(
-            title = stringResource(R.string.no_services_remove_failed),
-            message = error,
-            buttons = listOf(AlertButton(stringResource(R.string.ok), AlertRole.Cancel)),
-            onDismissRequest = {
-                removingPlaceholder = false
-                viewModel.dismissConfigError()
-            }
         )
     }
     SessionAlertsHost(

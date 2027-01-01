@@ -1,5 +1,6 @@
 //! What holds Claude Code up, which only its screen says: a request it keeps
-//! trying again, or a plan's limit it waits out to go on by itself. The twin of
+//! trying again, a plan's limit it waits out to go on by itself, or its
+//! conversation it sums up to free up context. The twin of
 //! src/conversation/agentHeld.ts, which the desktop reads it with: keep the two
 //! in step.
 use crate::agent_screen_tail::is_rule;
@@ -19,6 +20,8 @@ pub(crate) enum Held {
     },
     /// The turn goes on by itself `when` the limit resets: "at 4am", "shortly".
     Limit { when: String },
+    /// The conversation is being summed up.
+    Compact,
 }
 
 impl Held {
@@ -31,6 +34,7 @@ impl Held {
                 ..
             } => (reason, *attempt, *of),
             Held::Limit { when } => (when, 0, 0),
+            Held::Compact => ("", 0, 0),
         }
     }
 }
@@ -44,6 +48,8 @@ impl PartialEq for Held {
 
 /// How many rows over the input box, and under it, can say it.
 const NEAR: usize = 4;
+/// Claude's to-dos and a prompt that waits come between its spinner and the box.
+const UNDER_SPINNER: usize = 16;
 
 static RETRY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -54,6 +60,8 @@ static RETRY: LazyLock<Regex> = LazyLock::new(|| {
 static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\s*Continuing (?:automatically )?(.+?) · esc to cancel").unwrap()
 });
+static COMPACT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^ ?[^\s\w⏺●❯>] Compacting conversation…").unwrap());
 
 pub(crate) fn read(rows: &[String]) -> Option<Held> {
     let rows: Vec<&str> = rows.iter().map(|row| row.trim_end()).collect();
@@ -66,6 +74,10 @@ pub(crate) fn read(rows: &[String]) -> Option<Held> {
         .copied()
         .filter(|row| !row.is_empty())
         .collect();
+    let spinner = &above[above.len().saturating_sub(UNDER_SPINNER)..];
+    if spinner.iter().any(|row| COMPACT.is_match(row)) {
+        return Some(Held::Compact);
+    }
     retry(&above[above.len().saturating_sub(NEAR)..]).or_else(|| limit(&rows[bottom + 1..]))
 }
 

@@ -33,7 +33,9 @@ data class ServiceDraft(
     val portConflict: PortConflict = PortConflict.Ask,
     val env: List<EnvRow> = emptyList(),
     val dependsOn: List<String> = emptyList(),
-    val restart: Boolean = false
+    val restart: Boolean = false,
+    /** The profiles it starts with. */
+    val profiles: List<String> = emptyList()
 ) {
     /** The port as typed, or null until it is one. */
     val portNumber: Int?
@@ -53,6 +55,9 @@ data class ServiceDraft(
             else -> null
         }
     }
+
+    fun toggleProfile(profile: String): ServiceDraft =
+        copy(profiles = if (profile in profiles) profiles - profile else profiles + profile)
 
     fun toggleDependsOn(service: String): ServiceDraft =
         copy(dependsOn = if (service in dependsOn) dependsOn - service else dependsOn + service)

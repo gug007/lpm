@@ -164,7 +164,7 @@ describe("branchDiffBlock", () => {
   it("carries everything since the branch left its base, as a chip", async () => {
     const { text, files } = await branchDiffBlock("/p");
     expect(diffBranch).toHaveBeenCalledWith("/p", "abc123");
-    expect(files).toEqual(["src/a.ts", "src/b.ts"]);
+    expect(files.map((f) => f.path)).toEqual(["src/a.ts", "src/b.ts"]);
     expect(text.startsWith("Changes on this branch since main (2 files):\n```diff\n")).toBe(true);
     const [chip] = findChips(text, { saved: new Map(), projects: new Map() });
     expect(chip.spec).toMatchObject({ kind: "diff", label: "Changes on this branch", detail: "2 files", source: { branch: true } });

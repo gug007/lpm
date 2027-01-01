@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentModeChoice
 import cx.lpm.mobile.core.model.ChatModelChoice
 import cx.lpm.mobile.core.model.GitAutoKind
+import cx.lpm.mobile.core.model.LastOutputChoice
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.WorkStatusChoice
@@ -42,6 +43,8 @@ class ProjectMenuActions(
     val markUnread: (() -> Unit)? = null,
     /** Find in the terminal the menu sits over; null leaves the item out. */
     val find: (() -> Unit)? = null,
+    /** The last command's output in that terminal, to copy; null leaves the item out. */
+    val lastOutput: LastOutputChoice? = null,
     /** Mark that terminal's paused agent finished; null leaves the item out. */
     val finishPaused: (() -> Unit)? = null,
     /** The turns of the agent in a tab with no chat, to undo one; null leaves the item out. */
@@ -76,7 +79,7 @@ class ProjectMenuActions(
 
 /**
  * The project's "More" menu: View over an agent's tab, its chat's Mode and Model, Mark as Read or
- * Unread, Find in Terminal, Mark as finished, Undo last turn, Start/Stop, Tell Me When It Finishes, Review Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
+ * Unread, Find in Terminal, Copy Last Output, Mark as finished, Undo last turn, Start/Stop, Tell Me When It Finishes, Review Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
  * Account, Codex Account, Status, its profiles, then Rename, About, Duplicate, Configure and
  * Terminal Settings.
  */
@@ -93,6 +96,7 @@ fun ColumnScope.ProjectMenuItems(
         actions.markRead,
         actions.markUnread,
         actions.find,
+        actions.lastOutput,
         actions.finishPaused,
         actions.undoTurns
     )
@@ -118,6 +122,14 @@ fun ColumnScope.ProjectMenuItems(
                 title = stringResource(ProjectsR.string.menu_find_in_terminal),
                 onClick = it,
                 icon = painterResource(R.drawable.ic_search)
+            )
+        }
+        actions.lastOutput?.let {
+            ContextMenuItem(
+                title = stringResource(ProjectsR.string.menu_copy_last_output),
+                onClick = it.onCopy,
+                icon = painterResource(R.drawable.ic_content_copy),
+                subtitle = it.command
             )
         }
         actions.finishPaused?.let {

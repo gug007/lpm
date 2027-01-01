@@ -34,6 +34,7 @@ import { CheckAIModal } from "./CheckAIModal";
 import { JobEditorFooter } from "./JobEditorFooter";
 import { removeJob } from "../../../jobsConfig";
 import { useJobHost } from "./useJobHost";
+import { useJobSkills } from "./useJobSkills";
 import { useJobComputer } from "./useJobComputer";
 import { listedMachines } from "../../../jobsMachines";
 import { saveJobDraft, scopeProject } from "../../../jobsSave";
@@ -55,6 +56,7 @@ import { detectAICLI } from "../../../slashCommands";
 import { isDuplicate, type ActionInfo } from "../../../types";
 import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useAppStore } from "../../../store/app";
+import { useCommandsOpen } from "../../../store/commandsOpen";
 import { okToAutomateOn } from "../../../store/orgAccountQuestion";
 import { matchesChord } from "../../../keys";
 import { JOBS_VIDEO_LENGTH, JOBS_VIDEO_URL } from "../../../jobsVideo";
@@ -185,6 +187,10 @@ export function JobEditorModal({
   // scope — a standalone run has no project for the agent to save under.
   const memoryFor = (agent: string | null) =>
     runProject ? { project: runProject, agent } : undefined;
+  const skillsIn = runProject ?? projects.find(machine.onHost);
+  // An older lpm there would hand the agent the name as it is.
+  const fillsSkills = !machine.host || machine.peer?.supportsJobSkills === true;
+  const skillCommands = useJobSkills(open && !loading && fillsSkills, runProject, skillsIn);
 
   useEffect(() => {
     if (!open) return;
@@ -330,7 +336,7 @@ export function JobEditorModal({
         zone: computer.clock?.zone,
       });
       onSaved();
-      onClose();
+      closed();
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -370,6 +376,28 @@ export function JobEditorModal({
     }
   };
 
+  // What the user left the editor for, once it has closed.
+  const leavingFor = useRef<(() => void) | null>(null);
+  const closed = () => {
+    onClose();
+    leavingFor.current?.();
+    leavingFor.current = null;
+  };
+  const leave = (then: (() => void) | null) => {
+    leavingFor.current = then;
+    requestClose();
+  };
+  const skills = {
+    commands: fillsSkills ? skillCommands : [],
+    onManage: skillsIn
+      ? () =>
+          leave(() => {
+            useAppStore.getState().selectProject(skillsIn);
+            useCommandsOpen.getState().request(skillsIn);
+          })
+      : undefined,
+  };
+
   const { requestClose, guardOpen, dialog } = useDiscardGuard({
     open,
     name: editing ? editing.job.label || editing.job.id : null,
@@ -377,7 +405,8 @@ export function JobEditorModal({
     isDirty: () => touched,
     blocked: () => validationError ?? (imagesPending ? "An attached image is still saving" : null),
     saving,
-    onClose,
+    onClose: closed,
+    onStay: () => (leavingFor.current = null),
     onSave: () => void save(),
   });
 
@@ -417,7 +446,7 @@ export function JobEditorModal({
     <>
       <Modal
         open={open}
-        onClose={requestClose}
+        onClose={() => leave(null)}
         closeOnEscape={!confirmDelete && !guardOpen && !checkAIOpen && !connecting && !accountDialog}
         closeOnBackdrop={!confirmDelete && !guardOpen && !checkAIOpen && !connecting && !accountDialog}
         backdropClassName="bg-black/50 backdrop-blur-sm"
@@ -442,7 +471,7 @@ export function JobEditorModal({
               )}
               <button
                 type="button"
-                onClick={requestClose}
+                onClick={() => leave(null)}
                 aria-label="Close"
                 className="shrink-0 rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
@@ -487,6 +516,7 @@ export function JobEditorModal({
                     history={composerHistory}
                     aiCwd={aiCwd}
                     memory={memoryFor(runsWith)}
+                    skills={skills}
                     footer={
                       <>
                         <span className="min-w-0 flex-1" />
@@ -531,6 +561,7 @@ export function JobEditorModal({
                     history={composerHistory}
                     aiCwd={aiCwd}
                     memory={memoryFor(actionAgent)}
+                    skills={skills}
                   />
                 )}
                 <JobScopeRow

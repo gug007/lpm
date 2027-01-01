@@ -17,7 +17,7 @@ export const NotesView = memo(function NotesView({ projectName, visible, focused
   const { owner, sharedWith } = useNotesOwner(projectName);
   return (
     <NotesShownContext.Provider value={visible}>
-      <NotesPage key={owner} project={owner} sharedWith={sharedWith} visible={visible} focused={focused} />
+      <NotesPage key={owner} project={owner} tabProject={projectName} sharedWith={sharedWith} visible={visible} focused={focused} />
     </NotesShownContext.Provider>
   );
 });

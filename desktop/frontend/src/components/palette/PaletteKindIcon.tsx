@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CircleCheck,
   Coffee,
+  FileCode,
   Folder,
   GitBranch,
   GitPullRequest,
@@ -29,6 +30,7 @@ const ICONS: Record<PaletteKind, LucideIcon> = {
   todo: CircleCheck,
   awake: Coffee,
   setting: Settings,
+  file: FileCode,
   chat: MessageSquare,
 };
 

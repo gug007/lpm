@@ -1,7 +1,7 @@
 //! To-dos (todos.rs) on the phone: the list kept in step on every phone as it
 //! changes, and writing, ticking, ordering and running them from there. A run
 //! hands the main window the plan Talk's Run would, so it starts the same way.
-use super::{broadcast, has_clients, RemoteHub};
+use super::{broadcast, has_clients, todo_note, RemoteHub};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use crate::talkplan::{TalkCan, TalkKind, TalkPlan};
@@ -203,9 +203,11 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, t: &str, v: &Value) -> Va
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let anchor = |k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
     let result = match t {
-        "todoAdd" => store
-            .add(app, field("project"), field("text"), field("nextOn"))
-            .map(drop),
+        "todoAdd" => todo_note::with_pictures(field("text"), v, |hash, mime| {
+            todo_note::write_picture(&app.state(), field("project"), hash, mime)
+        })
+        .and_then(|text| store.add(app, field("project"), &text, field("nextOn")))
+        .map(drop),
         "todoUpdate" => change_of(v)
             .and_then(|c| store.update(app, field("id"), c))
             .map(drop),

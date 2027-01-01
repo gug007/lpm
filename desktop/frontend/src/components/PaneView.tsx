@@ -43,6 +43,7 @@ import { TabMoveToSubmenu } from "./terminal/TabMoveToSubmenu";
 import { TabOpenOnPhoneMenu } from "./terminal/TabOpenOnPhoneMenu";
 import { ClaudeSwitchOverlay } from "./terminal/ClaudeSwitchOverlay";
 import { TabViewSubmenu } from "./terminal/TabViewSubmenu";
+import { TellWhenItem } from "./terminal/TellWhenItem";
 import { TabConversation } from "./conversation/TabConversation";
 import type { RecentChats } from "./conversation/conversationScope";
 import { ConversationViewToggle } from "./conversation/ConversationViewToggle";
@@ -130,6 +131,7 @@ import { ReadingTabProgress } from "./ReadingTabProgress";
 import { SkillsUnsavedMark } from "./commands/SkillsUnsavedMark";
 import { SharedTabMark } from "./share/SharedTabMark";
 import { useTabShares } from "../store/tabShares";
+import { followTabSound } from "../store/tabSound";
 import { chordLabel } from "../keys";
 import { isMac } from "../platform";
 import { useIsFullscreen } from "../hooks/useIsFullscreen";
@@ -883,7 +885,7 @@ function PaneViewImpl(props: PaneViewProps) {
           allowLeft={services.length === 0}
           canSplitOff={splitOff}
         />
-        {searchActive && activeTerm?.kind !== "notes" && (
+        {searchActive && (!activeTerm || isTerminalTab(activeTerm)) && (
           <TerminalSearchBar
             key={`${pane.id}:${activeServiceName ?? activeTerm?.id ?? "empty"}`}
             filterMode={filterMode}
@@ -988,6 +990,7 @@ function PaneViewImpl(props: PaneViewProps) {
           return (
             <div
               key={t.id}
+              onPlayCapture={(e) => followTabSound(e.target as HTMLMediaElement, { projectName, terminalId: t.id })}
               className={
                 isActive
                   ? "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -1105,6 +1108,7 @@ function PaneViewImpl(props: PaneViewProps) {
                     themeOverride={themeOverride}
                     cwd={interactiveCwd}
                     pages={pages}
+                    finding={searchActive && isActive}
                     sshRoot={sshRoot}
                     paneRef={(el) => onRegisterTerminalHandle(t.id, el)}
                   />
@@ -1130,6 +1134,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       onFork={onForkTerminal}
                       onForkCopy={onForkTerminalIntoCopy}
                       onSwitchAccount={isClaudeTab(t) ? switchAccount : undefined}
+                      onContinueIn={handoffSourceOf(t) ? onContinueInAgent : undefined}
                       projectLabel={projectLabel}
                       onOpenChat={onOpenChat}
                       forks={forkMarksOf?.(t)}
@@ -1302,6 +1307,11 @@ function PaneViewImpl(props: PaneViewProps) {
                 tab.id,
                 terminalDisplayLabel(tab),
               )
+            }
+            tellWhen={
+              isTerminalTab(tab) ? (
+                <TellWhenItem projectName={projectName} terminalId={tab.id} onClose={() => setTabMenu(null)} />
+              ) : undefined
             }
             viewMenu={
               conversationSessionOf(tab, projectName, agentSessionsReadable) ? (

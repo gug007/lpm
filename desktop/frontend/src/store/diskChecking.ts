@@ -1,7 +1,7 @@
 import { measureEach } from "../components/measureEach";
 import { compareSizes, lookIn, readDisk, readOutlook, readPicksOn, readPlaces, sizeInUse } from "../diskApi";
 import { sizesOf } from "../diskGrowth";
-import { afterCleaning, type DiskLook, type DiskPlace } from "../diskItems";
+import { afterCleaning, groupRows, sizeOrder, type DiskLook, type DiskPlace } from "../diskItems";
 import { unchecked } from "../diskUnchecked";
 import { NO_PICKS } from "../diskPicks";
 import { errorText } from "../errorText";
@@ -71,10 +71,15 @@ export const checking = (set: SetDisk, get: GetDisk) =>
       stopLooking = measureEach<DiskLook, DiskPlace>(waiting, (place) => lookOrSay(machine, place), (place, found) => {
         set((s) => {
           const left = s.waiting.filter((p) => p !== place);
+          const now = taken(s, place, found!);
           return {
-            ...taken(s, place, found!),
+            ...now,
             waiting: left,
-            ...(left.length === 0 && { checkedAt: Date.now(), sizesFrom: null }),
+            ...(left.length === 0 && {
+              checkedAt: Date.now(),
+              sizesFrom: null,
+              order: sizeOrder(groupRows(now.items, s.picks)),
+            }),
           };
         });
         if (get().checkedAt === null) return;
@@ -117,6 +122,7 @@ export const checking = (set: SetDisk, get: GetDisk) =>
         left: kept.left,
         held: kept.held,
         earlier: kept.earlier,
+        order: kept.order,
         sizesFrom,
         run: null,
         asking: null,

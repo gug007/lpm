@@ -13,6 +13,7 @@ data class PromptChip(val kind: Kind, val label: String, val detail: String?, va
         Commit(Hue.Git),
         Pr(Hue.Git),
         Issue(Hue.Git),
+        Note(Hue.Sky),
         File(Hue.Sky),
         Folder(Hue.Place)
     }
@@ -31,6 +32,7 @@ data class PromptChip(val kind: Kind, val label: String, val detail: String?, va
             Kind.Commit -> "Commit"
             Kind.Pr -> "Pull request"
             Kind.Issue -> "Issue"
+            Kind.Note -> "Note"
             Kind.File -> "File"
             Kind.Folder -> "Folder"
         }
@@ -197,6 +199,9 @@ object PromptPieces {
                 Thread(body).title
             )
         }
+        NOTE.find(line)?.let {
+            return it.range.first to chip(PromptChip.Kind.Note, MentionNote.name(body), null)
+        }
         return null
     }
 
@@ -344,6 +349,7 @@ object PromptPieces {
     private val COMMIT = Regex("""Commit ([0-9a-f]{7,40})$""")
     private val PULL_REQUEST = Regex("""Pull request #(\d+)$""")
     private val ISSUE = Regex("""Issue #(\d+)$""")
+    private val NOTE = Regex("""Project note$""")
     private val QUOTED = Regex("""^ {0,3}>""")
     private val QUOTE_MARK = Regex("""^ {0,3}> ?""")
     private val MENTION = Regex("""@(/\S+)""")

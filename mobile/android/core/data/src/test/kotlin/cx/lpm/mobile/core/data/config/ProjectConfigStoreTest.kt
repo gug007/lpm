@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.config
 
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -8,6 +9,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,8 +63,87 @@ class ProjectConfigStoreTest {
             """{"t":"deleteService","ok":false,"project":"storefront","key":"web","error":"in use"}"""
         )
         testScheduler.runCurrent()
-        assertEquals("in use", store.state.value.mutationError)
+        assertEquals("in use", h.session.alerts.alerts.value.actionError)
+        assertNull(store.state.value.mutationError)
         assertEquals(1, store.state.value.mutationDoneToken)
+    }
+
+    @Test
+    fun `a delete waits for its undo, which puts the entry back`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        val store = h.session.store<ProjectConfigStore>()
+        val projects = h.session.store<ProjectsStore>()
+        val list = """{"t":"projects","projects":[{"name":"shop","actions":[""" +
+            """{"name":"test","label":"Run Tests"},{"name":"lint","label":"Lint"}]}]}"""
+        socket.receive(list)
+        testScheduler.runCurrent()
+        val actions = { projects.state.value.project("shop")?.actions?.map { it.name } }
+
+        store.deleteHeld(ConfigDelete.Kind.Action, "shop", "test")
+        socket.receive(list)
+        testScheduler.runCurrent()
+        assertEquals(listOf("lint"), actions())
+        assertEquals("Run Tests", projects.state.value.heldDelete?.label)
+        store.undoDelete()
+        assertEquals(listOf("test", "lint"), actions())
+        testScheduler.advanceTimeBy(6_000)
+        assertTrue(socket.sentOf("deleteAction").isEmpty())
+
+        store.deleteHeld(ConfigDelete.Kind.Action, "shop", "lint")
+        testScheduler.advanceTimeBy(6_000)
+        assertEquals(1, socket.sentOf("deleteAction").size)
+        assertNull(projects.state.value.heldDelete)
+    }
+
+    @Test
+    fun `a save waits for the delete before it and keeps its editor open`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        val store = h.session.store<ProjectConfigStore>()
+        socket.receive(
+            """{"t":"projects","projects":[{"name":"shop","actions":[{"name":"test"}]}]}"""
+        )
+        testScheduler.runCurrent()
+        store.deleteHeld(ConfigDelete.Kind.Action, "shop", "test")
+        val done = store.state.value.mutationDoneToken
+
+        store.saveProfile("shop", "web", listOf("web"), previousName = null)
+        testScheduler.runCurrent()
+        assertEquals(1, socket.sentOf("deleteAction").size)
+        assertTrue(socket.sentOf("saveProfile").isEmpty())
+        socket.receive("""{"t":"deleteAction","ok":true,"project":"shop","key":"test"}""")
+        testScheduler.runCurrent()
+        assertEquals(1, socket.sentOf("saveProfile").size)
+        assertTrue(store.state.value.mutationInFlight)
+        assertEquals(done, store.state.value.mutationDoneToken)
+        socket.receive("""{"t":"saveProfile","ok":true,"project":"shop","name":"web"}""")
+        testScheduler.runCurrent()
+        assertEquals(done + 1, store.state.value.mutationDoneToken)
+    }
+
+    @Test
+    fun `a file is read once the delete before it is answered, or given up on`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        val store = h.session.store<ProjectConfigStore>()
+        socket.receive(
+            """{"t":"projects","projects":[{"name":"shop","actions":[{"name":"test"}]}]}"""
+        )
+        testScheduler.runCurrent()
+        store.deleteHeld(ConfigDelete.Kind.Action, "shop", "test")
+        store.readConfig("shop", "project")
+        testScheduler.runCurrent()
+        assertTrue(socket.sentOf("readConfig").isEmpty())
+        socket.receive("""{"t":"deleteAction","ok":true,"project":"shop","key":"test"}""")
+        testScheduler.runCurrent()
+        assertEquals(1, socket.sentOf("readConfig").size)
+
+        store.deleteAction("shop", "lint")
+        testScheduler.advanceTimeBy(20_001)
+        testScheduler.runCurrent()
+        assertEquals(0, store.state.value.deletesInFlight)
+        assertNull(store.state.value.mutationError)
     }
 
     @Test
@@ -101,7 +182,8 @@ class ProjectConfigStoreTest {
         store.deleteAction("storefront", "ship")
         socket.receive("""{"t":"deleteAction","ok":true,"project":"storefront","key":"ship"}""")
         testScheduler.runCurrent()
-        assertEquals(2, store.state.value.mutationDoneToken)
+        assertEquals(1, store.state.value.mutationDoneToken)
+        assertEquals(0, store.state.value.deletesInFlight)
 
         store.loadActionBody("storefront", "gone")
         testScheduler.advanceTimeBy(20_001)

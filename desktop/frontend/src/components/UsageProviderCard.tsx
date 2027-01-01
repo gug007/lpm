@@ -35,7 +35,14 @@ interface UsageProviderCardProps {
   limitKey?: string;
   /** Reads the account again, for a card whose reading is old. */
   reader?: UsageReader;
+  /** Ends the header: using the account in the open project. */
+  use?: ReactNode;
 }
+
+// Too narrow for one line, the header's end takes two.
+const NARROW = "@max-[25rem]/usage:shrink @max-[25rem]/usage:flex-wrap @max-[25rem]/usage:justify-end @max-[25rem]/usage:gap-y-2";
+const NARROW_WITH_READ =
+  "@max-[31rem]/usage:shrink @max-[31rem]/usage:flex-wrap @max-[31rem]/usage:justify-end @max-[31rem]/usage:gap-y-2";
 
 export function UsageProviderCard({
   data,
@@ -49,6 +56,7 @@ export function UsageProviderCard({
   reminders,
   limitKey,
   reader,
+  use,
 }: UsageProviderCardProps) {
   const meta = providerMeta(data.provider);
   const stale = now - data.updatedAt > STALE_MS;
@@ -77,7 +85,7 @@ export function UsageProviderCard({
   };
 
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] p-4">
+    <section className="@container/usage rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] p-4">
       <header
         className={`flex items-center gap-2 border-b border-[var(--border)]/50 pb-3 ${stacked ? "flex-wrap gap-y-1" : ""}`}
       >
@@ -96,7 +104,7 @@ export function UsageProviderCard({
             {subtitle}
           </span>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className={`ml-auto flex shrink-0 items-center gap-2 ${use ? (rereader ? NARROW_WITH_READ : NARROW) : ""}`}>
           {tag && (
             <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">
               {tag}
@@ -109,6 +117,7 @@ export function UsageProviderCard({
             {updatedText(data.updatedAt, now)}
           </span>
           {rereader && <UsageReadButton reader={rereader} />}
+          {use}
         </div>
       </header>
 

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { AgentSessionUsage, AgentUsageStats } from "../../types";
-import { NO_SCOPE, nextRange, projectDaily, scopeStats } from "./statsScope";
+import {
+  NO_SCOPE,
+  type StatsScope,
+  fallbackProjects,
+  nextRange,
+  projectDaily,
+  scopeStats,
+  toolDaily,
+} from "./statsScope";
 import { day, tokens } from "./statsFixtures";
 
 function session(project: string, startedAt: string, lastAt: string): AgentSessionUsage {
@@ -64,6 +72,7 @@ describe("scopeStats", () => {
     const scoped = scopeStats(stats, {
       range: { from: "2026-10-14", to: "2026-10-14" },
       project: null,
+      tool: null,
     });
     expect(scoped.totals.totalTokens).toBe(60);
     expect(scoped.sessions).toBe(2);
@@ -76,6 +85,7 @@ describe("scopeStats", () => {
     const scoped = scopeStats(stats, {
       range: { from: "2026-10-13", to: "2026-10-14" },
       project: null,
+      tool: null,
     });
     expect(scoped.totals.totalTokens).toBe(200);
     expect(scoped.sessions).toBe(4);
@@ -86,7 +96,7 @@ describe("scopeStats", () => {
   });
 
   it("narrows to one project and keeps the comparison", () => {
-    const scoped = scopeStats(stats, { range: null, project: "api" });
+    const scoped = scopeStats(stats, { range: null, project: "api", tool: null });
     expect(scoped.totals.totalTokens).toBe(40);
     expect(scoped.sessions).toBe(1);
     expect(scoped.recentSessions.map((s) => s.project)).toEqual(["api"]);
@@ -103,9 +113,40 @@ describe("scopeStats", () => {
     const scoped = scopeStats(older, {
       range: { from: "2026-10-14", to: "2026-10-14" },
       project: null,
+      tool: null,
     });
     expect(scoped.totals.totalTokens).toBe(60);
     expect(scoped.sessions).toBe(1);
+  });
+});
+
+describe("one agent hidden", () => {
+  const api = session("api", "2026-10-13T09:00:00", "2026-10-13T10:00:00");
+  const both = { ...stats, recentSessions: [stats.recentSessions[0], { ...api, provider: "codex" }] };
+
+  it("counts the other alone, without the comparison", () => {
+    const scoped = scopeStats(both, { ...NO_SCOPE, tool: "claude" });
+    expect(scoped.totals.totalTokens).toBe(160);
+    expect(scoped.sessions).toBe(3);
+    expect(scoped.providers.map((p) => p.key)).toEqual(["claude"]);
+    expect(scoped.models.map((m) => m.label)).toEqual(["claude-sonnet-5"]);
+    expect(scoped.projects.map((p) => p.key)).toEqual(["web"]);
+    expect(scoped.recentSessions.map((s) => s.project)).toEqual(["web"]);
+    expect(scoped.previous).toBeUndefined();
+    expect(toolDaily(daily, "claude").map((d) => d.totalTokens)).toEqual([100, 60]);
+  });
+
+  it("combines with a pinned day and a focused project", () => {
+    const range = { from: "2026-10-13", to: "2026-10-13" };
+    const total = (scope: StatsScope) => scopeStats(both, scope).totals.totalTokens;
+    expect(total({ range, project: null, tool: "claude" })).toBe(100);
+    expect(total({ range, project: "api", tool: "codex" })).toBe(40);
+    expect(total({ range, project: "api", tool: "claude" })).toBe(0);
+  });
+
+  it("counts an older computer's projects from its listed sessions", () => {
+    expect(fallbackProjects(both, "codex").map((p) => [p.key, p.sessions])).toEqual([["api", 1]]);
+    expect(fallbackProjects(both, null)).toBe(both.projects);
   });
 });
 
@@ -127,7 +168,7 @@ describe("a focused project with copies", () => {
     ),
   } as AgentUsageStats;
   const focus = (project: string) => {
-    const scoped = scopeStats(worked, { range: null, project });
+    const scoped = scopeStats(worked, { range: null, project, tool: null });
     return [scoped.totals.totalTokens, scoped.recentSessions.map((s) => s.project)];
   };
 

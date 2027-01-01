@@ -147,10 +147,23 @@ describe("ConversationChangedFiles", () => {
     vi.restoreAllMocks();
   });
 
+  it("opens a file where its newest edit changed it, and a new one at the top", async () => {
+    const texts: Record<string, string> = { old: "@@ -2,1 +2,1 @@\n-a\n+b", new: "@@ -40,2 +40,2 @@\n c\n-d\n+e" };
+    detail.mockImplementation(async (...call) => ({ ok: true, parts: [{ style: "diff", text: texts[call[3]] }] }) as never);
+    const open = (name: string) =>
+      act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="Open ${name}"]`)?.click());
+    show([{ path: "c.ts", name: "c.ts", added: 2, edits: ["old", "new"] }]);
+    await open("c.ts");
+    expect(scope.openFile).toHaveBeenLastCalledWith("c.ts", 41);
+    show([{ path: "d.ts", name: "d.ts", added: 2, created: true, edits: ["new"] }]);
+    await open("d.ts");
+    expect(scope.openFile).toHaveBeenLastCalledWith("d.ts", undefined);
+  });
+
   it("still opens the file from the icon, and the whole diff for a file it knows no edits of", () => {
     show([{ path: "b.ts", name: "b.ts", added: 2 }]);
     act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Open b.ts"]')?.click());
-    expect(scope.openFile).toHaveBeenCalledWith("b.ts");
+    expect(scope.openFile).toHaveBeenCalledWith("b.ts", undefined);
     act(() => row("b.ts")?.click());
     expect(scope.openDiff).toHaveBeenCalledWith("b.ts");
     expect(detail).not.toHaveBeenCalled();

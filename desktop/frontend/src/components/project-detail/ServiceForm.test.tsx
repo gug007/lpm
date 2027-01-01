@@ -48,6 +48,7 @@ function show(replaces?: string, props: Partial<Parameters<typeof ServiceForm>[0
         projectName="notes"
         services={[PLACEHOLDER]}
         profiles={[]}
+        startProfile=""
         replaces={replaces}
         onClose={() => {}}
         onSaved={onSaved}
@@ -185,5 +186,60 @@ describe("closing the ServiceForm", () => {
     await act(async () => button("Save")!.click());
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(YAML.parse(disk.config).services.web.cmd).toBe("pnpm start");
+  });
+});
+
+describe("the profiles a service starts with", () => {
+  const profiles = [
+    { name: "default", services: ["web", "api"] },
+    { name: "full", services: ["web", "api", "worker"] },
+  ];
+  const services = ["api", "web", "worker"].map((name) => ({ name, cmd: "x", cwd: "", port: 0 })) as ServiceInfo[];
+  const chips = () =>
+    [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].map(
+      (b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`,
+    );
+  const chip = (name: string) =>
+    act(() => [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((b) => b.textContent === name)!.click());
+  const saved = () => YAML.parse(disk.config).profiles;
+
+  beforeEach(() => {
+    disk.config =
+      "services:\n  api: x\n  web: x\n  worker: x\nprofiles:\n  default: [web, api] # daily\n  full:\n    - web\n    - api\n    - worker\n";
+  });
+
+  it("puts a new one in the profile Start runs, and shows it there", async () => {
+    show(undefined, { services, profiles, startProfile: "default" });
+    expect(chips()).toEqual(["default*", "full"]);
+    expect(document.body.textContent).toContain("Start runs the default profile.");
+    type("name", "mailer");
+    expect(document.querySelector("aside")!.textContent).toContain("web · api · mailer");
+    await save("mailer", "pnpm run mail:dev");
+    expect(saved()).toEqual({ default: ["web", "api", "mailer"], full: ["web", "api", "worker"] });
+    expect(disk.config).toContain("# daily");
+  });
+
+  it("leaves the profiles alone with none picked", async () => {
+    show(undefined, { services, profiles, startProfile: "default" });
+    chip("default");
+    await save("mailer", "pnpm run mail:dev");
+    expect(saved()).toEqual({ default: ["web", "api"], full: ["web", "api", "worker"] });
+  });
+
+  it("picks none where Start runs every service, and hides without profiles", () => {
+    show(undefined, { services, profiles: profiles.slice(1), startProfile: "" });
+    expect(chips()).toEqual(["full"]);
+    expect(document.body.textContent).toContain("Start runs every service.");
+    show(undefined, { services, profiles: [] });
+    expect(document.body.textContent).not.toContain("Starts with");
+  });
+
+  it("shows and changes the ones a saved service is in", async () => {
+    show(undefined, { services, profiles, startProfile: "default", editing: services[2] });
+    expect(chips()).toEqual(["default", "full*"]);
+    chip("default");
+    chip("full");
+    await save("jobs", "x");
+    expect(saved()).toEqual({ default: ["web", "api", "jobs"], full: ["web", "api"] });
   });
 });

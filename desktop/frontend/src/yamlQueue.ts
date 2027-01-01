@@ -127,10 +127,18 @@ export function editProjectGlobalDoc(projectName: string, mutate: (doc: Doc) => 
   return editLayer(projectGlobalLayer(projectName), mutate);
 }
 
+/** One file an edit changed: its text before, and as it reads since. */
+export interface LayerEdit {
+  layer: ConfigLayer;
+  before: string;
+  after: string;
+}
+
 async function walkLayers(
   layers: readonly ConfigLayer[],
   attempt: (doc: Doc) => boolean,
   stopOnFirst: boolean,
+  edits?: LayerEdit[],
 ): Promise<boolean> {
   let any = false;
   for (const layer of layers) {
@@ -139,6 +147,7 @@ async function walkLayers(
       const doc = parseLayer(content);
       if (!attempt(doc)) return false;
       await layer.save(yamlText(doc, content));
+      edits?.push({ layer, before: content, after: await layer.read() });
       return true;
     });
     if (changed) {
@@ -151,11 +160,13 @@ async function walkLayers(
 
 // Edits the entry where it actually lives, so a repo or global definition
 // gets updated in place rather than shadowed by an unintended project entry.
+// What it wrote is added to `edits`.
 export function editFirstLayer(
   layers: readonly ConfigLayer[],
   attempt: (doc: Doc) => boolean,
+  edits?: LayerEdit[],
 ): Promise<boolean> {
-  return walkLayers(layers, attempt, true);
+  return walkLayers(layers, attempt, true, edits);
 }
 
 // For cross-layer fixups (e.g. stripping a stale reference that may live
@@ -163,6 +174,21 @@ export function editFirstLayer(
 export async function editAllLayers(
   layers: readonly ConfigLayer[],
   attempt: (doc: Doc) => boolean,
+  edits?: LayerEdit[],
 ): Promise<void> {
-  await walkLayers(layers, attempt, false);
+  await walkLayers(layers, attempt, false, edits);
+}
+
+/** Puts back what each edit changed: the file's own text, or, once something
+ *  else was written there since, only what `restore` copies from that text. */
+export async function revertEdits(edits: readonly LayerEdit[], restore: (doc: Doc, before: Doc) => void): Promise<void> {
+  for (const { layer, before, after } of edits) {
+    await queueWrite(layer.queueKey, async () => {
+      const content = await layer.read();
+      if (content === after) return layer.save(before);
+      const doc = parseLayer(content);
+      restore(doc, parseLayer(before));
+      return layer.save(yamlText(doc, content, before));
+    });
+  }
 }

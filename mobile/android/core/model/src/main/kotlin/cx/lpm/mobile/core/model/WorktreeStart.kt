@@ -33,32 +33,60 @@ class WorktreeStart(git: GitSnapshot, branches: List<GitBranch>) {
 
     fun isPicked(b: GitBranch, from: GitBranch?): Boolean = from?.let { it.id == b.id } ?: isOn(b)
 
-    fun note(from: GitBranch?): String = when {
+    /**
+     * What comes along with the start picked. When origin's branch is ahead, [behind] says
+     * how far and [rest] ends the line, with origin's in [latest] to start from instead.
+     */
+    data class Line(
+        val text: String,
+        val behind: String = "",
+        val rest: String = "",
+        val latest: GitBranch? = null
+    )
+
+    private fun latestOf(b: GitBranch?): GitBranch? =
+        b?.takeIf { !it.isRemote && it.behind > 0 }?.let { GitBranch(it.name, "", ORIGIN) }
+
+    fun line(from: GitBranch?): Line = when {
         choices.isEmpty() ->
-            "Nothing is committed here yet, and a worktree needs a commit to start from."
+            Line("Nothing is committed here yet, and a worktree needs a commit to start from.")
 
-        from != null -> pickedNote(from)
+        from != null -> pickedLine(from)
 
-        detached -> "The commit you're on, which is on no branch.$separate"
+        detached -> Line("The commit you're on, which is on no branch.$separate")
 
-        branch != defaultBranch -> "The branch you're on, so its commits come along.$separate"
-
-        behind > 0 -> "The branch you're on, $behind behind origin."
-
-        else -> "The branch you're on."
+        else -> lineHere()
     }
 
-    private fun pickedNote(from: GitBranch): String {
+    private fun lineHere(): Line {
+        val along =
+            if (branch == defaultBranch) "." else ", so its commits come along.$separate"
+        val on = choices.firstOrNull(::isOn)
+        // A branch can also follow another one's on origin, which it may be behind.
+        val missing =
+            on?.behind?.takeIf { it > 0 } ?: behind.takeIf { branch == defaultBranch } ?: 0
+        return if (missing > 0) {
+            Line("The branch you're on, ", "$missing behind origin", along, latestOf(on))
+        } else {
+            Line("The branch you're on$along")
+        }
+    }
+
+    private fun pickedLine(from: GitBranch): Line {
         val here = if (detached) "the commit you're on" else branch
         return when {
             from.isRemote ->
-                "Starts from the last commit fetched from ${from.remote}, not from $here."
+                Line("Starts from the last commit fetched from ${from.remote}, not from $here.")
 
             from.behind > 0 ->
-                "Starts from ${from.name}'s last commit here, " +
-                    "${from.behind} behind origin/${from.name}."
+                Line(
+                    "Starts from ${from.name}'s last commit here, ",
+                    "${from.behind} behind origin/${from.name}",
+                    ".",
+                    latestOf(from)
+                )
 
-            else -> "Starts from ${from.name}'s last commit, not from $here."
+            else -> Line("Starts from ${from.name}'s last commit, not from $here.")
         }
     }
 

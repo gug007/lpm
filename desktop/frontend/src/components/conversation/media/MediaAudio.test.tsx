@@ -45,11 +45,12 @@ vi.stubGlobal("Audio", FakeAudio);
 
 const { useTTSStore } = await import("../../../store/tts");
 const { closeChatAudio, useChatAudioStore } = await import("../../../store/chatAudio");
+const { useTabSoundStore } = await import("../../../store/tabSound");
 const { ConversationScopeContext } = await import("../conversationScope");
 const { MediaAudio } = await import("./MediaAudio");
 type Scope = import("../conversationScope").ConversationScope;
 
-const scope = { openFile: vi.fn(), scroller: createRef() } as unknown as Scope;
+const scope = { openFile: vi.fn(), scroller: createRef(), projectName: "app", terminalId: "%1" } as unknown as Scope;
 const welcome = { path: "/p/welcome.mp3", kind: "audio" as const, made: true, duration: 38, version: 1 };
 const other = { path: "/p/other.wav", kind: "audio" as const, made: true, version: 1 };
 
@@ -94,6 +95,18 @@ describe("a sound in a reply", () => {
     expect(made[0].paused).toBe(true);
     act(() => button("Play welcome.mp3")!.click());
     expect(made).toHaveLength(1);
+  });
+
+  it("marks its tab only while it plays", () => {
+    const tabs = () => [...useTabSoundStore.getState().tabs.values()].map((t) => t.terminalId);
+    show(welcome);
+    act(() => button("Play welcome.mp3")!.click());
+    expect(tabs()).toEqual(["%1"]);
+    act(() => button("Pause welcome.mp3")!.click());
+    expect(tabs()).toEqual([]);
+    act(() => button("Play welcome.mp3")!.click());
+    act(() => closeChatAudio(scope.scroller));
+    expect(tabs()).toEqual([]);
   });
 
   it("stops another sound and a reply being read aloud", () => {

@@ -57,6 +57,7 @@ impl JobState {
             self.schedule_from = Some(from);
         }
         self.schedule = Some(schedule.to_string());
+        self.skip = None;
     }
 
     /// The job's first sighting, unless one or a run from before is known.

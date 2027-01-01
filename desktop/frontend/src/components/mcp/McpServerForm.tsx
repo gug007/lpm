@@ -1,6 +1,6 @@
 import { useState, type ClipboardEvent } from "react";
 import { ClipboardPaste, Trash2 } from "lucide-react";
-import { TRANSPORT_LABEL, type McpServerList, type McpTransport } from "../../mcpServers";
+import { TRANSPORT_LABEL, type McpProblemKind, type McpServerList, type McpTransport } from "../../mcpServers";
 import { isMac } from "../../platform";
 import { FIELD_CLASS } from "../ui/fields";
 import { useNarrowTab } from "../commands/narrowTab";
@@ -19,6 +19,8 @@ interface McpServerFormProps {
   draft: McpDraft;
   list: McpServerList;
   projectLabel: string;
+  // What this computer calls the connected one the project is on, null for one here.
+  host: string | null;
   saving: boolean;
   onChange: (draft: McpDraft) => void;
   onSave: () => void;
@@ -29,13 +31,15 @@ interface McpServerFormProps {
 
 const LABEL = "text-[11.5px] font-medium text-[var(--text-muted)]";
 const NOTE = `${MCP_NOTE} py-2`;
+// What keeps every agent from using a server.
+const BLOCKED: McpProblemKind[] = ["missing", "approval", "trust"];
 const SAVE_KEYS = isMac ? "⌘S" : "Ctrl+S";
 const TRANSPORTS = (["stdio", "http", "sse"] as const).map((value) => ({ value, label: TRANSPORT_LABEL[value] }));
 
 // The right column of the MCP servers view: one server's name, how it's
 // started or reached, its environment or headers, where it's kept and which
 // agents get it. ⌘S or Save writes it into each agent's own file.
-export function McpServerForm({ draft, list, projectLabel, saving, onChange, onSave, onRemove, onAllow }: McpServerFormProps) {
+export function McpServerForm({ draft, list, projectLabel, host, saving, onChange, onSave, onRemove, onAllow }: McpServerFormProps) {
   const isNew = draft.original === null;
   const [pasting, setPasting] = useState(false);
   // A new server starts with a field for what its README shows, until that's used.
@@ -101,8 +105,8 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
           )}
         </div>
         {!filled && <McpPasteField onUse={use} />}
-        {problem && (problem.kind === "approval" || problem.kind === "trust") && (
-          <McpBlockedNote problem={problem} runsCommand={stdio} onAllow={onAllow} />
+        {problem && BLOCKED.includes(problem.kind) && (
+          <McpBlockedNote problem={problem} runsCommand={stdio} host={host} onAllow={onAllow} />
         )}
         {missing && <p className={NOTE}>{problem.text}</p>}
         {problem?.kind === "differs" && <p className={NOTE}>{problem.text} Saving here changes it there too.</p>}

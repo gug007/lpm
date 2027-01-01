@@ -85,7 +85,9 @@ import {
 import { composerChord, isFormatChord } from "./composerKeys";
 import { useComposerUndo } from "../hooks/useComposerUndo";
 import { useComposerTokenMenu, type ComposerTokenMenu } from "../hooks/useComposerTokenMenu";
+import { useComposerSkillMenu, type ComposerSkills } from "../hooks/useComposerSkillMenu";
 import { MentionMenu } from "./MentionMenu";
+import { SlashCommandMenu } from "./SlashCommandMenu";
 import { isImeComposing } from "../imeComposing";
 import { TERMINAL_FONT_FAMILY } from "./terminal-utils";
 
@@ -149,6 +151,8 @@ interface InputComposerProps {
   disabled?: boolean;
   // A menu "@" opens at the caret, such as the To-dos field's projects.
   tokenMenu?: ComposerTokenMenu;
+  // The skills a "/" that starts the prompt lists.
+  skills?: ComposerSkills;
   // The first line is a title, as a to-do's is: AI actions keep it as written,
   // unless it's too long to be one.
   titled?: boolean;
@@ -185,6 +189,7 @@ export function InputComposer({
   extraTools,
   disabled,
   tokenMenu,
+  skills,
   titled,
 }: InputComposerProps) {
   const editorRef = useRef<HTMLDivElement>(null);
@@ -222,7 +227,9 @@ export function InputComposer({
   // transform gets the actions button's spinner.
   const editable = !busy && !disabled;
   const showActions = !!aiCwd && ai.anyAvailable;
-  const memoryState = useInputComposerMemory(memory, editorRef);
+  const syncRef = useRef(() => {});
+  const skillMenu = useComposerSkillMenu(editorRef, skills, () => syncRef.current());
+  const memoryState = useInputComposerMemory(memory, editorRef, skills && skillMenu.isSkill);
   const tokens = useComposerTokenMenu(editorRef, tokenMenu);
   const { highlight } = memoryState;
 
@@ -286,6 +293,8 @@ export function InputComposer({
     report();
     highlight();
   }, [hydrateChips, report, highlight]);
+
+  syncRef.current = syncState;
 
   // After a caret move WebKit may inject stray chars around a chip; clean them in
   // a rAF (before the next paint) rather than on input — caret moves fire none.
@@ -721,7 +730,7 @@ export function InputComposer({
       e.preventDefault();
       return;
     }
-    if (tokens.onKeyDown(e)) return;
+    if (tokens.onKeyDown(e) || skillMenu.onKeyDown(e)) return;
     // ⌘Z/⌘⇧Z when one reaches keydown, and Ctrl+Z/Ctrl+Y off macOS: always the
     // field's own history, never WebKit's.
     const chord = composerChord(e.nativeEvent);
@@ -879,11 +888,17 @@ export function InputComposer({
               edits.noteEdit(e.nativeEvent as InputEvent);
               syncState();
               if (tokenMenu) tokens.update();
+              if (skills) skillMenu.update();
             }}
             onKeyUp={(e) => {
-              if (tokenMenu && /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) tokens.update();
+              if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
+              if (tokenMenu) tokens.update();
+              if (skills) skillMenu.update();
             }}
-            onBlur={tokenMenu ? tokens.close : undefined}
+            onBlur={() => {
+              if (tokenMenu) tokens.close();
+              if (skills) skillMenu.close();
+            }}
             onCompositionEnd={() => {
               const editor = editorRef.current;
               if (editor && normalizeComposer(editor)) syncState();
@@ -911,6 +926,22 @@ export function InputComposer({
               }`}
             >
               {placeholder}
+            </div>
+          )}
+
+          {skillMenu.hint && (
+            <div
+              aria-hidden
+              style={{
+                ...textStyle,
+                left: skillMenu.hint.left,
+                top: skillMenu.hint.top,
+                height: skillMenu.hint.height,
+                lineHeight: `${skillMenu.hint.height}px`,
+              }}
+              className="pointer-events-none absolute whitespace-pre text-[var(--text-muted)]"
+            >
+              {skillMenu.hint.text}
             </div>
           )}
         </div>
@@ -943,6 +974,17 @@ export function InputComposer({
           anchorRect={tokens.open.rect}
           onSelect={tokens.pick}
           onHoverIndex={tokens.hover}
+        />
+      )}
+      {skillMenu.open && (
+        <SlashCommandMenu
+          commands={skillMenu.open.items}
+          selectedIndex={skillMenu.open.index}
+          anchorRect={skillMenu.open.rect}
+          onSelect={skillMenu.pick}
+          onHoverIndex={skillMenu.hover}
+          onManage={skills?.onManage}
+          editsPrompt={false}
         />
       )}
       {aiCwd && (

@@ -231,6 +231,8 @@ export function terminalXtermTheme(colors: TerminalThemeColors): ITheme {
     foreground: colors.fg,
     selectionBackground: colors.selection,
     cursor: colors.cursor,
+    // Find's marks stand beside the scroll bar with no line around them.
+    overviewRulerBorder: "#00000000",
     ...terminalAnsiColors(colors),
   };
 }

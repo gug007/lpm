@@ -67,6 +67,20 @@ beforeEach(async () => {
 afterEach(() => act(() => root.unmount()));
 
 describe("useFileBuffer", () => {
+  it("saves the draft of a file that isn't open, and keeps it when the disk moved on", async () => {
+    await run(() => buffer.setDraft("mine"));
+    await run(() => buffer.open("b.ts"));
+    disk.text = "theirs";
+    let result = "";
+    await run(async () => (result = await buffer.saveDraft("a.ts")));
+    expect(result).toBe("conflict");
+    expect(buffer.conflict).toBeNull();
+    expect([...buffer.dirtyPaths]).toEqual(["a.ts"]);
+    disk.text = "one";
+    await run(async () => (result = await buffer.saveDraft("a.ts")));
+    expect([result, disk.text, buffer.dirtyPaths.size]).toEqual(["saved", "mine", 0]);
+  });
+
   it("takes a formatter's rewrite that lands right after a save", async () => {
     await run(() => buffer.setDraft("two"));
     await run(() => buffer.save());

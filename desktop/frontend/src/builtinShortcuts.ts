@@ -3,6 +3,7 @@ import { chordLabel, type Chord } from "./keys";
 import { revealLabel } from "./machineWords";
 import { isMac } from "./platform";
 import { enterHint, primaryHint } from "./shortcutHints";
+import { PAUSE_CHORD, STOP_CHORD } from "./tts/readChord";
 
 export interface BuiltinShortcut {
   id: string;
@@ -104,8 +105,8 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
     tts: true,
     shortcuts: [
       { id: "read", label: "Read the selection", description: "In a chat with nothing selected, its last reply", keys: cmd("l", { shift: true }) },
-      { id: "pause", label: "Pause or resume", description: "While reading", keys: cmd("p", { shift: true }) },
-      { id: "stop", label: "Stop reading", description: "While reading", keys: cmd("s", { shift: true }) },
+      { id: "pause", label: "Pause or resume", description: "While reading", keys: chordLabel(PAUSE_CHORD) },
+      { id: "stop", label: "Stop reading", description: "While reading", keys: chordLabel(STOP_CHORD) },
     ],
   },
 ];

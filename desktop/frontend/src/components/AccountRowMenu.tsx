@@ -9,7 +9,10 @@ import { ContextMenuShell } from "./ui/ContextMenuShell";
 
 interface AccountRowMenuProps {
   account: ClaudeAccount;
-  onRename: () => void;
+  // Unset for a signed-out account, whose row has the button for it.
+  onSignInAgain?: () => void;
+  // Unset for a main login that can't be named.
+  onRename?: () => void;
   // Unset for the main login, which can't be removed.
   onRemove?: () => void;
 }
@@ -18,8 +21,8 @@ async function copyId(id: string) {
   if (await copyToClipboard(id)) toast.success("Account id copied");
 }
 
-/** The ⋯ menu on an account. */
-export function AccountRowMenu({ account, onRename, onRemove }: AccountRowMenuProps) {
+/** The ⋯ menu on an account; none where nothing can be done with it. */
+export function AccountRowMenu({ account, onSignInAgain, onRename, onRemove }: AccountRowMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   const pick = (fn: () => void) => () => {
@@ -45,7 +48,8 @@ export function AccountRowMenu({ account, onRename, onRemove }: AccountRowMenuPr
       </button>
       {anchor && (
         <ContextMenuShell anchor={anchor} align="end" onClose={close}>
-          <ContextMenuItem label="Rename" onClick={pick(onRename)} />
+          {onSignInAgain && <ContextMenuItem label="Sign in again" onClick={pick(onSignInAgain)} />}
+          {onRename && <ContextMenuItem label="Rename" onClick={pick(onRename)} />}
           {onRemove && (
             <>
               <ContextMenuItem label="Copy account id" onClick={pick(() => void copyId(account.id))} />

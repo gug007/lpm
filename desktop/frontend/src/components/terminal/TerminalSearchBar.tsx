@@ -18,19 +18,23 @@ export interface FindRequest {
 }
 
 interface TerminalSearchBarProps {
-  filterMode: boolean;
-  matchCount: number;
+  // What the field is called to a screen reader.
+  label?: string;
+  filterMode?: boolean;
+  matchCount?: number;
   onFind: (query: string, direction: FindDirection, options: FindOptions) => FindOutcome;
   onWatchResults: (onResults: (results: FindResults) => void) => () => void;
-  onFilterChange: (query: string | null) => void;
-  onToggleFilterMode: () => void;
+  onFilterChange?: (query: string | null) => void;
+  // Left out where there are no lines to show only the matching ones of.
+  onToggleFilterMode?: () => void;
   onClose: () => void;
   request: FindRequest;
 }
 
 export function TerminalSearchBar({
-  filterMode,
-  matchCount,
+  label = "Find in terminal",
+  filterMode = false,
+  matchCount = 0,
   onFind,
   onWatchResults,
   onFilterChange,
@@ -63,9 +67,9 @@ export function TerminalSearchBar({
     appliedMode.current = filterMode;
     if (filterMode) {
       setOutcome(null);
-      onFilterChange(query || null);
+      onFilterChange?.(query || null);
     } else {
-      onFilterChange(null);
+      onFilterChange?.(null);
       if (query) find(query, "next");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,7 +78,7 @@ export function TerminalSearchBar({
   const handleChange = (value: string) => {
     setQuery(value);
     if (filterMode) {
-      onFilterChange(value || null);
+      onFilterChange?.(value || null);
       return;
     }
     find(value, "next");
@@ -139,7 +143,7 @@ export function TerminalSearchBar({
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={handleKeyDown}
         className={inputClass}
-        aria-label={filterMode ? "Filter lines" : "Find in terminal"}
+        aria-label={filterMode ? "Filter lines" : label}
       />
       {filterMode && query && (
         <span className="shrink-0 font-mono text-[10px] tabular-nums text-[var(--terminal-header-text)]">
@@ -174,17 +178,19 @@ export function TerminalSearchBar({
           </IconBtn>
         </>
       )}
-      <IconBtn
-        onClick={onToggleFilterMode}
-        title={
-          filterMode
-            ? "Showing only matching lines (click to find instead)"
-            : "Find matches (click to show only matching lines)"
-        }
-        active={filterMode}
-      >
-        <FilterIcon />
-      </IconBtn>
+      {onToggleFilterMode && (
+        <IconBtn
+          onClick={onToggleFilterMode}
+          title={
+            filterMode
+              ? "Showing only matching lines (click to find instead)"
+              : "Find matches (click to show only matching lines)"
+          }
+          active={filterMode}
+        >
+          <FilterIcon />
+        </IconBtn>
+      )}
       {!filterMode && (
         <>
           <IconBtn onClick={() => query && find(query, "prev")} title="Previous match (Shift+Enter)">

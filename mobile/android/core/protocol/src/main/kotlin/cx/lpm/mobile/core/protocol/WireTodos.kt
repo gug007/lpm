@@ -1,6 +1,9 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.NoteAttachment
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /** To-dos' requests. Only for a Mac whose `features` has "todos". */
 sealed interface WireTodos {
@@ -9,17 +12,30 @@ sealed interface WireTodos {
     /**
      * [reqId] comes back on the reply, for a link that has to tell it from the list's
      * pushes. [nextOn] ("YYYY-MM-DD") only for a Mac whose `features` has "todosNextOn".
+     * [pictures] are those of the project's note the to-do is made from; the Mac puts them
+     * under [text].
      */
     fun todoAdd(
         project: String,
         text: String,
         reqId: String? = null,
-        nextOn: String? = null
+        nextOn: String? = null,
+        pictures: List<NoteAttachment> = emptyList()
     ): String = frame("todoAdd") {
         put("project", project)
         put("text", text)
         if (nextOn != null) put("nextOn", nextOn)
         if (reqId != null) put("reqId", reqId)
+        if (pictures.isNotEmpty()) {
+            putJsonArray("pictures") {
+                pictures.forEach {
+                    addJsonObject {
+                        put("hash", it.hash)
+                        put("mimeType", it.mimeType)
+                    }
+                }
+            }
+        }
     }
 
     /** Changes what's given; [nextOn] "" is any day, only where `features` has "todosNextOn". */

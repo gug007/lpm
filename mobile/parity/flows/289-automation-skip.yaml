@@ -1,0 +1,35 @@
+# Leave out an automation's next run from its row's menu, and put it back.
+appId: cx.lpm.mobile
+name: 289-automation-skip
+tags: [demo, automations]
+---
+- runFlow: subflows/enter-demo.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Automations.*"
+      - extendedWaitUntil:
+          visible: "Nightly tests"
+          timeout: 5000
+- longPressOn: "Nightly tests"
+- extendedWaitUntil:
+    visible: "Skip next run.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-skip
+- tapOn: "Skip next run.*"
+- extendedWaitUntil:
+    visible: ".*Skips .* 03:00.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-skipped
+- longPressOn: "Nightly tests"
+- extendedWaitUntil:
+    visible: "Don't skip.*"
+    timeout: 5000
+- tapOn: "Don't skip.*"
+- extendedWaitUntil:
+    notVisible: ".*Skips .* 03:00.*"
+    timeout: 5000

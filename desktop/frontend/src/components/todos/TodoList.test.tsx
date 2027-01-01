@@ -195,4 +195,29 @@ describe("the to-do list", () => {
     show(finished);
     expect(title("d")).toBeNull();
   });
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const finished = (id: string, days: number) => todo({ id, status: "done", doneAt: Date.now() - days * DAY - 1000 });
+  const tap = (words: string) =>
+    act(() => [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith(words))!.click());
+
+  it("ends the week's done ones with the way to those from before it", () => {
+    show([finished("new", 2), finished("old", 12), finished("older", 20)]);
+    expect(sections()).toEqual([["Done this week", []]]);
+    tap("Done this week");
+    expect(sections()).toEqual([["Done this week", ["new"]]]);
+    tap("Show 2 from earlier");
+    expect(sections()).toEqual([["Done this week", ["new"]], ["Done earlier", ["old", "older"]]]);
+    expect(host.querySelector('[data-todo-id="old"]')?.textContent).toContain("12d");
+    tap("Done earlier");
+    expect(sections()).toEqual([["Done this week", ["new"]]]);
+  });
+
+  it("finds one done weeks ago, and says nothing matches only when nothing does", () => {
+    show([finished("old", 12)], true);
+    expect(sections()).toEqual([["Done earlier", ["old"]]]);
+    expect(host.textContent).not.toContain("No to-dos");
+    show([], true);
+    expect(host.textContent).toContain("No to-dos");
+  });
 });

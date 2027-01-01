@@ -38,13 +38,15 @@ const SIDEBAR_COLLAPSED_KEY = "notes:sidebarCollapsed";
 interface NotesPageProps {
   // Whose notes these are: the project itself, or a copy's original.
   project: string;
+  // The tab's own project, whose to-dos a note is saved to.
+  tabProject: string;
   // The original's name, on a copy.
   sharedWith: string;
   visible: boolean;
   focused: boolean;
 }
 
-export function NotesPage({ project, sharedWith, visible, focused }: NotesPageProps) {
+export function NotesPage({ project, tabProject, sharedWith, visible, focused }: NotesPageProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -248,6 +250,7 @@ export function NotesPage({ project, sharedWith, visible, focused }: NotesPagePr
                             key={m.id}
                             message={m}
                             projectName={project}
+                            tabProject={tabProject}
                             highlight={m.id === highlightID}
                             onSave={loaded.save}
                             onDelete={loaded.remove}

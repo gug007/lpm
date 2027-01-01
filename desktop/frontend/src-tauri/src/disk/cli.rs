@@ -164,15 +164,22 @@ fn look_in(places: &[Place], disk: &Disk, w: &mut impl Write) -> io::Result<Valu
     )
 }
 
-/// The groups that have something in them, the safe ones first, each with its
-/// biggest item first. What a ticked one takes with it isn't listed as well.
+/// The groups that have something in them, the safe ones first and the ones that
+/// can't be restored last, biggest first as on the page, and so are the items in
+/// each. What a ticked one takes with it isn't listed as well.
 fn grouped(items: Vec<Item>, disk: &Disk) -> Vec<Value> {
     let going: Vec<&Item> = items.iter().filter(|item| goes(item, disk)).collect();
     let is_apart = |item: &&Item| !goes_with(item, &going);
     let mut listed: Vec<&Item> = items.iter().filter(is_apart).collect();
     listed.sort_by_key(|item| (item.group.rank(), std::cmp::Reverse(item.bytes)));
-    listed
-        .chunk_by(|a, b| a.group == b.group)
+    let mut groups: Vec<&[&Item]> = listed.chunk_by(|a, b| a.group == b.group).collect();
+    groups.sort_by_key(|own| {
+        let group = own[0].group;
+        let bytes = std::cmp::Reverse(bytes_of(own));
+        (!group.is_safe(), group.is_for_good(), bytes)
+    });
+    groups
+        .into_iter()
         .map(|own| {
             let group: Group = own[0].group;
             let rows: Vec<Value> = own

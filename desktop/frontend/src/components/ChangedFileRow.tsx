@@ -9,7 +9,7 @@ import { DiffViewer } from "./DiffViewer";
 import { UndoIcon } from "./icons";
 import { LineCounts } from "./LineCounts";
 import { TriStateCheckbox } from "./TriStateCheckbox";
-import { BASE_LEFT_PX, INDENT_PX } from "./treeRow";
+import { BASE_LEFT_PX, DirtyDot, INDENT_PX } from "./treeRow";
 
 export const ChangedFileRow = memo(function ChangedFileRow({
   node,
@@ -17,6 +17,7 @@ export const ChangedFileRow = memo(function ChangedFileRow({
   dir,
   lines,
   state,
+  unsaved,
   expanded,
   diffContent,
   diffLoading,
@@ -30,6 +31,7 @@ export const ChangedFileRow = memo(function ChangedFileRow({
   dir: string | null;
   lines: FileLines | null;
   state: CheckState;
+  unsaved: boolean;
   expanded: boolean;
   diffContent: string;
   diffLoading: boolean;
@@ -66,6 +68,11 @@ export const ChangedFileRow = memo(function ChangedFileRow({
           className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2"
         >
           <span className="min-w-0 truncate text-xs text-[var(--text-primary)]">{node.name}</span>
+          {unsaved && (
+            <span className="flex self-center">
+              <DirtyDot />
+            </span>
+          )}
           {dir && (
             <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--text-muted)]">{dir}</span>
           )}

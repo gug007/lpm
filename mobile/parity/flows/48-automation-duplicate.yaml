@@ -90,9 +90,8 @@ tags: [demo, automations]
 - tapOn: "Back|Automations"
 # An automation at work sits under its project, as an agent's tab does.
 - tapOn: "Projects.*"
-- extendedWaitUntil:
-    visible: "Release notes, automation, Waiting for your answer"
-    timeout: 5000
+- scrollUntilVisible:
+    element: "Release notes, automation, Waiting for your answer"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 6-under-its-project

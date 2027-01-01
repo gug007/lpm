@@ -2,12 +2,15 @@ package cx.lpm.mobile.core.data.terminals
 
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.requestAnswers
+import cx.lpm.mobile.core.data.client.requestLastAnswer
 import cx.lpm.mobile.core.data.mac.AgentTabSnapshots
 import cx.lpm.mobile.core.data.mac.LastAnswer
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacRequests
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.model.AgentSession
+import cx.lpm.mobile.core.model.PastAnswer
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.RecentAnswer
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -165,6 +168,13 @@ class AgentTabsStore(private val session: MacSession) : SessionStore {
     private suspend fun ask(finish: Finish): String? = requests.request {
         session.client?.requestAnswers(finish.terminal, finish.project, limit = 1, reqId = it)
     }?.newest
+
+    /** How a session the Mac lists ended, where [LpmClient.SESSION_ANSWERS_FEATURE] says it can. */
+    suspend fun pastAnswer(past: AgentSession, project: String): PastAnswer {
+        val reply = requests.request { session.client?.requestLastAnswer(past, project, it) }
+            ?: return PastAnswer.TimedOut
+        return if (reply.answers == null) PastAnswer.Unreadable else PastAnswer.of(reply.newest)
+    }
 
     /** An agent whose transcript the Mac reads. */
     private fun hasTranscript(key: String) =

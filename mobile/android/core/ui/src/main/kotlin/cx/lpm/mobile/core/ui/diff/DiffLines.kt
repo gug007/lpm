@@ -47,6 +47,19 @@ val DiffLine.noteSpot: NoteSpot?
     }
 
 /**
+ * The line of the file a diff first changes: 0 for one without line numbers, and for a
+ * file that's new. The desktop's firstChangedLine (diffRows.ts).
+ */
+fun firstChangedLine(diff: String): Int {
+    val lines = parseDiffLines(diff)
+    if (lines.firstOrNull()?.gap == null) return 0
+    val first = lines.firstOrNull { it.kind.changes } ?: return 0
+    val line = first.newNumber ?: first.oldNumber ?: 0
+    val onlyAdds = lines.all { it.kind == DiffLineKind.Added || it.kind == DiffLineKind.Hunk }
+    return if (line <= 1 && onlyAdds) 0 else line
+}
+
+/**
  * Splits a unified diff into lines hunk by hunk (iOS `ParsedDiff.parse`): file
  * headers and "\ No newline" markers dropped, each hunk's common indentation trimmed,
  * old and new line numbers counted from the hunk header.

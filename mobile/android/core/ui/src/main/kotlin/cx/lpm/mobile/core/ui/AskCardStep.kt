@@ -20,5 +20,7 @@ data class AskCardStep(
     /** Lines its parts fold away. */
     val folded: Int,
     /** A line of its change may run past the edge. */
-    val wraps: Boolean
+    val wraps: Boolean,
+    /** The command it waits to run. */
+    val command: String? = null
 )

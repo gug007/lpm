@@ -13,6 +13,7 @@ import {
   Monitor,
   ScrollText,
   SquareTerminal,
+  StickyNote,
   TextQuote,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ export const CHIP_ICONS: Record<ChipKind, LucideIcon> = {
   commit: GitCommitHorizontal,
   pr: GitPullRequest,
   issue: CircleDot,
+  note: StickyNote,
   paste: AlignLeft,
   quote: TextQuote,
   file: File,

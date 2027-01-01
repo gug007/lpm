@@ -56,6 +56,9 @@ internal fun ConversationAskCard(
     val title = ConversationAsk.title(name, tool)
     val loaded = (asked?.let(actions.detail) as? ConversationDetail.Parts)?.parts.orEmpty()
     val parts = loaded.withIndex().filterNot { title != null && it.value.label == "File" }
+    val isCommand = { part: ConversationPart ->
+        tool?.what == "run" && part.style == ConversationPart.Style.Code
+    }
     val ext = remember(tool?.path) { extension(tool?.path.orEmpty()) }
     AgentAskCard(
         ask = ask,
@@ -98,7 +101,8 @@ internal fun ConversationAskCard(
                                 part,
                                 ext,
                                 rest = actions.rest(asked, index),
-                                titled = title != null && parts.size == 1
+                                titled = title != null && parts.size == 1,
+                                command = isCommand(part)
                             )
                         }
                     }
@@ -106,8 +110,11 @@ internal fun ConversationAskCard(
             },
             counts = ConversationAsk.counts(loaded),
             folded = parts.sumOf { foldedAway(it.value) },
-            wraps = remember(loaded) { loaded.any(ConversationPart::offersWrap) }
+            wraps = remember(loaded) { loaded.any(ConversationPart::offersWrap) },
+            command = parts.firstOrNull { isCommand(it.value) }?.value?.text
         ),
-        file = { path, opens, wraps -> ConversationAskFile(path, opens, wraps, actions) }
+        file = { path, opens, wraps ->
+            ConversationAskFile(path, opens, wraps, actions, { loaded.changedLine })
+        }
     )
 }

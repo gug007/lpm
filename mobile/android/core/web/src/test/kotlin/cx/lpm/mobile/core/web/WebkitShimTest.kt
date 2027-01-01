@@ -20,13 +20,14 @@ class WebkitShimTest {
                 "openURL",
                 "extent",
                 "find",
-                "selection"
+                "selection",
+                "lastCommand"
             ),
             TerminalScripts.handlers
         )
         assertTrue(
             terminal.contains(
-                """for (const name of ["input","enter","resize","ready","submitted","openPath","openURL","extent","find","selection"])"""
+                """for (const name of ["input","enter","resize","ready","submitted","openPath","openURL","extent","find","selection","lastCommand"])"""
             )
         )
     }

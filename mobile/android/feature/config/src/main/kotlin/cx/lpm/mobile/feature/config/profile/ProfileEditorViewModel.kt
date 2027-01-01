@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.config.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.config.ConfigDelete
 import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -128,7 +129,7 @@ class ProfileEditorViewModel @AssistedInject constructor(
         val store = config ?: return
         val profile = editingName ?: return
         pendingToken = store.state.value.mutationDoneToken
-        store.deleteProfile(project, profile)
+        store.deleteHeld(ConfigDelete.Kind.Profile, project, profile)
     }
 
     fun dismissMutationError() = config?.dismissMutationError()

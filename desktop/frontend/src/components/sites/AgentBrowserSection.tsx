@@ -56,6 +56,15 @@ function runningLine(info: AgentBrowserInfo): {
   };
 }
 
+// What closing the browser does to the agents on it now.
+function inUseLine(info: AgentBrowserInfo): string {
+  const agents = info.running ? (info.connected ?? 0) : 0;
+  if (!agents) return "";
+  return agents === 1
+    ? "1 agent is using it. Its pages close in the middle of what it's doing."
+    : `${agents} agents are using it. Their pages close in the middle of what they're doing.`;
+}
+
 // Which browser the project's agents use, and what it's doing now.
 export function AgentBrowserSection({
   project,
@@ -80,11 +89,13 @@ export function AgentBrowserSection({
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [clearing, setClearing] = useState(false);
+  const [asking, setAsking] = useState<"stop" | "clear" | null>(null);
   const [extension, setExtension] = useState("");
   const [settingUp, setSettingUp] = useState(false);
   const mode = info.mode ?? "lpm";
   const line = runningLine(info);
+  const inUse = inUseLine(info);
+  if (asking === "stop" && !info.running) setAsking(null);
   if (extension && info.myChrome?.connected) setExtension("");
   const showsSteps = !!extension && (mode === "my-chrome" || settingUp);
 
@@ -185,7 +196,7 @@ export function AgentBrowserSection({
                 type="button"
                 className={BTN_SECONDARY_SM}
                 disabled={busy}
-                onClick={() => void act("stop")}
+                onClick={() => (inUse ? setAsking("stop") : void act("stop"))}
               >
                 Close
               </button>
@@ -194,7 +205,7 @@ export function AgentBrowserSection({
               type="button"
               className={BTN_SECONDARY_SM}
               disabled={busy}
-              onClick={() => setClearing(true)}
+              onClick={() => setAsking("clear")}
             >
               Clear browser data
             </button>
@@ -219,14 +230,31 @@ export function AgentBrowserSection({
         />
       )}
       <ConfirmDialog
-        open={clearing}
+        open={asking === "stop"}
+        title={`Close ${name}'s agent browser?`}
+        body={[inUse, "Sign-ins stay for next time."].filter(Boolean).join(" ")}
+        confirmLabel="Close browser"
+        variant="destructive"
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null);
+          void act("stop");
+        }}
+      />
+      <ConfirmDialog
+        open={asking === "clear"}
         title={`Clear ${name}'s agent browser?`}
-        body={`lpm closes it and deletes its profile, so ${name}'s agents are signed out of every site and start fresh. Saved logins stay.`}
+        body={[
+          inUse,
+          `lpm closes it and deletes its profile, so ${name}'s agents are signed out of every site and start fresh. Saved logins stay.`,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         confirmLabel="Clear browser data"
         variant="destructive"
-        onCancel={() => setClearing(false)}
+        onCancel={() => setAsking(null)}
         onConfirm={() => {
-          setClearing(false);
+          setAsking(null);
           void act("clear");
         }}
       />

@@ -13,6 +13,8 @@ struct ActionPageContent: View {
     let height: CGFloat?
     /// What the page is called, where its errors and its failure name it.
     var title = ""
+    /// Where the app screen's Find reaches the page.
+    var find: PreviewTextHandle? = nil
     /// Where the tab a fix opened goes.
     var onFixed: ((TerminalInfo) -> Void)? = nil
 
@@ -57,6 +59,7 @@ struct ActionPageContent: View {
                     pushes: state.pushes,
                     name: view == .tab ? title : nil,
                     clears: state.clears,
+                    find: find,
                     onFailure: { store.pageFailed(project: project, action: action.name, view: view) },
                     onErrors: { report in
                         store.pageReported(report, project: project, action: action.name, view: view)

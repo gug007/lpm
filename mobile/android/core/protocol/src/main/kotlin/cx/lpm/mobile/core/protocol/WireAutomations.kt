@@ -41,6 +41,25 @@ sealed interface WireAutomations {
 
     fun resumeJobs(): String = frame("resumeJobs")
 
+    /**
+     * Only for a Mac whose `features` has "skipJobRun": leaves out the automation's next
+     * run, seen due at [seen], or puts it back.
+     */
+    fun skipJobRun(project: String, jobId: String, skip: Boolean, seen: Long?): String =
+        frame("skipJobRun") {
+            putJob(project, jobId)
+            put("skip", skip)
+            if (seen != null) put("seen", seen)
+        }
+
+    /**
+     * Only for a Mac whose `features` has "mailPreview": the emails of the last 30 days
+     * that would have started the automation.
+     */
+    fun mailPreview(project: String, jobId: String): String = frame("mailPreview") {
+        putJob(project, jobId)
+    }
+
     fun setJobEnabled(project: String, jobId: String, enabled: Boolean): String =
         frame("setJobEnabled") {
             putJob(project, jobId)

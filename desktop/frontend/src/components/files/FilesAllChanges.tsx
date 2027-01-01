@@ -1,4 +1,4 @@
-import { memo, useMemo, type Ref } from "react";
+import { memo, useMemo, type ReactNode, type Ref } from "react";
 import { DEFAULT_MONACO_FONT_SIZE } from "../../monaco-theme";
 import { useSettingsStore } from "../../store/settings";
 import { MonacoDiffPool } from "../review/MonacoDiffPool";
@@ -38,6 +38,8 @@ interface FilesAllChangesProps {
   onToggleViewed?: (path: string) => void;
   // The Files tab whose stack this is, to hold its edits across a remount.
   holdKey?: string;
+  // What the stack starts with, above its first file.
+  lead?: ReactNode;
 }
 
 // Every changed file as one scrolling stack of diffs. Memoized so the pane
@@ -63,6 +65,7 @@ export const FilesAllChanges = memo(function FilesAllChanges({
   changedSinceViewed,
   onToggleViewed,
   holdKey,
+  lead,
 }: FilesAllChangesProps) {
   const baseFontSize = useSettingsStore((s) => s.editorFontSize) || DEFAULT_MONACO_FONT_SIZE;
   // Tree order — folders first, alphabetical — so the stack reads in the order
@@ -96,6 +99,7 @@ export const FilesAllChanges = memo(function FilesAllChanges({
       changedSinceViewed={changedSinceViewed}
       onToggleViewed={onToggleViewed}
       holdKey={holdKey}
+      lead={lead}
     />
   );
 });

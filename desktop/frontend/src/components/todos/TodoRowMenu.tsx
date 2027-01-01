@@ -19,6 +19,7 @@ import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { ContextMenuSubmenu } from "../ui/ContextMenuSubmenu";
 import { DAY_CHOICES_WIDTH, TodoDayChoices } from "./TodoDayChoices";
+import { TodoProjectItems } from "./TodoProjectItems";
 import { TODO_KEYS } from "./todoKeys";
 import type { TodoProjectOption } from "./useTodoProjects";
 
@@ -111,15 +112,12 @@ export function TodoRowMenu({ todo, x, y, first, agent, projects, projectLabel, 
           </ContextMenuSubmenu>
         )}
         <ContextMenuSubmenu label="Project" icon={<Folder {...icon} />}>
-          {["", ...projects.map((p) => p.name)].map((name) => (
-            <ContextMenuItem
-              key={name}
-              label={projectLabel(name)}
-              checked={name === todo.project}
-              trailing={name === todo.project ? <Check size={12} /> : undefined}
-              onClick={() => (name === todo.project ? onClose() : change({ project: name }, "Couldn't move the to-do"))}
-            />
-          ))}
+          <TodoProjectItems
+            projects={projects}
+            projectLabel={projectLabel}
+            current={todo.project}
+            onPick={(name) => (name === todo.project ? onClose() : change({ project: name }, "Couldn't move the to-do"))}
+          />
         </ContextMenuSubmenu>
         <ContextMenuSeparator />
         <ContextMenuItem

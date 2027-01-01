@@ -147,7 +147,7 @@ export function AgentsPane({ onNavigate }: { onNavigate: (view: View) => void })
       )}
 
       {shows("agents.quickActions") && (
-        <ComposerActionsModal open={editingActions} onClose={() => setEditingActions(false)} title="Quick actions" />
+        <ComposerActionsModal open={editingActions} onClose={() => setEditingActions(false)} />
       )}
     </>
   );

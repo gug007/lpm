@@ -21,6 +21,7 @@ export function InteractiveTab({
   cwd,
   sshRoot,
   pages,
+  finding,
   paneRef,
 }: {
   terminalId: string;
@@ -31,6 +32,7 @@ export function InteractiveTab({
   cwd: string;
   sshRoot: string;
   pages: PageOpeners;
+  finding?: boolean;
   paneRef: (el: InteractivePaneHandle | null) => void;
 }) {
   const controlled = useIsControlled(terminalId);
@@ -54,6 +56,7 @@ export function InteractiveTab({
           cwd={cwd}
           sshRoot={sshRoot}
           pages={pages}
+          finding={finding}
         />
       </div>
     </>

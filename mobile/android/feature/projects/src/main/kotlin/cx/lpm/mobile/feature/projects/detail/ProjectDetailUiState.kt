@@ -113,6 +113,8 @@ data class ProjectDetailUiState(
     val canContinueInAgent: Boolean = false,
     /** A tab closed here that Undo can still bring back. */
     val pendingClose: PendingTabClose? = null,
+    /** The name of what was just deleted from its config, while Undo is offered. */
+    val deleted: String? = null,
     /** Copies being made, of this project or another. */
     val duplicateProgress: DuplicateProgress? = null,
     /** The first tip this screen has something to point at, at the top of the list. */
@@ -130,7 +132,8 @@ data class ProjectDetailUiState(
     val isEmpty: Boolean
         get() = tabs != null && tabs.isEmpty() && !creating && services.isEmpty() &&
             !hasBackgroundRuns && project?.repoConfigError == null &&
-            project?.unfinishedSync == null && project?.setup == null
+            project?.unfinishedSync == null && project?.setup == null &&
+            project?.folderGone == null
 
     /** Behind "No Terminals" or the config error there's no list for usage to follow. */
     val showsUsage: Boolean get() = !isEmpty && project?.configError == null
@@ -203,7 +206,8 @@ fun ProjectsState.detail(
             revealTabPlace = inputs.revealTabPlace,
             canCloseWhenDone = inputs.canCloseWhenDone,
             canContinueInAgent = inputs.canContinueInAgent,
-            pendingClose = inputs.pendingClose
+            pendingClose = inputs.pendingClose,
+            deleted = heldDelete?.label
         )
     val agents = agentRowsByTerminal(
         projectAgentRows(project, inputs.now, emptyMap())
@@ -264,6 +268,7 @@ fun ProjectsState.detail(
         canCloseWhenDone = inputs.canCloseWhenDone,
         canContinueInAgent = inputs.canContinueInAgent,
         pendingClose = inputs.pendingClose,
+        deleted = heldDelete?.label,
         duplicateProgress = duplicateProgress,
         // None until the tabs have loaded, so the actions tip doesn't flash before the tab tip.
         tip = terminals?.let { tabs ->

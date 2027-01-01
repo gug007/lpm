@@ -1,5 +1,6 @@
 // What holds Claude Code up, which only its screen says: a request it keeps
-// trying again, or a plan's limit it waits out to go on by itself. The twin of
+// trying again, a plan's limit it waits out to go on by itself, or its
+// conversation it sums up to free up context. The twin of
 // src-tauri/src/agent_screen_held.rs, which reads it for the phone: keep the two
 // in step.
 
@@ -20,19 +21,27 @@ export interface HeldLimit {
   when: string;
 }
 
-export type AgentHeld = HeldRetry | HeldLimit;
+export interface HeldCompact {
+  kind: "compact";
+}
+
+export type AgentHeld = HeldRetry | HeldLimit | HeldCompact;
 
 // How many rows over the input box, and under it, can say it.
 const NEAR = 4;
+// Claude's to-dos and a prompt that waits come between its spinner and the box.
+const UNDER_SPINNER = 16;
 const RETRY =
   /^\s*[^\s\w]\s+(.+?) · [Rr]etrying in (?:(\d+)m ?)?(\d+) ?s(?:econds?)?…? (?:· |\()attempt (\d+)\/(\d+)/;
 const LIMIT = /^\s*Continuing (?:automatically )?(.+?) · esc to cancel/;
+const COMPACT = /^ ?[^\s\w⏺●❯>] Compacting conversation…/;
 
 export function readHeld(screen: string[]): AgentHeld | null {
   const rows = screen.map((row) => row.trimEnd());
   const rules = rows.flatMap((row, i) => (RULE.test(row) ? [i] : []));
   if (rules.length < 2) return null;
   const above = rows.slice(0, rules[rules.length - 2]).filter(Boolean);
+  if (above.slice(-UNDER_SPINNER).some((row) => COMPACT.test(row))) return { kind: "compact" };
   return readRetry(above.slice(-NEAR)) ?? readLimit(rows.slice(rules[rules.length - 1] + 1).slice(0, NEAR));
 }
 

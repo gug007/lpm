@@ -5,7 +5,8 @@ import { trashGalleryItems } from "../../gallery/galleryTrash";
 import { stripMarker } from "../../peer/markers";
 import { trashName } from "../../platform";
 import { copyText } from "../files/fileActions";
-import { mentionPicksHint, mentionPicksInPrompt, projectForPicks } from "./galleryActions";
+import { projectForPicks } from "./galleryActions";
+import { usePromptWay } from "./usePromptWay";
 
 const ACTION =
   "flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 text-[12px] font-medium outline-none transition-colors hover:bg-[var(--bg-hover)] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent";
@@ -23,8 +24,7 @@ export function GallerySelectionBar({
   projectName: (project: string) => string;
   onDone: () => void;
 }) {
-  const project = projectForPicks(picked, fallbackProject);
-  const { ready, hint } = mentionPicksHint(picked, project, projectName);
+  const prompt = usePromptWay(picked, projectForPicks(picked, fallbackProject), projectName);
   const act = (icon: ReactNode, label: string, onClick: () => void, rest: { title?: string; disabled?: boolean } = {}) => (
     <button type="button" onClick={onClick} className={ACTION} {...rest}>
       {icon}
@@ -42,9 +42,9 @@ export function GallerySelectionBar({
           {picked.length} picked
         </span>
         <span aria-hidden className="mr-1 h-4 w-px shrink-0 bg-[var(--border)]" />
-        {act(<AtSign size={13} />, "Use in prompt", () => project && mentionPicksInPrompt(picked, project) && onDone(), {
-          title: hint,
-          disabled: !ready,
+        {act(<AtSign size={13} />, prompt.label, () => prompt.use() && onDone(), {
+          title: prompt.hint,
+          disabled: !prompt.ready,
         })}
         {act(<Copy size={13} />, picked.length === 1 ? "Copy path" : "Copy paths", () => {
           const paths = picked.map((item) => stripMarker(item.path));

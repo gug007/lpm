@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.ActionErrorsNotice
+import cx.lpm.mobile.core.ui.DeletedUndoBar
 import cx.lpm.mobile.core.ui.EmojiLabel
 import cx.lpm.mobile.core.ui.RepoConfigErrorSection
 import cx.lpm.mobile.feature.config.R
@@ -67,6 +68,7 @@ fun ProjectConfigScreen(
     onDeleteService: (String) -> Unit,
     onDeleteProfile: (String) -> Unit,
     onDeleteAction: (String) -> Unit,
+    onUndoDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     SheetScaffold(
@@ -77,6 +79,7 @@ fun ProjectConfigScreen(
     ) {
         Column(
             Modifier
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
         ) {
@@ -153,6 +156,7 @@ fun ProjectConfigScreen(
                 )
             }
         }
+        DeletedUndoBar(state.deleted, onUndoDelete)
     }
 }
 

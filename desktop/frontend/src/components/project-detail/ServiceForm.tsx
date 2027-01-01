@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -32,7 +32,9 @@ import {
   readyPayload,
   type ReadyDraft,
 } from "../../serviceReady";
+import { profilesWith, setServiceProfiles, withServiceIn } from "../../serviceProfiles";
 import { StartMenuPreview } from "./StartMenuPreview";
+import { StartsWithField } from "./StartsWithField";
 import { OS_CMDS, OsCommandFields, type OsCmdKey } from "./OsCommandFields";
 
 const FALLBACK_KEY = "new-service";
@@ -58,6 +60,9 @@ interface ServiceFormProps {
   // and to avoid YAML key collisions on create.
   services: ServiceInfo[];
   profiles: ProfileInfo[];
+  // The profile Start runs, which a new service is put in, or "" when it runs
+  // every service.
+  startProfile: string;
   // When set, the form runs in edit mode: prefill from this service and patch
   // its YAML key in place. Renames are applied first when the name changes.
   editing?: ServiceInfo | null;
@@ -127,6 +132,8 @@ interface FormValues {
   dependsOn: string[];
   ready: ReadyDraft;
   restart: boolean;
+  // The profiles it starts with.
+  profiles: string[];
 }
 
 const DEFAULT_VALUES: FormValues = {
@@ -142,6 +149,7 @@ const DEFAULT_VALUES: FormValues = {
   dependsOn: [],
   ready: EMPTY_READY,
   restart: false,
+  profiles: [],
 };
 
 // Written only when the switch was moved: turning it off says so in this file,
@@ -187,6 +195,7 @@ export function ServiceForm({
   projectName,
   services,
   profiles,
+  startProfile,
   editing,
   replaces,
   onClose,
@@ -225,6 +234,7 @@ export function ServiceForm({
         timeout: z.string(),
       }),
       restart: z.boolean(),
+      profiles: z.array(z.string()),
     }).superRefine((values, ctx) => {
       const port = parsePort(values.port);
       const error = readyDraftError(values.ready, port.valid ? port.value : 0);
@@ -255,6 +265,10 @@ export function ServiceForm({
     replace: envReplace,
   } = useFieldArray({ control, name: "env" });
 
+  // Read as the form opens: a list refresh must not clear what was typed.
+  const openedWith = useRef({ profiles, startProfile });
+  openedWith.current = { profiles, startProfile };
+
   useEffect(() => {
     if (!open) return;
     if (editing) {
@@ -273,6 +287,7 @@ export function ServiceForm({
         dependsOn: editing.dependsOn ?? [],
         ready: readyDraftFrom(editing.ready),
         restart: editing.restart ?? false,
+        profiles: profilesWith(openedWith.current.profiles, editing.name),
       });
       // Auto-expand Advanced when any optional field is already set, so the
       // user can see existing values without hunting for the disclosure.
@@ -284,7 +299,8 @@ export function ServiceForm({
           Boolean(editing.restart),
       );
     } else {
-      reset(DEFAULT_VALUES);
+      const start = openedWith.current.startProfile;
+      reset({ ...DEFAULT_VALUES, profiles: start ? [start] : [] });
       setAdvancedOpen(false);
     }
     setSaving(false);
@@ -304,6 +320,7 @@ export function ServiceForm({
   const watchedDependsOn = watch("dependsOn");
   const watchedReady = watch("ready");
   const watchedRestart = watch("restart");
+  const watchedProfiles = watch("profiles");
 
   const pasteEnv = (e: ClipboardEvent, at: number) => {
     const pasted = parseEnvLines(e.clipboardData.getData("text"));
@@ -370,8 +387,12 @@ export function ServiceForm({
   }, [otherServices, desiredKey, draft]);
 
   const previewProfileEntries = useMemo(
-    () => profiles.map((p) => ({ profile: p, isDraft: false })),
-    [profiles],
+    () =>
+      withServiceIn(profiles, desiredKey, watchedProfiles, editing?.name ?? replaces).map((profile) => ({
+        profile,
+        isDraft: false,
+      })),
+    [profiles, desiredKey, watchedProfiles, editing, replaces],
   );
 
   const errorHint =
@@ -411,6 +432,7 @@ export function ServiceForm({
         await renameService(projectName, editing.name, targetKey);
         const keepReady = editing.ready?.kind === "invalid" && values.ready.kind === "";
         await replaceService(projectName, targetKey, buildPatch(payload, keepReady));
+        await setServiceProfiles(projectName, targetKey, values.profiles);
         void noticeServiceUpdated(projectName, editing, targetKey, wasLive);
       } else {
         if (replaces) {
@@ -419,6 +441,7 @@ export function ServiceForm({
         } else {
           await appendService(projectName, targetKey, payload);
         }
+        await setServiceProfiles(projectName, targetKey, values.profiles);
         toast.success("Service created");
       }
       onSaved();
@@ -536,6 +559,13 @@ export function ServiceForm({
                     inputClass={inputClass}
                   />
 
+                  <StartsWithField
+                    profiles={profiles}
+                    startProfile={startProfile}
+                    value={watchedProfiles}
+                    onChange={(next) => setValue("profiles", next, { shouldDirty: true })}
+                  />
+
                   <AdvancedSection
                     open={advancedOpen}
                     onToggle={() => setAdvancedOpen((v) => !v)}
@@ -637,7 +667,7 @@ export function ServiceForm({
                 services={previewServiceEntries}
                 profiles={previewProfileEntries}
                 onPickService={onPickService}
-                onPickProfile={onPickProfile}
+                onPickProfile={onPickProfile && ((shown) => onPickProfile(profiles.find((p) => p.name === shown.name) ?? shown))}
               />
             </div>
 

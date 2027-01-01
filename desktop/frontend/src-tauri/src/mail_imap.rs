@@ -417,6 +417,9 @@ impl<S: Read + Write> Imap<S> {
     }
 }
 
+mod recent;
+pub(crate) use recent::Head;
+
 #[cfg(test)]
 #[path = "mail_imap_tests.rs"]
 mod tests;

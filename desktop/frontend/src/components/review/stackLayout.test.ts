@@ -15,6 +15,19 @@ describe("StackLayout", () => {
     expect(layout.total()).toBe(60);
   });
 
+  it("starts its rows below the lead", () => {
+    const layout = stack([10, 20, 30]);
+    expect(layout.setLead(40)).toBe(40);
+    expect(layout.setLead(40)).toBe(0);
+    expect([0, 1, 2, 3].map((i) => layout.top(i))).toEqual([40, 50, 70, 100]);
+    expect(layout.indexAt(5)).toBe(0);
+    expect(layout.range(0, 45)).toEqual([0, 0]);
+    layout.setRows(["f2", "f1"]);
+    expect([0, 1, 2].map((i) => layout.top(i))).toEqual([40, 70, 90]);
+    expect(layout.setLead(15)).toBe(-25);
+    expect(layout.total()).toBe(65);
+  });
+
   it("finds the row under a position", () => {
     const layout = stack([10, 20, 30]);
     expect(layout.indexAt(0)).toBe(0);

@@ -1,6 +1,6 @@
 import { summarizeChecks } from "../../prChecks";
 import { dirname, joinPath } from "../../path";
-import type { ProjectPull, ProjectPulls, PullChanges } from "../../pulls";
+import type { ProjectPull, ProjectPulls, PullAbout, PullChanges } from "../../pulls";
 import type { CommandMap } from "../backend";
 import type { SeedOpenPull } from "../seed/types";
 import { diff, lineCounts } from "./changeText";
@@ -66,6 +66,11 @@ function changes({ cwd, number }: Record<string, unknown>): PullChanges {
   return { base: "main", head: `pull-${number}`, files: files.map(({ path, status }) => ({ path, status })), mine };
 }
 
+function about({ cwd, number }: Record<string, unknown>): PullAbout {
+  const { author, ageMs, branch, stack, body = "" } = pullOf(projectAt(String(cwd)), number);
+  return { author, createdAt: Math.floor((Date.now() - ageMs) / 1000), head: branch, base: stack?.base ?? "main", body };
+}
+
 async function submitReview({ cwd, number }: Record<string, unknown>): Promise<void> {
   const pull = pullOf(projectAt(String(cwd)), number);
   await new Promise((done) => setTimeout(done, REVIEW_MS));
@@ -117,6 +122,7 @@ const duplicateOnto = (args: Record<string, unknown>) => copyOnto(args, false);
 
 export const pullsCommands: CommandMap = {
   project_pull_requests: list,
+  pull_request_about: about,
   pull_request_changes: changes,
   submit_pull_request_review: submitReview,
   duplicate_onto_pull_request: duplicateOnto,

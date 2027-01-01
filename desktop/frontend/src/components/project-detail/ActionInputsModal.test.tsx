@@ -39,9 +39,10 @@ const type = (selector: string, value: string) =>
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
+const onSubmit = vi.fn();
 const draw = (action: ActionInfo) =>
   act(() =>
-    root.render(<ActionInputsModal projectName="shop" action={action} onCancel={vi.fn()} onSubmit={vi.fn()} />),
+    root.render(<ActionInputsModal projectName="shop" action={action} onCancel={vi.fn()} onSubmit={onSubmit} />),
   );
 
 beforeEach(() => {
@@ -63,6 +64,29 @@ describe("an action's form", () => {
     type("input[type=password]", "hunter2");
     expect(command()).toBe("./deploy.sh --env production --version v2.8.2 --token ••••••");
     expect(document.querySelector("code")!.innerHTML).not.toContain("hunter2");
+  });
+
+  it("shows a typed password when asked, and nowhere else", () => {
+    draw(deploy);
+    type("input[type=text]", "v2.8.2");
+    type("input[type=password]", "dpl_7Hk2pQ9xR4 ");
+    const eye = (name: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+    const token = () => document.querySelector<HTMLInputElement>('input[aria-label="Deploy token"]')!;
+    act(() => eye("Show Deploy token")!.click());
+    expect(token().type).toBe("text");
+    expect(token().value).toBe("dpl_7Hk2pQ9xR4 ");
+    expect(command()).toContain("--token ••••••");
+    act(() => document.querySelector("form")!.requestSubmit());
+    expect(onSubmit).toHaveBeenCalledWith({ env: "staging", version: "v2.8.2", token: "dpl_7Hk2pQ9xR4 " });
+    act(() => eye("Hide Deploy token")!.click());
+    expect(token().type).toBe("password");
+    expect(document.querySelectorAll('[aria-label^="Show"]')).toHaveLength(1);
+    expect(eye("Show Deploy token")!.tabIndex).toBe(0);
+
+    act(() => eye("Show Deploy token")!.click());
+    act(() => root.render(null));
+    draw(deploy);
+    expect(token().type).toBe("password");
   });
 
   it("shows no command for an action without one", () => {

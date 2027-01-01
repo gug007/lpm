@@ -2,7 +2,6 @@ package cx.lpm.mobile.feature.actions.run
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,11 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
@@ -44,7 +39,6 @@ import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
-import cx.lpm.mobile.core.designsystem.component.rememberTypedText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.ActionCommand
@@ -240,7 +234,7 @@ private fun InputSection(input: ActionInput, value: String, onChange: (String) -
                 }
 
                 input.isSecret -> ListRow {
-                    SecretField(value, onChange, hint, Modifier.weight(1f))
+                    SecretField(input.label, value, onChange, hint, Modifier.weight(1f))
                 }
 
                 else -> TextFieldRow(
@@ -254,38 +248,4 @@ private fun InputSection(input: ActionInput, value: String, onChange: (String) -
         }
         Spacer(Modifier.height(25.6.dp))
     }
-}
-
-/** `SecureField`: the value hidden as it's typed. */
-@Composable
-private fun SecretField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier
-) {
-    val colors = LpmTheme.colors
-    val style = LpmTheme.typography.body.copy(color = colors.label)
-    val typed = rememberTypedText(value)
-    BasicTextField(
-        value = typed.shown,
-        onValueChange = { if (typed.type(it)) onValueChange(it.text) },
-        modifier = modifier,
-        textStyle = style,
-        singleLine = true,
-        cursorBrush = SolidColor(colors.tint),
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = PlainKeyboard.copy(keyboardType = KeyboardType.Password),
-        decorationBox = { field ->
-            Box {
-                if (typed.shown.text.isEmpty()) {
-                    Text(
-                        placeholder,
-                        style = style.copy(color = colors.placeholderText)
-                    )
-                }
-                field()
-            }
-        }
-    )
 }

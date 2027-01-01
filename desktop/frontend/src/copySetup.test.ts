@@ -22,7 +22,13 @@ describe("what starts once a copy is set up", () => {
 
 it("keeps Start off only while nothing runs in the copy", () => {
   const setup = { command: "pnpm install", startedAt: 1 };
-  expect(startWaits({ setup, running: false })).toBe(true);
-  expect(startWaits({ setup, running: true })).toBe(false);
-  expect(startWaits({ running: false })).toBe(false);
+  expect(startWaits({ setup, running: false })).toBe("setup");
+  expect(startWaits({ setup, running: true })).toBeNull();
+  expect(startWaits({ running: false })).toBeNull();
+});
+
+it("keeps Start off while its folder is gone, whatever else holds it", () => {
+  const setup = { command: "pnpm install", startedAt: 1 };
+  expect(startWaits({ setup, running: false, folderGone: "~/Projects/auth" })).toBe("folder");
+  expect(startWaits({ running: true, folderGone: "~/Projects/auth" })).toBeNull();
 });

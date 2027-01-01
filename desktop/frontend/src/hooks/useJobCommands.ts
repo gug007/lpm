@@ -1,7 +1,10 @@
 import { useCallback } from "react";
 import { errorText } from "../errorText";
 import { toast } from "../notifications/toast";
-import { RunJobNow, SetJobEnabled } from "../../bridge/commands";
+import { RunJobNow, SetJobEnabled, SkipJobRun, UnskipJobRun } from "../../bridge/commands";
+import type { JobInfo } from "../jobsFormat";
+import { targetsOfRow } from "../jobsList";
+import { peerLacks } from "../peer/lacks";
 
 export { errorText };
 
@@ -21,6 +24,21 @@ export function runJobNow(project: string, id: string): void {
   void startJobRun(project, id);
 }
 
+// Leaves out a job's next run in every project it runs in, or puts it back.
+async function skipNextRun(job: JobInfo, skip: boolean): Promise<void> {
+  const projects = targetsOfRow(job).filter((name) => !job.archivedTargets?.includes(name));
+  try {
+    await Promise.all(
+      projects.map((project) =>
+        skip ? SkipJobRun(project, job.id, job.nextFireAt ?? null) : UnskipJobRun(project, job.id),
+      ),
+    );
+  } catch (err) {
+    const older = peerLacks(skip ? "skip_job_run" : "unskip_job_run", err);
+    toast.error(older ? "Update lpm on that computer to skip one of its runs." : errorText(err));
+  }
+}
+
 // Automations row buttons, for one job in one project. They fire-and-forget; a
 // rejection (invalid job, gone project) must still reach the user instead of
 // dying in a void promise.
@@ -33,5 +51,11 @@ export function useJobCommands(refetch: () => Promise<void>) {
     },
     [refetch],
   );
-  return { runNow: runJobNow, toggleEnabled };
+  const skipNext = useCallback(
+    (job: JobInfo, skip: boolean) => {
+      void skipNextRun(job, skip).then(refetch);
+    },
+    [refetch],
+  );
+  return { runNow: runJobNow, toggleEnabled, skipNext };
 }

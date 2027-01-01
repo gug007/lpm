@@ -8,6 +8,8 @@ const GIT_SITE = /(^|\.)(github\.com|gitlab\.com|bitbucket\.org)$/i;
 const isServer = (h: main.SSHConfigHost) =>
   h.user !== "git" && !GIT_SITE.test(h.name) && !GIT_SITE.test(h.hostName ?? "");
 
+export const sshServers = (hosts: main.SSHConfigHost[]): main.SSHConfigHost[] => hosts.filter(isServer);
+
 // "ci@10.0.4.17, port 2222": where a saved name leads. Empty when the config
 // says nothing more than the name.
 export function sshHostAddress(h: main.SSHConfigHost): string {
@@ -21,8 +23,7 @@ export function sshHostAddress(h: main.SSHConfigHost): string {
 // mean. One typed in full has nothing left to offer.
 export function matchingSshHosts(hosts: main.SSHConfigHost[], typed: string): main.SSHConfigHost[] {
   const text = typed.trim().toLowerCase();
-  return hosts
-    .filter(isServer)
+  return sshServers(hosts)
     .filter((h) => h.name.toLowerCase() !== text)
     .filter((h) => `${h.name} ${sshHostAddress(h)}`.toLowerCase().includes(text))
     .slice(0, SSH_HOSTS_SHOWN);

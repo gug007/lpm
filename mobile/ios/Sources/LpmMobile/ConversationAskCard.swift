@@ -38,19 +38,23 @@ struct ConversationAskCard: View {
         let parts = loaded.enumerated().filter { !(title != nil && $0.element.label == "File") }
         let path = title == nil ? "" : tool?.path ?? ""
         let ext = ((tool?.path ?? "") as NSString).pathExtension
+        let isCommand = { (part: ConversationPart) in tool?.what == "run" && part.style == .code }
         let content = parts.isEmpty ? nil : AnyView(
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(parts, id: \.offset) { index, part in
                     ConversationPartView(part: part, ext: ext,
                                          rest: step.map { model.conversations.rest(source, $0, index) },
-                                         titled: title != nil && parts.count == 1)
+                                         titled: title != nil && parts.count == 1,
+                                         command: isCommand(part))
                 }
             })
         return AgentAskCard(read: read, dialog: dialog, agent: name, open: open, end: end,
                      step: AskCardStep(title: title, path: path.isEmpty ? nil : path, content: content,
                                        counts: ConversationAsk.counts(loaded),
                                        folded: parts.reduce(0) { $0 + ConversationPartView.foldedAway($1.element) },
-                                       wraps: parts.contains { $0.element.offersWrap }),
+                                       wraps: parts.contains { $0.element.offersWrap },
+                                       changedAt: { loaded.changedLine },
+                                       command: parts.first { isCommand($0.element) }?.element.held),
                      onOpenPath: onOpenPath,
                      onPicked: { option in
                          guard dialog.ends(option) else { return }

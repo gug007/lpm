@@ -143,6 +143,9 @@ export interface SeedOpenPull {
   mine?: boolean;
   // Built on another, or has one built on it.
   stack?: PullStack;
+  // Its description, as Markdown.
+  body?: string;
+  review?: PrReview;
 }
 
 export type SeedProfile = ProfileInfo;
@@ -277,6 +280,14 @@ export interface Seed {
   };
   // Notes a project starts with in its "General" chat, oldest first.
   notes?: Record<string, string[]>;
+  // The sessions in a project's shared memory.
+  memory?: Record<string, SeedMemory[]>;
+}
+
+export interface SeedMemory {
+  name: string;
+  content: string;
+  hoursAgo: number;
 }
 
 export interface SeedNewerSkill {

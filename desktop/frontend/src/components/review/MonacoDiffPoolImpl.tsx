@@ -7,9 +7,11 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import type * as monacoNs from "monaco-editor";
 import { toast } from "../../notifications/toast";
+import type { SaveResult } from "../../store/unsavedEdits";
 import { WriteFileIfUnchanged } from "../../../bridge/commands";
 import { main } from "../../../bridge/models";
 import { joinAbs } from "../../path";
@@ -149,6 +151,8 @@ const REVEAL_FALLBACK_MS = 5000;
 
 export interface MonacoDiffPoolHandle {
   scrollToFile: (path: string) => void;
+  // Saves its unsaved edit, in view or not, and says nothing when it lands.
+  saveFile: (path: string) => Promise<SaveResult>;
 }
 
 interface MonacoDiffPoolProps {
@@ -184,6 +188,8 @@ interface MonacoDiffPoolProps {
   // Holds unsaved edits and the reading position under this key (the Files
   // tab), so a remount of the stack picks them back up.
   holdKey?: string;
+  // What the stack starts with, above its first file, and scrolls away with.
+  lead?: ReactNode;
 }
 
 export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolProps>(
@@ -207,11 +213,13 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       changedSinceViewed,
       onToggleViewed,
       holdKey,
+      lead,
     },
     ref,
   ) {
     const scrollRef = useRef<HTMLDivElement>(null);
     const holdingRef = useRef<HTMLDivElement>(null);
+    const leadRef = useRef<HTMLDivElement>(null);
     const frameBodyRef = useRef<Map<string, HTMLDivElement>>(new Map());
     const frameRef = useRef<Map<string, HTMLDivElement>>(new Map());
     const frameObserverRef = useRef<ResizeObserver | null>(null);
@@ -960,9 +968,9 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     // --- save / conflict / reconcile (per file, mirrors the single-file pane) ---
 
     const casWrite = useCallback(
-      async (path: string, expected: string) => {
+      async (path: string, expected: string, quiet = false): Promise<SaveResult> => {
         const entry = entriesRef.current.get(path);
-        if (!entry?.models) return;
+        if (!entry?.models) return "failed";
         const content = entry.models.modified.getValue();
         savingRef.current.add(path);
         let res: { written?: boolean; currentContent?: string };
@@ -971,17 +979,18 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         } catch (e) {
           savingRef.current.delete(path);
           toast.error(e instanceof Error ? e.message : "Could not save file");
-          return;
+          return "failed";
         }
         if (res?.written) {
           entry.diskBaseline = content;
           entry.cleanVersionId = entry.models.modified.getAlternativeVersionId();
           patchRow(path, { dirty: false, theirs: undefined });
-          toast.success("Saved");
+          if (!quiet) toast.success("Saved");
         } else {
           patchRow(path, { theirs: res?.currentContent ?? "" });
         }
         savingRef.current.delete(path);
+        return res?.written ? "saved" : "conflict";
       },
       [projectRoot, patchRow],
     );
@@ -998,7 +1007,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         ) {
           return;
         }
-        casWrite(path, entry.diskBaseline);
+        void casWrite(path, entry.diskBaseline);
       },
       [casWrite, rowStore, isEditable],
     );
@@ -1022,7 +1031,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           patchRow(path, { dirty: false, theirs: undefined });
           return;
         }
-        casWrite(path, theirs);
+        void casWrite(path, theirs);
       },
       [rowStore, patchRow, casWrite],
     );
@@ -1319,6 +1328,28 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       };
     }, [scheduleFrame]);
 
+    // The lead comes when it's read, and can grow: a file being read stays where it
+    // is, as with a row above it. At the very top, the lead is what shows.
+    const hasLead = !!lead;
+    useLayoutEffect(() => {
+      const el = leadRef.current;
+      if (!el) return;
+      const measure = () => {
+        const c = scrollRef.current;
+        if (!c || c.clientHeight === 0) return;
+        const readingFile = scrollTopRef.current > 0 && scrollTopRef.current >= layoutRef.current.top(0);
+        const delta = layoutRef.current.setLead(el.offsetHeight);
+        if (delta === 0) return;
+        layoutDirtyRef.current = true;
+        if (readingFile && !suppressAnchorRef.current) moveScroll(c, c.scrollTop + delta);
+        scheduleFrame();
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }, [hasLead, scheduleFrame]);
+
     // Drop bookkeeping for files that left the changeset; keep everything else so
     // unsaved edits survive an unrelated list change.
     useEffect(() => {
@@ -1442,6 +1473,11 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     useImperativeHandle(
       ref,
       () => ({
+        saveFile: async (path: string) => {
+          const entry = await ensureEntry(path);
+          if (!rowStore.getState().rows[path]?.dirty) return "saved";
+          return entry?.models ? casWrite(path, entry.diskBaseline, true) : "failed";
+        },
         scrollToFile: (path: string) => {
           const c = scrollRef.current;
           const i = layoutRef.current.indexOf(path);
@@ -1460,7 +1496,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           c.scrollTo({ top: layoutRef.current.top(i), behavior: "smooth" });
         },
       }),
-      [],
+      [ensureEntry, casWrite, rowStore],
     );
 
     // Memoize per path so React invokes the ref only on real mount/unmount; an
@@ -1528,6 +1564,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         style={{ overflowAnchor: "none" }}
       >
         <div ref={holdingRef} aria-hidden className="hidden" />
+        {files.length > 0 && <div ref={leadRef}>{lead}</div>}
         {files.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-secondary)] text-[var(--text-muted)]">
@@ -1540,7 +1577,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         ) : (
           <div
             style={{
-              paddingTop: layoutRef.current.top(shown.first),
+              paddingTop: layoutRef.current.top(shown.first) - layoutRef.current.top(0),
               paddingBottom: layoutRef.current.total() - layoutRef.current.top(shown.last + 1),
             }}
           >

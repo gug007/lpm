@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { dialogCodeText } from "../agentDialogCode";
 import type { AskSummary } from "../askSummary";
+import { CommandRiskLine } from "./CommandRiskLine";
+import { CommandText } from "./CommandText";
 import { ConversationAskScroll } from "./conversation/ConversationAskScroll";
 
 // Loaded with the first edit asked about: it brings the code's colours, which
@@ -13,7 +15,7 @@ const BOX = "overflow-hidden rounded-md bg-[color-mix(in_srgb,var(--text-primary
 
 /** What a sidebar question is about, in the box its chat has for it: a command
  *  or an edit's lines, or else the screen's words, and under them what the agent
- *  says about it. */
+ *  says about it, and what a command can't undo. */
 export function SidebarAskAbout({ command, code, words, remarks }: Pick<AskSummary, "command" | "code" | "words" | "remarks">) {
   const text = code ? dialogCodeText(code) : (command ?? words);
   return (
@@ -28,7 +30,9 @@ export function SidebarAskAbout({ command, code, words, remarks }: Pick<AskSumma
             </div>
           ) : command !== undefined ? (
             <div className={BOX}>
-              <pre className={CODE}>{text}</pre>
+              <pre className={CODE}>
+                <CommandText text={text} />
+              </pre>
             </div>
           ) : (
             <pre className={`${TEXT} text-[var(--text-secondary)]`}>{text}</pre>
@@ -40,6 +44,7 @@ export function SidebarAskAbout({ command, code, words, remarks }: Pick<AskSumma
           {remarks.join("\n")}
         </div>
       )}
+      <CommandRiskLine command={command} compact />
     </>
   );
 }

@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.MemoryList
 import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.MemorySession
+import cx.lpm.mobile.core.model.MentionNote
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.model.NoteSearchHit
@@ -118,6 +119,12 @@ internal val memoryNotesParsers = parsers {
             query = o.str("query"),
             hits = if (o.ok) o.list("hits", NoteSearchHit::parse) else emptyList(),
             error = o.failure("Couldn't search notes.")
+        )
+    }
+    put("notesMentions") { o ->
+        Inbound.NotesMentions(
+            reqId = o.str("reqId"),
+            notes = if (o.ok) o.list("notes", MentionNote::parse) else null
         )
     }
     put("notesSearchOthers") { o ->

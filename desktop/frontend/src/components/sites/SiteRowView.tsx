@@ -33,6 +33,8 @@ export function SiteRowView({
   state,
   myChrome,
   onServer = false,
+  openLabel,
+  onOpen,
   onSignIn,
   onSignOut,
   onDone,
@@ -46,6 +48,9 @@ export function SiteRowView({
   myChrome: boolean;
   /** A paired server's project: nobody can sign in on it by hand. */
   onServer?: boolean;
+  openLabel: string;
+  /** Missing where there's no screen to open the site on. */
+  onOpen?: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onDone: (done: boolean) => void;
@@ -64,12 +69,24 @@ export function SiteRowView({
       }`}
     >
       <div role="cell" className="flex min-w-0 flex-col">
-        <span
-          title={row.site}
-          className="truncate font-medium text-[var(--text-primary)]"
-        >
-          {row.site}
-        </span>
+        {onOpen ? (
+          <button
+            type="button"
+            title={`${openLabel}: ${row.site}`}
+            aria-label={`${row.site}, ${openLabel}`}
+            className="max-w-full self-start truncate text-left font-medium text-[var(--text-primary)] underline-offset-2 hover:underline"
+            onClick={onOpen}
+          >
+            {row.site}
+          </button>
+        ) : (
+          <span
+            title={row.site}
+            className="truncate font-medium text-[var(--text-primary)]"
+          >
+            {row.site}
+          </span>
+        )}
         <span
           title={row.username || undefined}
           className="truncate text-[11.5px] text-[var(--text-muted)]"

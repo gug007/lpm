@@ -9,10 +9,12 @@ import {
   quitStoppingEverything,
   quitWhenDone,
   requestQuit,
+  stopServicesOnQuit,
   useQuitGuard,
 } from "../quitGuard";
 import { onStatusEntriesChange } from "../projectStatusEntries";
 import { onCommandsChange } from "../quitCommands";
+import { useSettingsStore } from "../store/settings";
 import { QuitBusyAgentsDialog } from "./QuitBusyAgentsDialog";
 
 /** The app menu's Quit, asked here first: agents mid-task and commands still
@@ -25,6 +27,8 @@ export function QuitGuardHost() {
   const waiting = useQuitGuard((s) => s.waiting);
   const commands = useQuitGuard((s) => s.commands);
   const canKeep = useQuitGuard((s) => s.canKeep);
+  const services = useQuitGuard((s) => s.services);
+  const stopServices = useSettingsStore((s) => !!s.stopServicesOnQuit);
 
   useEffect(
     () =>
@@ -49,6 +53,9 @@ export function QuitGuardHost() {
       questions={questions}
       commands={commands}
       canKeep={canKeep}
+      services={services}
+      stopServices={stopServices}
+      onStopServices={stopServicesOnQuit}
       onCancel={cancelQuit}
       onAnswer={answerInstead}
       onQuitNow={quitNow}

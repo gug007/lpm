@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import type { ContentZoom } from "../../hooks/useContentZoom";
 import { joinAbs } from "../../path";
 import { markdownComponents } from "../MessageMarkdown";
-import { allowCallouts, remarkCallouts } from "../remarkCallouts";
+import { GITHUB_HTML } from "../githubHtml";
+import { remarkCallouts } from "../remarkCallouts";
 import { FilesMarkdownImage } from "./FilesMarkdownImage";
 import { showFrontMatter } from "./frontMatter";
 import { followRememberedAnchor, rememberAnchor, scrollToAnchor } from "./markdownAnchor";
 import { markdownTarget } from "./markdownLinks";
+import type { PageSearch } from "./pageFinder";
+import { PageSearchBar } from "./PageSearchBar";
+import { usePageFind } from "./usePageFind";
 
 export interface MarkdownPreviewOptions {
   zoom: ContentZoom;
@@ -19,6 +21,10 @@ export interface MarkdownPreviewOptions {
   onOpenFile: (path: string) => void;
   // The SSH project's folder, for a file on its host, where its images are too.
   hostRoot?: string;
+  // Takes ⌘F, as the page in front.
+  listening: boolean;
+  // What was being looked for, when the page goes with its find bar open.
+  onLeaveFind?: (path: string, search: PageSearch) => void;
 }
 
 interface FilesMarkdownPreviewProps extends MarkdownPreviewOptions {
@@ -26,12 +32,7 @@ interface FilesMarkdownPreviewProps extends MarkdownPreviewOptions {
   path: string;
 }
 
-// GitHub allows inline HTML (centred blocks, sized images, <br>, <details>);
-// the raw pass parses it and the sanitizer keeps GitHub's own allow-list, so a
-// README renders here the way it does there without running its scripts.
-// GitHub's alerts (`> [!NOTE]`) come through it as callouts.
 const REMARK_PLUGINS: Options["remarkPlugins"] = [remarkGfm, remarkCallouts];
-const REHYPE_PLUGINS: Options["rehypePlugins"] = [rehypeRaw, [rehypeSanitize, allowCallouts(defaultSchema)]];
 const IMAGE_CLASS = "my-2 inline-block max-w-full rounded-md";
 const HEADING_RULE =
   "mb-3 border-b border-[var(--border)] pb-1.5 font-semibold first:mt-0";
@@ -45,6 +46,8 @@ export function FilesMarkdownPreview({
   projectRoot,
   onOpenFile,
   hostRoot,
+  listening,
+  onLeaveFind,
 }: FilesMarkdownPreviewProps) {
   const components = useMemo<Components>(
     () => ({
@@ -120,25 +123,38 @@ export function FilesMarkdownPreview({
     if (page) followRememberedAnchor(page, joinAbs(projectRoot, path));
   }, [document, projectRoot, path]);
 
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const { surfaceRef } = zoom;
+  const setPage = useCallback(
+    (el: HTMLDivElement | null) => {
+      pageRef.current = el;
+      surfaceRef(el);
+    },
+    [surfaceRef],
+  );
+  const find = usePageFind(pageRef, listening, (search) => onLeaveFind?.(path, search));
+
+  // Apart, so a find going from match to match doesn't draw the page again.
+  const page = useMemo(
+    () => (
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={GITHUB_HTML} components={components}>
+        {document}
+      </ReactMarkdown>
+    ),
+    [document, components],
+  );
+
   return (
-    <div
-      ref={zoom.surfaceRef}
-      data-files-preview
-      tabIndex={-1}
-      className="h-full overflow-y-auto outline-none"
-    >
-      <div
-        ref={contentRef}
-        className="mx-auto max-w-3xl select-text px-8 py-6 text-sm text-[var(--text-primary)]"
-        style={{ zoom: zoom.zoom }}
-      >
-        <ReactMarkdown
-          remarkPlugins={REMARK_PLUGINS}
-          rehypePlugins={REHYPE_PLUGINS}
-          components={components}
+    <div className="relative h-full">
+      {find.request && <PageSearchBar finder={find.finder} request={find.request} onClose={find.close} />}
+      <div ref={setPage} data-files-preview tabIndex={-1} className="h-full overflow-y-auto outline-none">
+        <div
+          ref={contentRef}
+          className="mx-auto max-w-3xl select-text px-8 py-6 text-sm text-[var(--text-primary)]"
+          style={{ zoom: zoom.zoom }}
         >
-          {document}
-        </ReactMarkdown>
+          {page}
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Modal } from "../ui/Modal";
 import type { ActionInfo } from "../../types";
+import { ActionInputField } from "./ActionInputField";
 import { CommandPreview } from "./CommandPreview";
 
 interface ActionInputsModalProps {
@@ -116,13 +117,11 @@ export function ActionInputsModal({
                   })}
                 </div>
               ) : (
-                <input
+                <ActionInputField
                   ref={i === firstTextIndex ? firstRef : undefined}
-                  type={inp.type === "password" ? "password" : "text"}
+                  input={inp}
                   value={values[inp.key] ?? ""}
-                  onChange={(e) => set(inp.key, e.target.value)}
-                  placeholder={inp.placeholder}
-                  className="w-full rounded-md border border-[var(--border)] bg-transparent px-2.5 py-1.5 font-mono text-[13px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--text-secondary)]"
+                  onChange={(value) => set(inp.key, value)}
                 />
               )}
             </label>

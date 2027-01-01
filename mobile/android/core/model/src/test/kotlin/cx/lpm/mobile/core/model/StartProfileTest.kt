@@ -29,6 +29,15 @@ class StartProfileTest {
     }
 
     @Test
+    fun startRunsADeclaredProfileOrEveryService() {
+        val both = listOf("default", "web")
+        assertEquals("default", project(profiles = both).runProfile)
+        assertEquals("web", project(last = "web", profiles = both).runProfile)
+        assertNull(project().runProfile)
+        assertNull(project(last = "gone", profiles = both).runProfile)
+    }
+
+    @Test
     fun startIsNamedAfterADeclaredProfileWhileStopped() {
         assertEquals("web", project(last = "web").startLabelProfile)
         assertNull(project(last = "default").startLabelProfile)

@@ -25,6 +25,7 @@ export function SpeechKeyRow({
   autoFocus,
   onSave,
   onClear,
+  removal,
 }: {
   id?: string;
   keyId: SpeechKeyId;
@@ -36,6 +37,8 @@ export function SpeechKeyRow({
   autoFocus?: boolean;
   onSave: (key: string) => Promise<KeySaved | null>;
   onClear: () => Promise<unknown>;
+  /** What stops working without the key. */
+  removal: string;
 }) {
   const [note, setNote] = useState<KeyOutcome | null>(null);
   const description =
@@ -65,6 +68,7 @@ export function SpeechKeyRow({
         onNote={setNote}
         onSave={onSave}
         onClear={onClear}
+        removal={removal}
       />
     </SettingsRow>
   );

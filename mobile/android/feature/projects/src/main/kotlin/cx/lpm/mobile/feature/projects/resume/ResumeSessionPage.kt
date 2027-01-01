@@ -46,7 +46,8 @@ internal fun ResumeSessionPage(
                 dismiss { tab?.let(onOpen) }
             },
             older = viewModel::loadOlder,
-            retry = viewModel::retry
+            retry = viewModel::retry,
+            peek = viewModel::peek
         )
     )
 }

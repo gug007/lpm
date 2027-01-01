@@ -210,6 +210,23 @@ private fun DemoServer.registerNoteEditHandlers() {
         }
     }
 
+    register("notesMentions") { o ->
+        val project = o.string("project") ?: return@register
+        val query = o.string("query").orEmpty()
+        val limit = o["limit"].numberValue()?.toInt() ?: 20
+        pushAfter(
+            0.2,
+            mapOf(
+                "t" to "notesMentions",
+                "project" to project,
+                "query" to query,
+                "reqId" to (o["reqId"] ?: ""),
+                "ok" to true,
+                "notes" to mentionNotes(world.originalName(project), query, limit)
+            )
+        )
+    }
+
     register("notesSearchOthers") { o ->
         val project = o.string("project") ?: return@register
         val notebook = world.originalName(project)

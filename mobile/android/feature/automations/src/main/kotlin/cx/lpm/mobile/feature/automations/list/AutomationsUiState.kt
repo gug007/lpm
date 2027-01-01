@@ -3,9 +3,12 @@ package cx.lpm.mobile.feature.automations.list
 import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.data.automations.AutomationsState
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.canRunNow
+import cx.lpm.mobile.core.model.hasOnOffSwitch
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
+import cx.lpm.mobile.feature.automations.format.AutomationNextRun
 import cx.lpm.mobile.feature.automations.format.AutomationRowAction
 import cx.lpm.mobile.feature.automations.format.AutomationRowChip
 import cx.lpm.mobile.feature.automations.format.AutomationTone
@@ -13,6 +16,7 @@ import cx.lpm.mobile.feature.automations.format.NOT_PRESSING
 import cx.lpm.mobile.feature.automations.format.automationCreatedText
 import cx.lpm.mobile.feature.automations.format.automationFailed
 import cx.lpm.mobile.feature.automations.format.automationNeedsAnswer
+import cx.lpm.mobile.feature.automations.format.automationOnHold
 import cx.lpm.mobile.feature.automations.format.automationPressing
 import cx.lpm.mobile.feature.automations.format.automationRowAction
 import cx.lpm.mobile.feature.automations.format.automationRowChip
@@ -21,6 +25,7 @@ import cx.lpm.mobile.feature.automations.format.automationRowStatusText
 import cx.lpm.mobile.feature.automations.format.automationScopeLabel
 import cx.lpm.mobile.feature.automations.format.automationStatusTone
 import cx.lpm.mobile.feature.automations.format.automationsSortedForList
+import cx.lpm.mobile.feature.automations.format.isPaused
 import cx.lpm.mobile.feature.automations.format.untilText
 
 /** One automation's row: what it is, where it runs, and the line under its name. */
@@ -39,12 +44,22 @@ data class AutomationRowUi(
     /** What the row needs from you, ahead of its line: a question, a failure. */
     val chip: AutomationRowChip? = null,
     /** What its next run waits for, in place of when it is. */
-    val hold: String? = null
+    val hold: String? = null,
+    /** What Skip next run is about; null where no run comes by itself. */
+    val skip: AutomationSkipUi? = null
 ) {
     val unread: Boolean get() = job.unread > 0
     val off: Boolean get() = job.valid && !job.enabled
     val emoji: String get() = job.emoji.ifEmpty { "⏱️" }
 }
+
+/** One run left out from the row's menu, or [skipped] already and put back. */
+@Immutable
+data class AutomationSkipUi(
+    /** "Tomorrow 02:00". */
+    val time: String,
+    val skipped: Boolean
+)
 
 /** The automation just made here, offered to run now. */
 @Immutable
@@ -113,6 +128,19 @@ enum class AutomationListFilter(val keeps: (AutomationJob) -> Boolean) {
     Failed(::automationFailed)
 }
 
+private fun AutomationJob.skipUi(
+    project: String?,
+    clock: AutomationClock,
+    machines: List<AutomationMachine>
+): AutomationSkipUi? {
+    if (!hasOnOffSwitch || scheduleMode == "event" || archivedTargets.containsAll(runTargets)) {
+        return null
+    }
+    if (automationOnHold(this, project) || isPaused(clock, project)) return null
+    return AutomationNextRun.of(this, machines, clock)
+        ?.let { AutomationSkipUi(it.skipTime(), skipped = it.skips != null) }
+}
+
 /**
  * One flat feed rather than a directory. A project's page lists only the jobs that
  * run in it, and a job that runs only there needs no scope tag. The computers a job
@@ -149,7 +177,8 @@ internal fun AutomationsState.listState(
             statusTone = if (held != null) AutomationTone.Orange else automationStatusTone(job),
             action = automationRowAction(job),
             chip = chip,
-            hold = hold
+            hold = hold,
+            skip = if (canSkip) job.skipUi(project, clock, machines) else null
         )
     }
     val (pressing, rest) = rows.partition { automationPressing(it.job) < NOT_PRESSING }

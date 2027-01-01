@@ -37,7 +37,6 @@ import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.SearchField
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentSession
-import cx.lpm.mobile.core.ui.resume.ResumeSessionRow
 import cx.lpm.mobile.feature.projects.R
 
 /** What the Resume Session list's controls do. */
@@ -47,7 +46,8 @@ class ResumeSessionActions(
     val filter: (String?) -> Unit = {},
     val open: (AgentSession) -> Unit = {},
     val older: () -> Unit = {},
-    val retry: () -> Unit = {}
+    val retry: () -> Unit = {},
+    val peek: (AgentSession) -> Unit = {}
 )
 
 /**
@@ -98,7 +98,12 @@ private fun Sessions(state: ResumeSessionUiState, actions: ResumeSessionActions)
                 ListSection(header = dayLabel(group.day), spacing = ListSectionSpacing.Compact) {
                     group.rows.forEach { row ->
                         key(row.session.key) {
-                            ResumeSessionRow(row, onOpen = { actions.open(row.session) })
+                            ResumeSessionHeldRow(
+                                row = row,
+                                answer = state.pastAnswers[row.session.key],
+                                onOpen = { actions.open(row.session) },
+                                onPeek = { actions.peek(row.session) }.takeIf { state.canPeek }
+                            )
                         }
                     }
                 }

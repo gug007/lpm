@@ -16,16 +16,18 @@ import { ClaudeOtherMachinesNote } from "./ClaudeOtherMachinesNote";
 import { RemoveClaudeAccountDialog } from "./RemoveClaudeAccountDialog";
 import { SameLoginNotice } from "./SameLoginNotice";
 import { ClaudeSwitchingControls } from "./ClaudeSwitchingControls";
-import { ClaudeTurnOrder, type ClaudeAccountSummary } from "./ClaudeTurnOrder";
+import { ClaudeTurnOrder, type ClaudeAccountRowProps } from "./ClaudeTurnOrder";
 import { PlusIcon } from "./icons";
 import { mainLoginRow } from "./mainLoginRow";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { ShellProfileNote } from "./ShellProfileNote";
-import { BTN_SECONDARY, BTN_SECONDARY_SM, BTN_SIGN_IN } from "./ui/buttons";
+import { BTN_SECONDARY, BTN_SIGN_IN } from "./ui/buttons";
 import { useRowReach } from "./settings/settingsTarget";
 import type { ClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
 import { sameLoginOf, sharedLogins } from "../store/accounts";
+
+const TURNS = "New sessions take turns from the top. Drag to change the order, turn one off to leave it out";
 
 /** Settings › Accounts & usage › Claude: every account lpm knows on the machine
  *  Settings shows, adding, renaming or removing them, and whether and in what
@@ -57,7 +59,8 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
     }
   };
 
-  const switching = pool && (accounts.length > 0 || pool.enabled) ? pool : null;
+  const switching = pool && (accounts.length > 0 || pool.enabled) && shows("ai.accountSwitching") ? pool : null;
+  const takingTurns = switching?.enabled ? switching : null;
   const configDirSet = pool?.unavailable === "profile" || pool?.unavailable === "ambient";
   const logins = [MAIN_LOGIN, ...accounts.map((a) => a.id)];
 
@@ -80,19 +83,22 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
     />
   );
 
-  const summary = (id: string): ClaudeAccountSummary => ({
-    label: nameOf(id),
-    signedIn: signedInOf(id),
-    planLabel: poolAccount(id)?.planLabel,
-    detail: detailFor(id),
-  });
+  // Signing in again replaces a login, which an older computer can't be asked to do.
+  const canSignIn = (id: string) => {
+    const replacesLogin = id === MAIN_LOGIN || (signedInOf(id) && !sameAsName(id));
+    return source.replacesLogins || !replacesLogin;
+  };
+  const signIn = (id: string) => setLoginAccount({ id, label: nameOf(id) });
 
-  const accountProps = (id: string) => {
+  const accountProps = (id: string): ClaudeAccountRowProps => {
     const extra = extraAccount(id);
     const sameAs = statuses[id]?.sameAs;
     const { canRename, chips, naming } = mainLoginRow(id, pool?.mainLabel);
+    const again = signedInOf(id) && canSignIn(id);
     return {
-      ...summary(id),
+      label: nameOf(id),
+      signedIn: signedInOf(id),
+      planLabel: poolAccount(id)?.planLabel,
       chips,
       detail: detailFor(id, sameAs && nameOf(sameAs)),
       usage: signedInOf(id) ? usageOf(id) : null,
@@ -108,50 +114,50 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
               onCancel: () => setRenaming(null),
             }
           : undefined,
-      menu: canRename ? (
+      menu: again || canRename ? (
         <AccountRowMenu
           account={{ id, label: nameOf(id) }}
-          onRename={() => setRenaming(id)}
+          onSignInAgain={again ? () => signIn(id) : undefined}
+          onRename={canRename ? () => setRenaming(id) : undefined}
           onRemove={extra && (() => setConfirmDelete(extra))}
         />
       ) : undefined,
     };
   };
 
-  const signInButton = (id: string) => {
-    const again = signedInOf(id);
-    const account = id === MAIN_LOGIN ? { id, label: nameOf(id) } : extraAccount(id);
-    const replacesLogin = id === MAIN_LOGIN || (again && !sameAsName(id));
-    if (!account || (replacesLogin && !source.replacesLogins)) return null;
-    return (
-      <button
-        type="button"
-        className={again ? BTN_SECONDARY_SM : BTN_SIGN_IN}
-        aria-label={again ? `Sign in again to ${account.label}` : undefined}
-        onClick={() => setLoginAccount(account)}
-      >
-        {again ? "Sign in again" : "Sign in"}
+  const signInButton = (id: string) =>
+    !signedInOf(id) && canSignIn(id) ? (
+      <button type="button" className={BTN_SIGN_IN} onClick={() => signIn(id)}>
+        Sign in
       </button>
-    );
-  };
+    ) : null;
 
   return (
     <>
       <SettingsSection title="Claude">
         <ClaudeAccountsSetupGuide accounts={accounts} statuses={statuses} usage={usage} pool={pool} />
-        <SettingsRow {...rowProps("ai.accounts")}>{null}</SettingsRow>
+        <SettingsRow {...rowProps("ai.accounts")} {...(takingTurns && { description: TURNS })}>
+          {null}
+        </SettingsRow>
         {sharedLogins(logins, statuses).map((ids) => (
           <SameLoginNotice key={ids[0]} tool="claude" names={ids.map(nameOf)} />
         ))}
-        <div>
-          {logins.map((id) => (
-            <AccountListRow
-              key={id}
-              {...accountProps(id)}
-              actions={signInButton(id)}
-            />
-          ))}
-        </div>
+        {takingTurns ? (
+          <ClaudeTurnOrder
+            pool={takingTurns}
+            source={source}
+            busy={busy}
+            run={run}
+            account={accountProps}
+            signInButton={signInButton}
+          />
+        ) : (
+          <div>
+            {logins.map((id) => (
+              <AccountListRow key={id} {...accountProps(id)} actions={signInButton(id)} />
+            ))}
+          </div>
+        )}
         {!source.host && <ClaudeOtherMachinesNote />}
         <SettingsRow {...rowProps("ai.addClaudeAccount")}>
           <button onClick={() => setAdding(true)} className={`${BTN_SECONDARY} flex items-center gap-1.5`}>
@@ -162,21 +168,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
         {accounts.length > 0 && (!source.host || source.askOrg !== undefined) && shows("ai.askOrgAccount") && (
           <ClaudeOrgAskRow refresh={refresh} />
         )}
-        {switching && shows("ai.accountSwitching") && (
-          <>
-            <ClaudeSwitchingControls pool={switching} source={source} busy={busy} run={run} />
-            {switching.enabled && (
-              <ClaudeTurnOrder
-                pool={switching}
-                source={source}
-                busy={busy}
-                run={run}
-                account={summary}
-                signInButton={(id) => (signedInOf(id) ? null : signInButton(id))}
-              />
-            )}
-          </>
-        )}
+        {switching && <ClaudeSwitchingControls pool={switching} source={source} busy={busy} run={run} />}
       </SettingsSection>
       {configDirSet && (
         <ShellProfileNote>

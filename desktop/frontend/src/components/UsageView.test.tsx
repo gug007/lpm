@@ -30,7 +30,12 @@ vi.mock("../../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),
 }));
 
+const pick = vi.hoisted(() => ({ claude: vi.fn(), codex: vi.fn() }));
+vi.mock("../store/claudeAccountPick", () => ({ pickClaudeAccount: pick.claude }));
+vi.mock("../store/codexAccountPick", () => ({ pickCodexAccount: pick.codex }));
+
 import { useAccountsStore } from "../store/accounts";
+import { useCodexAccountsStore } from "../store/codexAccounts";
 import { useMachineClaudeStore } from "../store/machineClaude";
 import { useSettingsStore } from "../store/settings";
 import { UsageView } from "./UsageView";
@@ -181,5 +186,75 @@ describe("UsageView", () => {
 
     expect(fn("PeerInvoke")).toHaveBeenCalledWith(SLUG, "claude_read_usage", { account: "default" });
     expect(fn("ClaudeReadUsage")).not.toHaveBeenCalled();
+  });
+});
+
+describe("using an account from its card", () => {
+  const plan = (id: string, provider = "claude") => ({
+    provider,
+    accountId: id,
+    weekly: { usedPercent: 10, resetsAt: IN_A_DAY },
+    updatedAt: Date.now(),
+    noFiveHour: true,
+  });
+  const card = (title: string) =>
+    [...container.querySelectorAll("section")].find((s) => s.querySelector("span.font-medium")?.textContent === title)!;
+
+  beforeEach(() => {
+    fn("AgentLimits").mockResolvedValue({ "claude:default": plan("default"), "claude:work": plan("work"), codex: plan("", "codex") });
+    useAccountsStore.setState({
+      accounts: [{ id: "work", label: "Work" }, { id: "new", label: "New" }, { id: "out", label: "Out" }],
+      statuses: {
+        default: { signedIn: true, email: "me@example.com" },
+        work: { signedIn: true, email: "work@example.com" },
+        new: { signedIn: true, email: "new@example.com" },
+        out: { signedIn: false, email: "" },
+      } as never,
+      hydrate: async () => {},
+    });
+    mocks.app.selected = "shop";
+    mocks.app.projects = [{ name: "shop", claudeAccount: "work" }];
+  });
+
+  it("says which one the open project uses, and puts it on another", async () => {
+    await render();
+    expect(card("Work").textContent).toContain("In use in shop");
+    expect(card("Out").textContent).not.toContain("Use in shop");
+    expect(card("New").textContent).toContain("Use in shop");
+    expect(card("Codex").textContent).not.toContain("in shop");
+
+    const button = [...card("Main login").querySelectorAll("button")].find((b) => b.textContent === "Use in shop")!;
+    await act(async () => button.click());
+    expect(pick.claude).toHaveBeenCalledWith(["shop"], { kind: "pin", id: "" });
+  });
+
+  it("offers it on Codex cards once there are several accounts", async () => {
+    useCodexAccountsStore.setState({
+      machines: {
+        "": {
+          accounts: [{ id: "side", label: "Side" }],
+          statuses: { side: { signedIn: true, email: "", plan: "" } },
+          usage: {},
+        },
+      },
+      load: async () => {},
+    } as never);
+    await render();
+    const codexMain = [...container.querySelectorAll("section")].filter((s) => s.textContent?.startsWith("Main login"))[1];
+    expect(codexMain.textContent).toContain("In use in shop");
+    await act(async () => [...card("Side").querySelectorAll("button")].find((b) => b.textContent === "Use in shop")!.click());
+    expect(pick.codex).toHaveBeenCalledWith("shop", "side");
+  });
+
+  it("has nothing to press with one account, an SSH project or none open", async () => {
+    mocks.app.projects = [{ name: "shop", isRemote: true }];
+    await render();
+    expect(container.textContent).not.toContain("in shop");
+
+    mocks.app.projects = [{ name: "shop" }];
+    useAccountsStore.setState({ accounts: [] });
+    useCodexAccountsStore.setState({ machines: {} });
+    await render();
+    expect(container.textContent).not.toContain("in shop");
   });
 });

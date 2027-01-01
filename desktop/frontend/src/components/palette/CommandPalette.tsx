@@ -3,16 +3,18 @@ import { Loader2, Search } from "lucide-react";
 import { CHAT_SEARCH_MIN } from "../../conversation/chatSearch";
 import { matchesShortcut } from "../../hooks/useKeyboardShortcut";
 import { isImeComposing } from "../../imeComposing";
-import { awakeActs, chatActs } from "../../palette/acts";
+import { awakeActs, chatActs, fileActs } from "../../palette/acts";
 import { PALETTE_CHORD } from "../../palette/chord";
 import type { Scored } from "../../palette/match";
 import { flatRows, PER_KIND_ALL, searchPalette, withMoreRows, type PaletteGroup } from "../../palette/search";
 import { awakeTimeItem } from "../../palette/sources/awake";
 import { chatItems } from "../../palette/sources/chats";
+import { fileGroup, withFiles } from "../../palette/sources/files";
 import type { PeerClient } from "../../peer/usePeerState";
 import type { Machines } from "../../palette/sources/where";
 import { KIND_TITLES, nextScope, scopeDef, type PaletteItem, type PaletteScope } from "../../palette/types";
 import { usePaletteChats } from "../../palette/usePaletteChats";
+import { usePaletteFiles } from "../../palette/usePaletteFiles";
 import { usePalette } from "../../store/palette";
 import { Modal } from "../ui/Modal";
 import { PaletteEmpty } from "./PaletteEmpty";
@@ -60,9 +62,10 @@ export function CommandPalette({
   const setScope = usePalette((s) => s.setScope);
   const [query, setQuery] = useState(() => usePalette.getState().query);
   const [index, setIndex] = useState(0);
-  const { items, projects } = usePaletteItems(machines, peers);
+  const { items, projects, home } = usePaletteItems(machines, peers);
   const inChats = scope === "chats";
   const chats = usePaletteChats(projects, query, inChats);
+  const files = usePaletteFiles(home?.root ?? "", query, scope === "all");
 
   const pickScope = useCallback(
     (next: PaletteScope) => {
@@ -78,12 +81,13 @@ export function CommandPalette({
       return rows.length ? [{ kind: "chat" as const, title: KIND_TITLES.chat, rows }] : [];
     }
     const matched = searchPalette(withAwakeTime(items, query), query, scope);
-    const found = scope === "all" && query.trim() ? withMoreRows(matched, pickScope) : matched;
-    if (scope === "all" && query.trim().length >= CHAT_SEARCH_MIN) {
+    if (scope !== "all" || !query.trim()) return matched;
+    const found = withFiles(withMoreRows(matched, pickScope), home && fileGroup(files, home, query, fileActs));
+    if (query.trim().length >= CHAT_SEARCH_MIN) {
       found.push(chatSearchRow(query, () => pickScope("chats")));
     }
     return found;
-  }, [inChats, chats.hits, projects, query, items, scope, pickScope, machines]);
+  }, [inChats, chats.hits, projects, query, items, files, home, scope, pickScope, machines]);
   const rows = useMemo(() => flatRows(groups), [groups]);
   const at = Math.min(index, rows.length - 1);
   const current = at >= 0 ? rows[at] : undefined;

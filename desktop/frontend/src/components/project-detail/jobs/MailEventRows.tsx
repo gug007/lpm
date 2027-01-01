@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Row, TIME_INPUT_CLASS } from "./JobFormRows";
 import { MailAccountPicker } from "./MailAccountPicker";
 import { MailConnectModal } from "./MailConnectModal";
+import { MailMatches } from "./MailMatches";
 import type { JobComputer } from "./useJobComputer";
 import { useJobMailAccounts } from "./useJobMailAccounts";
+import { useMailMatches } from "./useMailMatches";
 import { useMailStatus } from "../../../store/mailStatus";
 import type { JobDraft } from "../../../jobsFormat";
 import type { MailAccount } from "../../settings/mailCommands";
@@ -28,6 +30,7 @@ export function MailEventRows({
   const accounts = useJobMailAccounts(computer);
   const refresh = useMailStatus((s) => s.refresh);
   const [connecting, setConnecting] = useState(false);
+  const matches = useMailMatches(slug, draft.eventSearch, draft.eventAccount, accounts);
 
   useEffect(() => {
     if (reachable) void refresh(slug);
@@ -70,6 +73,7 @@ export function MailEventRows({
           onChange={(e) => patch({ eventSearch: e.target.value })}
         />
       </Row>
+      {matches && <MailMatches matches={matches} />}
       <Row label="Account">
         {accounts === null ? (
           <input

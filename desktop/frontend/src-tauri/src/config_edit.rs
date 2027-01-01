@@ -14,8 +14,17 @@ use crate::config;
 use serde_json::{json, Value as Json};
 use serde_norway::{Mapping, Value as Yaml};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 mod rename;
+
+static EDITING: Mutex<()> = Mutex::new(());
+
+/// Held from reading a config file to writing it back: two phone edits can run
+/// at once, and the second would bring back what the first one changed.
+pub(crate) fn editing() -> MutexGuard<'static, ()> {
+    EDITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 // ---- layers -----------------------------------------------------------------
 
@@ -394,6 +403,62 @@ fn save_service_in(
     Ok(())
 }
 
+/// Puts a service in the `picked` profiles and takes it out of the others, each
+/// in the layer it's in force from.
+fn set_service_profiles_in(layers: &mut [Layer], service: &str, picked: &[String]) {
+    bring_profiles_up(layers, service, picked);
+    let mut seen = std::collections::HashSet::new();
+    for l in layers.iter_mut() {
+        let Some(profiles) = l.doc.get_mut("profiles").and_then(Yaml::as_mapping_mut) else {
+            continue;
+        };
+        for (name, services) in profiles.iter_mut() {
+            let Some(name) = name.as_str() else { continue };
+            if !seen.insert(name.to_string()) {
+                continue;
+            }
+            let Some(services) = services.as_sequence_mut() else {
+                continue;
+            };
+            let has = services.iter().any(|s| s.as_str() == Some(service));
+            if picked.iter().any(|p| p == name) == has {
+                continue;
+            }
+            if has {
+                services.retain(|s| s.as_str() != Some(service));
+            } else {
+                services.push(Yaml::from(service));
+            }
+            l.changed = true;
+        }
+    }
+}
+
+/// Copies each `picked` profile to the layer the service is in when that is above
+/// the profile's own: a shared file can't name a service only this computer has.
+fn bring_profiles_up(layers: &mut [Layer], service: &str, picked: &[String]) {
+    let Some(at) = find_owner(layers, "services", service) else {
+        return;
+    };
+    for name in picked {
+        let Some(from) = find_owner(layers, "profiles", name).filter(|from| *from > at) else {
+            continue;
+        };
+        if find_owner(&layers[from..], "services", service).is_some() {
+            continue;
+        }
+        let list = layers[from].doc["profiles"][name.as_str()].clone();
+        let Some(named) = list.as_sequence() else {
+            continue;
+        };
+        if named.iter().any(|s| s.as_str() == Some(service)) {
+            continue;
+        }
+        ensure_section(&mut layers[at].doc, "profiles").insert(Yaml::from(name.as_str()), list);
+        layers[at].changed = true;
+    }
+}
+
 fn delete_service_in(layers: &mut [Layer], key: &str) -> Result<(), String> {
     let mut removed = false;
     for l in layers.iter_mut() {
@@ -447,13 +512,19 @@ pub fn save_service(
     key: &str,
     payload: &Json,
     previous_key: Option<&str>,
+    profiles: Option<&[String]>,
 ) -> Result<(), String> {
+    let _editing = editing();
     let mut layers = config_layers(project, SERVICE_KINDS)?;
     save_service_in(&mut layers, key, payload, previous_key)?;
+    if let Some(picked) = profiles {
+        set_service_profiles_in(&mut layers, key.trim(), picked);
+    }
     flush_layers(&layers)
 }
 
 pub fn delete_service(project: &str, key: &str) -> Result<(), String> {
+    let _editing = editing();
     let mut layers = config_layers(project, SERVICE_KINDS)?;
     delete_service_in(&mut layers, key)?;
     flush_layers(&layers)
@@ -519,12 +590,14 @@ pub fn save_profile(
     services: &[String],
     previous_name: Option<&str>,
 ) -> Result<(), String> {
+    let _editing = editing();
     let mut layers = config_layers(project, SERVICE_KINDS)?;
     save_profile_in(&mut layers, name, services, previous_name)?;
     flush_layers(&layers)
 }
 
 pub fn delete_profile(project: &str, name: &str) -> Result<(), String> {
+    let _editing = editing();
     let mut layers = config_layers(project, SERVICE_KINDS)?;
     delete_profile_in(&mut layers, name)?;
     flush_layers(&layers)
@@ -732,6 +805,7 @@ pub fn save_action(
     section_hint: Option<&str>,
 ) -> Result<(), String> {
     let shown = previous_key.filter(|p| !p.trim().is_empty()).unwrap_or(key);
+    let _editing = editing();
     let mut layers = action_layers(project, shown)?;
     save_action_in(&mut layers, key, payload, previous_key, section_hint)?;
     let in_repo = layers
@@ -745,6 +819,7 @@ pub fn save_action(
 }
 
 pub fn delete_action(project: &str, key: &str) -> Result<(), String> {
+    let _editing = editing();
     let mut layers = action_layers(project, key)?;
     delete_action_in(&mut layers, key)?;
     flush_layers(&layers)
@@ -950,5 +1025,52 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains(':'));
+    }
+
+    #[test]
+    fn a_service_goes_in_the_picked_profiles_and_out_of_the_others() {
+        let mut layers = [
+            layer(LayerKind::Project, "profiles:\n  default: [web]\n"),
+            layer(
+                LayerKind::Repo,
+                "profiles:\n  default: [api]\n  full: [web, mailer]\n  front: [web]\n",
+            ),
+        ];
+        set_service_profiles_in(&mut layers, "mailer", &["default".into(), "front".into()]);
+        let list = |l: &Layer, name: &str| {
+            let all = l.doc["profiles"][name].as_sequence().unwrap();
+            all.iter()
+                .map(|s| s.as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(list(&layers[0], "default"), ["web", "mailer"]);
+        assert_eq!(
+            list(&layers[1], "default"),
+            ["api"],
+            "the one in force is above"
+        );
+        assert_eq!(list(&layers[1], "full"), ["web"]);
+        assert_eq!(list(&layers[1], "front"), ["web", "mailer"]);
+        assert!(layers.iter().all(|l| l.changed));
+    }
+
+    #[test]
+    fn a_service_only_i_have_goes_in_my_copy_of_a_shared_profile() {
+        let repo =
+            "services:\n  web: a\n  api: b\nprofiles:\n  default: [web]\n  full: [web, api]\n";
+        let mut layers = [
+            layer(LayerKind::Project, "services:\n  mine: c\n  web: d\n"),
+            layer(LayerKind::Repo, repo),
+        ];
+        set_service_profiles_in(&mut layers, "mine", &["full".into()]);
+        assert!(!layers[1].changed, "teammates have no such service");
+        let mine = serde_norway::to_string(&layers[0].doc["profiles"]).unwrap();
+        assert_eq!(mine, "full:\n- web\n- api\n- mine\n");
+
+        set_service_profiles_in(&mut layers, "web", &["default".into(), "full".into()]);
+        assert!(!layers[1].changed, "it was in both already");
+        set_service_profiles_in(&mut layers, "api", &["default".into(), "full".into()]);
+        assert!(layers[1].changed, "the shared file has this one");
+        assert!(layers[0].doc["profiles"].get("default").is_none());
     }
 }

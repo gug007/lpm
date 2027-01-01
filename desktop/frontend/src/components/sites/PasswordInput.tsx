@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Eye, EyeOff } from "lucide-react";
 import { isImeComposing } from "../../imeComposing";
 import { FIELD_CLASS } from "../ui/fields";
+import { ShowSecretButton } from "../ui/ShowSecretButton";
 
 // A password being typed, with a button to check it.
 export function PasswordInput({
@@ -50,16 +50,7 @@ export function PasswordInput({
         disabled={disabled}
       />
       {extra}
-      <button
-        type="button"
-        aria-label={shown ? "Hide password" : "Show password"}
-        aria-pressed={shown}
-        disabled={disabled}
-        onClick={() => setShown(!shown)}
-        className="absolute inset-y-0 right-0 flex w-8 items-center justify-center rounded-r-md text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-40"
-      >
-        {shown ? <EyeOff size={13} /> : <Eye size={13} />}
-      </button>
+      <ShowSecretButton name="password" shown={shown} disabled={disabled} onToggle={() => setShown(!shown)} />
     </span>
   );
 }

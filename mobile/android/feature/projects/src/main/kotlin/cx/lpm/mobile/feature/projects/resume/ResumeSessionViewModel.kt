@@ -7,7 +7,9 @@ import cx.lpm.mobile.core.data.agents.AgentSessionList
 import cx.lpm.mobile.core.data.agents.ChatSearchList
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.model.AgentSession
+import cx.lpm.mobile.core.model.PastAnswer
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.trimmingWhitespace
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ResumeSessionUiState(
@@ -40,7 +43,11 @@ data class ResumeSessionUiState(
     /** What the project's conversations say of the words searched for. */
     val found: ChatSearchList? = null,
     /** What [found] adds to the rows above, under the same filter. */
-    val foundRows: List<FoundRow> = emptyList()
+    val foundRows: List<FoundRow> = emptyList(),
+    /** Holding a row shows how its session ended. */
+    val canPeek: Boolean = false,
+    /** How the sessions held so far ended, by [AgentSession.key]. */
+    val pastAnswers: Map<String, PastAnswer> = emptyMap()
 ) {
     val search: String get() = query.trimmingWhitespace()
 
@@ -68,6 +75,7 @@ class ResumeSessionViewModel @AssistedInject constructor(
 ) : ViewModel() {
     private val filter = MutableStateFlow<String?>(null)
     private val query = MutableStateFlow("")
+    private val pastAnswers = MutableStateFlow<Map<String, PastAnswer>>(emptyMap())
     private var searching: Job? = null
     private val store: AgentLaunchStore? get() = sessions[sessionKey]?.store()
 
@@ -76,7 +84,12 @@ class ResumeSessionViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ResumeSessionUiState())
 
     private fun resumeState(s: MacSession) =
-        combine(s.store<AgentLaunchStore>().state, filter, query) { launch, filter, query ->
+        combine(s.store<AgentLaunchStore>().state, filter, query, pastAnswers) {
+                launch,
+                filter,
+                query,
+                past
+            ->
             val list = launch.sessions[project] ?: AgentSessionList()
             val rows = filter?.let { p -> list.rows.filter { it.provider == p } } ?: list.rows
             val search = query.trimmingWhitespace()
@@ -93,7 +106,9 @@ class ResumeSessionViewModel @AssistedInject constructor(
                 list = list,
                 groups = agentSessionGroups(rows, clock.instant(), clock.zone),
                 found = found,
-                foundRows = foundRows(foundChats, clock.instant(), clock.zone)
+                foundRows = foundRows(foundChats, clock.instant(), clock.zone),
+                canPeek = s.store<AgentLaunchStore>().canReadPastAnswers,
+                pastAnswers = past
             )
         }
 
@@ -127,6 +142,24 @@ class ResumeSessionViewModel @AssistedInject constructor(
         store.openTab(session, project)?.let { return it }
         store.resumeSession(session, project, onSpawn)
         return null
+    }
+
+    /** Ask how [session] ended. What was read before stays up until the new answer is in. */
+    fun peek(session: AgentSession) {
+        val tabs = sessions[sessionKey]?.store<AgentTabsStore>() ?: return
+        viewModelScope.launch {
+            val answer = tabs.pastAnswer(session, project)
+            pastAnswers.update { known ->
+                val told = answer is PastAnswer.Said || answer is PastAnswer.None
+                if (told ||
+                    known[session.key] !is PastAnswer.Said
+                ) {
+                    known + (session.key to answer)
+                } else {
+                    known
+                }
+            }
+        }
     }
 
     // The first load goes straight out; typing settles before it asks again.

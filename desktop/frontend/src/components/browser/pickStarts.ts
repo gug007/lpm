@@ -1,5 +1,6 @@
 import { fixTabs, preferredFixOption, saveFixPick, startOption, unattendedTabs } from "../../ciFix";
 import { launchpadTabs, type LaunchpadOption } from "../../launchpadAgentActions";
+import { collectPersistedTabs, getProjectTerminals } from "../../terminals";
 import { useTerminalTargets, type TerminalTargetInfo } from "../../store/terminalTargets";
 
 const OPEN_WAIT_MS = 30_000;
@@ -14,13 +15,18 @@ export function pickStarts(projectName: string, installed: Record<string, boolea
   return first ? [first, ...options.filter((o) => o !== first)] : options;
 }
 
+/** The tabs a project not opened yet brings back with it. */
+const savedKeys = (projectName: string) =>
+  new Set(collectPersistedTabs(getProjectTerminals(projectName).panes).map((t) => t.historyKey));
+
 const tabsOf = (projectName: string) => useTerminalTargets.getState().byProject[projectName] ?? [];
 
 /** Opens `option`'s agent in a new tab, on screen, and answers with that tab.
  *  Null when none has opened, which says why by itself. */
 export function openAgentTab(projectName: string, option: LaunchpadOption): Promise<TerminalTargetInfo | null> {
   const before = new Set(tabsOf(projectName).map((t) => t.id));
-  const opened = () => tabsOf(projectName).find((t) => !before.has(t.id)) ?? null;
+  const saved = savedKeys(projectName);
+  const opened = () => tabsOf(projectName).find((t) => !before.has(t.id) && !saved.has(t.historyKey)) ?? null;
   saveFixPick(option);
   return new Promise((resolve) => {
     const settle = (tab: TerminalTargetInfo | null) => {
