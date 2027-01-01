@@ -111,11 +111,24 @@ it("offers a voice in the player's place, only while there's none to read with",
   const at = <ComposerReadAloudBar docked terminalId="t1" projectName="app" />;
   show(at);
   expect(host.textContent).toBe("");
-  const pending = { spoken: { text: TEXT, parts: [0] }, source: null, origin: null };
+  const pending = { spoken: { text: TEXT, parts: [0] }, source: null, origin: null, from: 0 };
   act(() => useVoiceOffer.setState({ pending }));
   expect(host.textContent).toBe("offer");
   act(() => stores.tts.setState({ status: "loading" }));
   expect(bar()).not.toBeNull();
+  act(() => useVoiceOffer.setState({ pending: null }));
+});
+
+it("leaves a file's reading and its offer to the file viewer", () => {
+  stores.tts.setState({ source: "file:/app/plan.md" });
+  show(<ComposerReadAloudBar docked terminalId="t1" projectName="app" />);
+  expect(host.textContent).toBe("");
+  const pending = { spoken: { text: TEXT, parts: [0] }, source: "file:/app/plan.md", origin: null, from: 0 };
+  act(() => {
+    stores.tts.setState({ status: "idle", source: null });
+    useVoiceOffer.setState({ pending });
+  });
+  expect(host.textContent).toBe("");
   act(() => useVoiceOffer.setState({ pending: null }));
 });
 

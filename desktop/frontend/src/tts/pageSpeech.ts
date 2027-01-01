@@ -10,14 +10,19 @@ import { lastAtOrBefore, SPEAKABLE, STOP } from "./timedWords";
 // list item, heading, table cell, a line of plain text) is a line of its own,
 // which both engines take as a pause.
 
+/** A place on the page. Not a live Range, which the browser keeps up with every
+ *  change to the document: a long file has thousands of words. */
+type Place = [Text, number];
+
 export interface PageWord {
   /** Where the word is in the spoken text. */
   start: number;
   end: number;
   /** The word on the page, without the punctuation around it. */
-  range: Range;
+  from: Place;
+  to: Place;
   /** Where the word ends on the page with its punctuation, which a sentence's mark takes in. */
-  tokenEnd: [Text, number];
+  tokenEnd: Place;
   sentence: number;
 }
 
@@ -79,7 +84,6 @@ export function pageSpeech(root: HTMLElement): PageSpeech {
         pauseAfterLast(speech, m[0], newBlock);
         continue;
       }
-      const range = wordRange(m[0], m.index, nodes, offsets);
       const last = m.index + m[0].length - 1;
       const prev = speech.words[speech.words.length - 1];
       if (!prev || newBlock || STOP.test(speech.text.slice(prev.start, prev.end))) {
@@ -95,7 +99,7 @@ export function pageSpeech(root: HTMLElement): PageSpeech {
       speech.words.push({
         start: speech.text.length,
         end: speech.text.length + spoken.length,
-        range,
+        ...wordPlace(m[0], m.index, nodes, offsets),
         tokenEnd: [nodes[last], offsets[last] + 1],
         sentence: speech.sentences.length - 1,
       });
@@ -136,12 +140,19 @@ export function pageSpeech(root: HTMLElement): PageSpeech {
   return speech;
 }
 
+function rangeBetween(from: Place, to: Place): Range {
+  const range = document.createRange();
+  range.setStart(...from);
+  range.setEnd(...to);
+  return range;
+}
+
+export const wordRange = (word: PageWord): Range => rangeBetween(word.from, word.to);
+
 /** The sentence `word` is in, as one range on the page. */
 export function sentenceRange(speech: PageSpeech, word: PageWord): Range {
   const { first, last } = speech.sentences[word.sentence];
-  const range = speech.words[first].range.cloneRange();
-  range.setEnd(...speech.words[last].tokenEnd);
-  return range;
+  return rangeBetween(speech.words[first].from, speech.words[last].tokenEnd);
 }
 
 /** The word that starts at or before `at` in the spoken text. */
@@ -151,7 +162,15 @@ export const wordAtChar = (words: PageWord[], at: number) => lastAtOrBefore(word
 export function wordAtPoint(speech: PageSpeech, x: number, y: number): PageWord | null {
   const caret = document.caretRangeFromPoint?.(x, y);
   if (!caret) return null;
-  return speech.words.find((w) => w.range.isPointInRange(caret.startContainer, caret.startOffset)) ?? null;
+  const point = document.createRange();
+  point.setStart(caret.startContainer, caret.startOffset);
+  point.collapse(true);
+  return speech.words.find((w) => point.comparePoint(...w.from) <= 0 && point.comparePoint(...w.to) >= 0) ?? null;
+}
+
+/** The first word that starts in or after `place`. */
+export function wordFrom(speech: PageSpeech, place: Range): PageWord | null {
+  return speech.words.find((w) => place.comparePoint(...w.from) >= 0) ?? null;
 }
 
 // How a word is said: links are skipped, decoration dropped, and a file path
@@ -174,13 +193,10 @@ function pauseAfterLast(speech: PageSpeech, raw: string, newBlock: boolean) {
 }
 
 // The word's letters and digits on the page, leaving the punctuation around it unmarked.
-function wordRange(raw: string, index: number, nodes: Text[], offsets: number[]): Range {
+function wordPlace(raw: string, index: number, nodes: Text[], offsets: number[]): { from: Place; to: Place } {
   let a = 0;
   let b = raw.length - 1;
   while (a < b && !SPEAKABLE.test(raw[a])) a++;
   while (b > a && !SPEAKABLE.test(raw[b])) b--;
-  const range = document.createRange();
-  range.setStart(nodes[index + a], offsets[index + a]);
-  range.setEnd(nodes[index + b], offsets[index + b] + 1);
-  return range;
+  return { from: [nodes[index + a], offsets[index + a]], to: [nodes[index + b], offsets[index + b] + 1] };
 }

@@ -97,6 +97,7 @@ export function TTSSpeedMenu({ className = "" }: { className?: string }) {
         createPortal(
           <div
             ref={menuRef}
+            data-context-menu=""
             data-flipped={pos.flipped}
             style={{ top: pos.top, bottom: pos.bottom, left: pos.left, width: MENU_WIDTH }}
             className="speed-menu-in fixed z-[80] rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-2 shadow-2xl"

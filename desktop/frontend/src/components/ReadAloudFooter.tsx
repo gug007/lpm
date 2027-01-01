@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, X } from "lucide-react";
 import { useTTSStore } from "../store/tts";
-import { readingClock } from "./TTSSeekTrack";
 import { ReadAloudPopover } from "./ReadAloudPopover";
 import { ReadingBars } from "./ReadingBars";
+import { ReadingClock } from "./ReadingClock";
 import { TTSSpeedMenu } from "./TTSSpeedMenu";
 import { Tooltip } from "./ui/Tooltip";
 
@@ -17,7 +17,6 @@ export function ReadAloudFooter({ projectName, rowHeight }: { projectName: strin
   const status = useTTSStore((s) => s.status);
   const label = useTTSStore((s) => s.origin?.label ?? null);
   const progress = useTTSStore((s) => s.progress);
-  const duration = useTTSStore((s) => s.duration);
   const togglePause = useTTSStore((s) => s.togglePause);
   const stop = useTTSStore((s) => s.stopReading);
   const chip = useRef<HTMLDivElement>(null);
@@ -27,7 +26,6 @@ export function ReadAloudFooter({ projectName, rowHeight }: { projectName: strin
   const playing = status === "playing";
   const toggleLabel = loading ? "Preparing voice" : playing ? "Pause" : "Play";
   const pct = Math.min(100, Math.max(0, progress));
-  const elapsed = (pct / 100) * duration;
 
   return (
     <div className="flex min-w-0 flex-1 items-center" style={rowHeight ? { height: rowHeight } : undefined}>
@@ -67,11 +65,7 @@ export function ReadAloudFooter({ projectName, rowHeight }: { projectName: strin
             className={playing ? "text-[var(--accent-blue)]" : "text-[var(--composer-fg-muted)]"}
           />
           <span className="truncate">{loading ? "Preparing voice…" : (label ?? "Reading aloud")}</span>
-          {duration > 0 && (
-            <span className="shrink-0 tabular-nums text-[var(--composer-fg-muted)]">
-              {readingClock(elapsed)} / {readingClock(duration)}
-            </span>
-          )}
+          <ReadingClock className="text-[var(--composer-fg-muted)]" />
         </button>
         <TTSSpeedMenu className="shrink-0 rounded px-1 py-0.5 text-[11px] font-medium tabular-nums text-[var(--composer-fg-muted)] transition-colors hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] data-[open=true]:bg-[var(--composer-hover-bg)] data-[open=true]:text-[var(--composer-fg)]" />
         <Tooltip content="Stop reading">

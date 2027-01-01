@@ -7,10 +7,13 @@ export interface TTSPlayer {
   pause(): void;
   resume(): void;
   stop(): void;
-  /** Seconds from the start of the first clip, within what has been decoded. */
-  seekTo(seconds: number): void;
+  /** Seconds from the start of the first clip, within what has been decoded.
+   *  False when that audio is gone: what was heard long ago is let go of. */
+  seekTo(seconds: number): boolean;
   /** Goes on from the same place through a new output, for when the output device changed. */
   reroute(): void;
+  /** Settles once the voice is getting near the end of what was handed over, or is stopped. */
+  room(): Promise<void>;
   /** The clip being heard and how far into it, allowing for the output's delay; null when nothing is being read. */
   position(): { clip: number; time: number } | null;
   /** Each clip once decoded, by its index in the reading. */
@@ -22,6 +25,15 @@ export interface TTSPlayer {
 
 // How long an output gets to start before the reading gives up on it.
 const START_MS = 5000;
+
+// An engine is asked for more once less than this is left to hear, so a long text
+// stopped early hasn't all been synthesized (and, with a cloud voice, paid for).
+// A new Kokoro takes a few seconds to load before it speaks, well within it.
+const AHEAD_SECONDS = 90;
+
+// Audio heard longer ago than this is let go of: an hour of it takes hundreds of
+// megabytes. Going back further has the engine read it again.
+const KEEP_SECONDS = 300;
 
 // Plays a reading's clips back to back as they arrive. A clip is decoded as soon
 // as it's handed over, so its length is known before it plays; when the voice
@@ -38,7 +50,8 @@ const START_MS = 5000;
 // `outputDelay` says how many seconds the output device takes to sound what's
 // played. It's asked for each output: headphones may have gone on since the last.
 export function createTTSPlayer(outputDelay: () => Promise<number> = async () => 0): TTSPlayer {
-  const clips: AudioBuffer[] = [];
+  // Its audio is null once let go of; its length stays, for the places of the ones after it.
+  const clips: { audio: AudioBuffer | null; seconds: number }[] = [];
   let ctx: AudioContext | null = null;
   let decoding: Promise<void> = Promise.resolve();
   let pending = 0;
@@ -50,6 +63,7 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
   // Bumped whenever playback jumps or halts: an earlier loop stops there.
   let run = 0;
   let wake: (() => void) | null = null;
+  let roomFor: (() => void) | null = null;
   let source: AudioBufferSourceNode | null = null;
   let clip = 0;
   let offset = 0;
@@ -63,6 +77,16 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
     const w = wake;
     wake = null;
     w?.();
+  }
+
+  function ahead(): number {
+    return clips.slice(clip).reduce((left, { seconds }) => left + seconds, -heard());
+  }
+
+  function makeRoom() {
+    if (!roomFor || ahead() >= AHEAD_SECONDS) return;
+    roomFor();
+    roomFor = null;
   }
 
   function output(): AudioContext {
@@ -97,8 +121,7 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
 
   function heard(): number {
     if (!source || !ctx) return offset;
-    const length = clips[clip]?.duration ?? 0;
-    return Math.min(length, offset + ctx.currentTime - startedAt);
+    return Math.min(clips[clip]?.seconds ?? 0, offset + ctx.currentTime - startedAt);
   }
 
   // WebKit leaves resume() unsettled for as long as it holds a context
@@ -117,8 +140,18 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
     });
   }
 
+  function forgetOld(playing: number) {
+    let since = 0;
+    for (let i = playing - 1; i >= 0 && clips[i].audio; i--) {
+      since += clips[i].seconds;
+      if (since > KEEP_SECONDS) clips[i].audio = null;
+    }
+  }
+
   function playClip(out: AudioContext, index: number, from: number): Promise<void> {
-    const buffer = clips[index];
+    const buffer = clips[index].audio;
+    // WebKit never says that one started less than a frame from its end has ended.
+    if (!buffer || buffer.duration - from < 1 / out.sampleRate) return Promise.resolve();
     return new Promise((resolve) => {
       const node = out.createBufferSource();
       node.buffer = buffer;
@@ -152,6 +185,7 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
     clip = 0;
     offset = 0;
     nudge();
+    makeRoom();
   }
 
   async function playFrom(index: number, from: number) {
@@ -181,6 +215,8 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
         await new Promise<void>((r) => (wake = r));
       }
       if (!live()) return;
+      forgetOld(at);
+      makeRoom();
       await playClip(out, at, start);
     }
   }
@@ -209,7 +245,7 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
         }
         if (mine !== reading) return;
         pending--;
-        clips.push(audio);
+        clips.push({ audio, seconds: audio.duration });
         decodedCb?.(clips.length - 1, audio);
         nudge();
       });
@@ -240,15 +276,17 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
     stop,
 
     seekTo(seconds) {
-      if (!active || clips.length === 0) return;
+      if (!active || clips.length === 0) return false;
       let rest = Math.max(0, seconds);
       let index = 0;
-      while (index < clips.length - 1 && rest >= clips[index].duration) {
-        rest -= clips[index].duration;
+      while (index < clips.length - 1 && rest >= clips[index].seconds) {
+        rest -= clips[index].seconds;
         index++;
       }
+      if (!clips[index].audio) return false;
       paused = false;
-      void playFrom(index, Math.min(rest, clips[index].duration));
+      void playFrom(index, Math.min(rest, clips[index].seconds));
+      return true;
     },
 
     reroute() {
@@ -259,6 +297,10 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
       void playFrom(clip, offset);
     },
 
+    room() {
+      return ahead() < AHEAD_SECONDS ? Promise.resolve() : new Promise((go) => (roomFor = go));
+    },
+
     // Behind what's being played by the output's delay: at the start of a clip
     // the end of the one before it is still being heard.
     position() {
@@ -267,7 +309,7 @@ export function createTTSPlayer(outputDelay: () => Promise<number> = async () =>
       let time = heard() - (paused || !source ? 0 : delay + (ctx?.outputLatency || 0));
       while (time < 0 && at > 0) {
         at--;
-        time += clips[at].duration;
+        time += clips[at].seconds;
       }
       return { clip: at, time: Math.max(0, time) };
     },

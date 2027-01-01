@@ -44,7 +44,7 @@ export function TtsPane() {
       <SettingsRow
         {...rowProps("tts.enable", {
           description: enabled
-            ? `${isMac ? "Cmd+Shift+L" : chordLabel({ key: "l", meta: true, shift: true })} to read what you select, or a chat's last reply`
+            ? `${isMac ? "Cmd+Shift+L" : chordLabel({ key: "l", meta: true, shift: true })} to read what you select, a chat's last reply or an open Markdown file`
             : "Read terminal text and answers aloud",
         })}
       >

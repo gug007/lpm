@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 
-type Reading = { status: string; source: string | null; at: number | null; readFrom?: (char: number) => void };
+type Reading = { status: string; text: string; source: string | null; at: number | null; readFrom?: (char: number) => void };
 
 const calls = vi.hoisted(() => ({
   read: vi.fn(),
@@ -20,7 +20,7 @@ const stores = vi.hoisted(() => ({
 }));
 
 vi.mock("../../store/tts", () => {
-  stores.tts = create<Reading>(() => ({ status: "idle", source: null, at: null, readFrom: calls.readFrom }));
+  stores.tts = create<Reading>(() => ({ status: "idle", text: "Hello there, world. Goodbye now.", source: null, at: null, readFrom: calls.readFrom }));
   const useTTSStore = (select: (s: object) => unknown) =>
     stores.tts((s) => select({ ...s, read: calls.read, stopReading: calls.stop }));
   return { useTTSStore: Object.assign(useTTSStore, { getState: stores.tts.getState, subscribe: stores.tts.subscribe }) };

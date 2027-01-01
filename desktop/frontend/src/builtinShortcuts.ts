@@ -103,7 +103,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
     title: "Read aloud",
     tts: true,
     shortcuts: [
-      { id: "read", label: "Read the selection", description: "In a chat with nothing selected, its last reply", keys: cmd("l", { shift: true }) },
+      { id: "read", label: "Read the selection", description: "In a chat with nothing selected, its last reply; in an open Markdown file, the file from there on", keys: cmd("l", { shift: true }) },
       { id: "pause", label: "Pause or resume", description: "While reading", keys: cmd("p", { shift: true }) },
       { id: "stop", label: "Stop reading", description: "While reading", keys: cmd("s", { shift: true }) },
     ],

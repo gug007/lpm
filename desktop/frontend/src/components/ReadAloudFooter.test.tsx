@@ -151,3 +151,10 @@ it("stays away while a composer shows the reading, and while nothing is read", (
   act(() => stores.tts.setState({ status: "idle" }));
   expect(player()).toBeNull();
 });
+
+it("isn't there for a file, which is read in its viewer", () => {
+  show(<Footer />);
+  expect(player()).not.toBeNull();
+  act(() => stores.tts.setState({ source: "file:/app/plan.md" }));
+  expect(player()).toBeNull();
+});

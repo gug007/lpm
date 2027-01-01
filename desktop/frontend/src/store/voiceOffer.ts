@@ -8,6 +8,8 @@ export interface PendingReading {
   spoken: SpokenText;
   source: string | null;
   origin: ReadingOrigin | null;
+  /** Where in its text it was to start. */
+  from: number;
 }
 
 interface VoiceOfferState {

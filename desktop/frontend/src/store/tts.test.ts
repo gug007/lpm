@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const player = vi.hoisted(() => ({
   onDecoded: vi.fn(),
+  room: async () => {},
   onEnd: vi.fn(),
   onError: vi.fn(),
   start: vi.fn(),
   stop: vi.fn(),
   pause: vi.fn(),
   resume: vi.fn(),
-  seekTo: vi.fn(),
+  seekTo: vi.fn(() => true),
   enqueue: vi.fn(),
   finish: vi.fn(),
   position: () => null,
@@ -100,12 +101,53 @@ describe("next paragraph", () => {
   });
 });
 
+describe("from a place in the text", () => {
+  it("starts on that word, and knows where it is from the start", async () => {
+    await tts().read(SPOKEN, "file:/app/plan.md", null, 12);
+    expect(start.mock.lastCall![0]).toBe("Second part.\nThird.");
+    expect(tts()).toMatchObject({ source: "file:/app/plan.md", at: 12, text: SPOKEN.text });
+  });
+
+  it("is where it starts once a voice is installed", async () => {
+    start.mockRejectedValueOnce("Kokoro isn't installed. Install it in Settings → Text to Speech.");
+    await tts().read(SPOKEN, "file:/app/plan.md", null, 12);
+    expect(useVoiceOffer.getState().pending?.from).toBe(12);
+  });
+});
+
+describe("a long text", () => {
+  const LONG = `${"word ".repeat(1500).trim()}.\n${"more ".repeat(1500).trim()}.`;
+  const done = () => events.get("tts-done")!(start.mock.lastCall![1]);
+
+  it("is read a stretch at a time, and ends after the last", async () => {
+    start.mockClear();
+    player.finish.mockClear();
+    await tts().read({ text: LONG, parts: [0] }, null);
+    expect(start).toHaveBeenCalledOnce();
+    done();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+    expect(start.mock.calls.map(([text]) => text).join("\n")).toBe(LONG);
+    expect(player.finish).not.toHaveBeenCalled();
+    done();
+    await vi.waitFor(() => expect(player.finish).toHaveBeenCalledOnce());
+  });
+
+  it("isn't read on once stopped", async () => {
+    await tts().read({ text: LONG, parts: [0] }, null);
+    done();
+    tts().stopReading();
+    start.mockClear();
+    await new Promise((go) => setTimeout(go, 0));
+    expect(start).not.toHaveBeenCalled();
+  });
+});
+
 describe("without a voice installed", () => {
   it("keeps the reading for one, and shows no error", async () => {
     const origin = { projectName: "app", terminalId: "t1", label: "Queue" };
     start.mockRejectedValueOnce("Kokoro isn't installed. Install it in Settings → Text to Speech.");
     await tts().read(SPOKEN, "the answer", origin);
-    expect(useVoiceOffer.getState().pending).toEqual({ spoken: SPOKEN, source: "the answer", origin });
+    expect(useVoiceOffer.getState().pending).toEqual({ spoken: SPOKEN, source: "the answer", origin, from: 0 });
     expect(tts().status).toBe("idle");
     expect(toast.error).not.toHaveBeenCalled();
     await tts().read(SPOKEN, null);

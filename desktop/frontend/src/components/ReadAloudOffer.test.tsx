@@ -31,6 +31,7 @@ const PENDING = {
   spoken: { text: "The queue retries twice.", parts: [0] },
   source: "the answer",
   origin: { projectName: "app", terminalId: "t1", label: "Queue" },
+  from: 4,
 };
 let host: HTMLDivElement;
 let root: Root;
@@ -62,7 +63,7 @@ it("installs the voice with its progress, then reads that same reply", async () 
   expect(host.textContent).toContain("Setting it up…");
   expect(calls.read).not.toHaveBeenCalled();
   await act(async () => done());
-  expect(calls.read).toHaveBeenCalledExactlyOnceWith(PENDING.spoken, PENDING.source, PENDING.origin);
+  expect(calls.read).toHaveBeenCalledExactlyOnceWith(PENDING.spoken, PENDING.source, PENDING.origin, PENDING.from);
   expect(useVoiceOffer.getState().pending).toBeNull();
 });
 

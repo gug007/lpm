@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { pageSpeech, sentenceRange, wordAtChar } from "./pageSpeech";
+import { pageSpeech, sentenceRange, wordAtChar, wordRange } from "./pageSpeech";
 
 const page = (html: string) => {
   const root = document.createElement("div");
@@ -17,7 +17,7 @@ describe("pageSpeech", () => {
 
   it("marks each word where it shows, without the punctuation around it", () => {
     const speech = page("<p>Hello, <em>wor</em>ld! (yes)</p>");
-    expect(speech.words.map((w) => w.range.toString())).toEqual(["Hello", "world", "yes"]);
+    expect(speech.words.map((w) => wordRange(w).toString())).toEqual(["Hello", "world", "yes"]);
     expect(speech.words.map((w) => speech.text.slice(w.start, w.end))).toEqual(["Hello,", "world!", "(yes)"]);
   });
 
@@ -32,7 +32,7 @@ describe("pageSpeech", () => {
   it("reads a block of plain text marked to speak, each line on its own", () => {
     const speech = page("<pre data-speech><code>Say hi.\nThen  wave\n\nbye</code></pre><pre>npm test</pre>");
     expect(speech.text).toBe("Say hi.\nThen wave\nbye");
-    expect(speech.words.map((w) => w.range.toString())).toEqual(["Say", "hi", "Then", "wave", "bye"]);
+    expect(speech.words.map((w) => wordRange(w).toString())).toEqual(["Say", "hi", "Then", "wave", "bye"]);
     expect(sentenceRange(speech, speech.words[3]).toString()).toBe("Then  wave");
   });
 
@@ -44,7 +44,7 @@ describe("pageSpeech", () => {
   it("reads a range written with a tilde as one, marked where it shows", () => {
     const speech = page("<p>It takes 5~10 min.</p>");
     expect(speech.text).toBe("It takes 5–10 min.");
-    expect(speech.words[2].range.toString()).toBe("5~10");
+    expect(wordRange(speech.words[2]).toString()).toBe("5~10");
   });
 
   it("pauses where a dash stood between words", () => {
@@ -72,10 +72,10 @@ describe("pageSpeech", () => {
 describe("wordAtChar", () => {
   it("is the word that starts at or before the offset", () => {
     const speech = page("<p>alpha beta gamma</p>");
-    expect(wordAtChar(speech.words, 0)!.range.toString()).toBe("alpha");
-    expect(wordAtChar(speech.words, 6)!.range.toString()).toBe("beta");
-    expect(wordAtChar(speech.words, 8)!.range.toString()).toBe("beta");
-    expect(wordAtChar(speech.words, 99)!.range.toString()).toBe("gamma");
+    expect(wordRange(wordAtChar(speech.words, 0)!).toString()).toBe("alpha");
+    expect(wordRange(wordAtChar(speech.words, 6)!).toString()).toBe("beta");
+    expect(wordRange(wordAtChar(speech.words, 8)!).toString()).toBe("beta");
+    expect(wordRange(wordAtChar(speech.words, 99)!).toString()).toBe("gamma");
     expect(wordAtChar([], 3)).toBeNull();
   });
 });

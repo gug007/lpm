@@ -3,10 +3,13 @@ import { nextPart } from "../tts/speechParts";
 
 export const BACK_SECONDS = 5;
 
+/** How far into the reading the voice is, in whole seconds. */
+export const useElapsedSeconds = (): number =>
+  useTTSStore((s) => Math.round((Math.min(100, Math.max(0, s.progress)) / 100) * s.duration));
+
 /** What a player of the reading aloud shows and what its buttons do. */
 export function useReadAloudControls() {
   const status = useTTSStore((s) => s.status);
-  const progress = useTTSStore((s) => s.progress);
   const duration = useTTSStore((s) => s.duration);
   const togglePause = useTTSStore((s) => s.togglePause);
   const seekBack = useTTSStore((s) => s.seekBack);
@@ -16,11 +19,9 @@ export function useReadAloudControls() {
   const loading = status === "loading";
   const playing = status === "playing";
   return {
-    status,
     loading,
     playing,
     duration,
-    elapsed: (Math.min(100, Math.max(0, progress)) / 100) * duration,
     toggleLabel: loading ? "Preparing voice" : playing ? "Pause" : "Play",
     togglePause,
     seekBack: () => seekBack(BACK_SECONDS),

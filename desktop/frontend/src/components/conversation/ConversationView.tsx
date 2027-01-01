@@ -29,13 +29,13 @@ import { closeChatAudio } from "../../store/chatAudio";
 import { setConversationAsked } from "../../store/conversationAsked";
 import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
+import { BackToReading } from "../BackToReading";
 import { AgentConversationView } from "./AgentConversationView";
 import { ConversationAskDock } from "./ConversationAskDock";
 import { ConversationAwaiting } from "./ConversationAwaiting";
 import { ConversationEarlier } from "./ConversationEarlier";
 import { ConversationFindBar } from "./ConversationFindBar";
 import { ConversationFindMarks } from "./ConversationFindMarks";
-import { ConversationBackToReading } from "./ConversationBackToReading";
 import { ConversationCommentsPill } from "./ConversationCommentsPill";
 import { ConversationJumpButton } from "./ConversationJumpButton";
 import { ConversationLoading } from "./ConversationLoading";
@@ -425,7 +425,7 @@ export function ConversationView({
             <>
               {find.open && <ConversationFindMarks find={find} scroller={scroller} />}
               <ConversationSelectionBar scroller={scroller} active={active} />
-              <ConversationBackToReading scroller={scroller} />
+              <BackToReading scroller={scroller} />
               <ConversationCommentsPill lifted={!scroll.atEnd} />
               {!scroll.atEnd && (
                 <ConversationJumpButton

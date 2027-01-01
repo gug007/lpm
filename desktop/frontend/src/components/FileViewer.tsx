@@ -1,6 +1,8 @@
+import { useRef } from "react";
 import { useContentZoom } from "../hooks/useContentZoom";
 import { useEditorZoom } from "../hooks/useEditorZoom";
 import { useEventListener } from "../hooks/useEventListener";
+import { FileReadingPlayer } from "./FileReadingPlayer";
 import { FileViewerCompactHeader } from "./FileViewerCompactHeader";
 import { FileViewerContent } from "./FileViewerContent";
 import { FileViewerHeader } from "./FileViewerHeader";
@@ -12,13 +14,17 @@ import { isMarkdownPath } from "./files/useFileView";
 import { isHtmlPath } from "./htmlPreview";
 import { useImagePreview } from "./imagePreview";
 import { useMediaPreview } from "./mediaPreview";
+import { PageReaderContext } from "./pageReader";
 import { usePdfPreview } from "./pdfPreview";
 import { DiffConflictBanner } from "./review/DiffConflictBanner";
+import { coveredByLayer } from "./ui/layers";
+import { useFileReading } from "./useFileReading";
 import { useFileViewerFile } from "./useFileViewerFile";
 import { useHostFile } from "./useHostFile";
 import { useFileViewerView } from "./useFileViewerView";
 import type { ImageSteps } from "./useImageSteps";
 import { arrowStep, matchesChord } from "../keys";
+import { basename } from "../path";
 import { useAppStore } from "../store/app";
 
 const CLOSE_CHORD = { key: "w", meta: true };
@@ -108,6 +114,8 @@ export function FileViewer({
   const position = nav ? `${nav.position} / ${nav.total}` : null;
   const textZoom = useContentZoom(zoomsText, TEXT_ZOOM_KEY);
   const editorZoom = useEditorZoom(inEditor);
+  const { reading, reader } = useFileReading(absPath, mode === "open" && !editing);
+  const frame = useRef<HTMLDivElement>(null);
 
   const meta = zoomed?.meta ?? (playing ? playback.meta : null);
   const mini =
@@ -171,6 +179,8 @@ export function FileViewer({
       // Escape out of a fullscreen video belongs to the webview; closing the
       // modal here would leave the app stuck fullscreen.
       if (document.fullscreenElement) return;
+      // An open menu takes Escape itself.
+      if (coveredByLayer(frame.current)) return;
       if (e.target instanceof Element && e.target.closest(MONACO_UI)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -183,6 +193,7 @@ export function FileViewer({
 
   return (
     <div
+      ref={frame}
       style={frameStyle}
       className={
         mode === "open"
@@ -196,6 +207,7 @@ export function FileViewer({
           hostName={host?.name}
           meta={meta}
           position={position}
+          read={reading}
           mode={mode}
           onModeChange={layout.onModeChange}
           onClose={onClose}
@@ -216,6 +228,7 @@ export function FileViewer({
               : null
           }
           zoom={zoomed?.zoom ?? (zoomsText ? textZoom : inEditor ? editorZoom : null)}
+          read={reading}
           edit={{
             editing,
             canEdit,
@@ -243,29 +256,32 @@ export function FileViewer({
         ref={zoomed?.zoom.surfaceRef}
         className="group/stage relative min-h-0 flex-1 overflow-hidden bg-[var(--bg-primary)]"
       >
-        <FileViewerContent
-          absPath={absPath}
-          projectRoot={projectRoot}
-          host={hostFile}
-          line={line}
-          col={col}
-          view={editing && textView.view === "preview" ? "source" : textView.view}
-          loading={file.loading}
-          error={file.error}
-          file={buffer.file}
-          value={buffer.value}
-          original={file.original}
-          deleted={file.deleted}
-          editing={editing}
-          image={showImage ? image : null}
-          video={showVideo ? playback : null}
-          audio={showAudio ? playback : null}
-          pdf={showPdf ? pdf : null}
-          compact={mode === "minimized"}
-          textZoom={textZoom}
-          onChange={buffer.setDraft}
-          onSave={() => void save()}
-        />
+        <PageReaderContext value={reader}>
+          <FileViewerContent
+            absPath={absPath}
+            projectRoot={projectRoot}
+            host={hostFile}
+            line={line}
+            col={col}
+            view={editing && textView.view === "preview" ? "source" : textView.view}
+            loading={file.loading}
+            error={file.error}
+            file={buffer.file}
+            value={buffer.value}
+            original={file.original}
+            deleted={file.deleted}
+            editing={editing}
+            image={showImage ? image : null}
+            video={showVideo ? playback : null}
+            audio={showAudio ? playback : null}
+            pdf={showPdf ? pdf : null}
+            compact={mode === "minimized"}
+            textZoom={textZoom}
+            onChange={buffer.setDraft}
+            onSave={() => void save()}
+          />
+        </PageReaderContext>
+        {reading && <FileReadingPlayer file={reading} name={basename(absPath)} />}
         {nav && <ImageStepArrows steps={nav} compact={mode === "minimized"} />}
       </div>
       {layout && mode === "docked" && (
