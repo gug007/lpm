@@ -82,14 +82,18 @@ const closed = () => called("PopupViewClose").map(([id]) => id);
 const tab = (active = true) => (
   <AppTabView tabId="app-1" project="shop" actionName="sales" action={null} label="Sales" active={active} />
 );
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const draw = async (ui: ReactNode) => {
   await act(async () => root.render(<StrictMode>{ui}</StrictMode>));
   // happy-dom reports no sizes by itself.
   window.dispatchEvent(new Event("resize"));
-  await act(() => new Promise<void>((r) => setTimeout(r, 40)));
+  await wait(40);
 };
 
 beforeEach(() => {
+  // Find counts again by itself a moment after it opens: on a slow machine's real
+  // clock, that lands between two key presses.
+  vi.useFakeTimers();
   h.calls.length = 0;
   h.dark = true;
   h.app = { refresh: 0, html: "<p>Sales</p>", file: "/shop/sales.html", data: 1, updatedAt: 1 };
@@ -104,6 +108,7 @@ afterEach(async () => {
   await draw(null);
   act(() => root.unmount());
   container.remove();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -175,7 +180,7 @@ const button = (name: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
 const click = async (name: string) => {
   act(() => button(name)!.click());
-  await act(() => new Promise<void>((r) => setTimeout(r, 40)));
+  await wait(40);
 };
 
 describe("a mini app's page that can't be made", () => {
@@ -225,7 +230,7 @@ describe("a mini app's page that can't be made", () => {
 describe("the errors of a mini app's page", () => {
   const report = async (count: number) => {
     act(() => h.errors.forEach((fn) => fn({ id: `popup-${opened().at(-1)}`, count })));
-    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    await wait(0);
   };
 
   it("are counted in its bar, and nothing is there without one", async () => {
@@ -263,7 +268,6 @@ describe("the errors of a mini app's page", () => {
 describe("Find over a mini app", () => {
   const pane = { activeTabIdx: 0, tabs: [{ id: "app-1", kind: "app", label: "Sales" }] } as unknown as PaneLeaf;
   const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Find on the page"]');
-  const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
   const type = async (text: string) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), text);
     act(() => void field()!.dispatchEvent(new Event("input", { bubbles: true })));

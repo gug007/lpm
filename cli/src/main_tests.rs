@@ -17,3 +17,13 @@ fn wait_refuses_a_timeout_it_would_not_keep() {
     assert!(!parses("0") && !parses("3601") && !parses("7200"));
     assert!(parses("1") && parses("3600"));
 }
+
+/// A Windows main thread has 1 MB of stack.
+#[test]
+fn the_command_tree_is_built_within_a_small_stack() {
+    let built = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(|| command().build())
+        .unwrap();
+    assert!(built.join().is_ok());
+}

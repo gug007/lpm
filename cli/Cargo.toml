@@ -1,6 +1,6 @@
 [package]
 name = "lpm-cli"
-version = "0.87.0"
+version = "0.87.1"
 edition = "2021"
 description = "Command-line companion for the lpm desktop app"
 
@@ -38,3 +38,6 @@ tempfile = "3"
 
 [profile.dev]
 debug = "line-tables-only"
+# Unoptimized, building the clap command tree takes about 2 MB of stack: all a
+# test thread has, and twice what a Windows main thread has.
+opt-level = 1
