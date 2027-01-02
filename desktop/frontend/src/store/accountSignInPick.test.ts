@@ -9,6 +9,7 @@ vi.mock("../../bridge/commands", () => ({
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../notifications/toast", () => ({ toast: { success: mocks.success, error: vi.fn() } }));
+vi.mock("../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("./orgAccountQuestion", () => ({ okToUseAccount: mocks.ok }));
 
 import type { ProjectInfo } from "../types";

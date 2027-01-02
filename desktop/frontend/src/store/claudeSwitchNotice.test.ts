@@ -6,6 +6,7 @@ const hooks = vi.hoisted(() => ({
   tabAccount: vi.fn(),
   setChoice: vi.fn(),
   moves: vi.fn(),
+  saved: {} as Record<string, unknown[]>,
 }));
 
 vi.mock("../notifications/toast", () => ({ toast: Object.assign(hooks.toast, { error: vi.fn() }) }));
@@ -24,6 +25,11 @@ vi.mock("../peer/route", () => ({
   },
 }));
 vi.mock("./claudeAccountPin", () => ({ setClaudeAccountChoice: hooks.setChoice }));
+vi.mock("../mirror", () => ({ IS_MIRROR_WINDOW: false }));
+vi.mock("./savedClaudeTabs", () => ({
+  savedClaudeTabs: async (projectName: string) => ({ projectName, tabs: hooks.saved[projectName] ?? [], selected: null }),
+  moveSavedClaudeTabs: vi.fn(),
+}));
 vi.mock("./claudeTabMoves", () => ({ requestClaudeTabMoves: hooks.moves }));
 
 import type { ProjectInfo } from "../types";
@@ -54,6 +60,7 @@ const shown = () => hooks.toast.mock.calls.at(-1)!;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  hooks.saved = {};
   hooks.tabAccount.mockImplementation(async (id: string) => (id.startsWith("old") ? "default" : "work"));
   useAppStore.setState({
     projects: [{ name: "web" }, { name: "api", claudeAccount: "" }, { name: `peer-${SLUG}-web` }] as ProjectInfo[],
@@ -74,6 +81,20 @@ describe("announceSwitch", () => {
     expect(options.description).toContain("91%");
     expect(options).not.toHaveProperty("action");
     expect(options.duration).toBeUndefined();
+  });
+
+  it("counts only running tabs, but lists those of a project that isn't open with them", async () => {
+    hooks.saved = { shop: [{ id: "s1", from: "default", closed: true }] };
+    useAppStore.setState({ projects: [{ name: "web" }, { name: "shop" }] as ProjectInfo[] });
+    await announceSwitch(switched(), null);
+    expect(shown()[1]).not.toHaveProperty("action");
+
+    useProjectClaudeTabs.setState({ byProject: { web: tabs("old1") } });
+    await announceSwitch(switched(), null);
+    expect(shown()[1].description).toContain("1 open tab still uses Main login.");
+    shown()[1].action.onClick();
+    await vi.waitFor(() => expect(useTabAccountQuestion.getState().question).not.toBeNull());
+    expect(useTabAccountQuestion.getState().question!.asked.map((p) => p.projectName)).toEqual(["web", "shop"]);
   });
 
   it("offers the tabs still on the account left, in the projects it switched", async () => {

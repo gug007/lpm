@@ -1,6 +1,6 @@
-import { useTabNames } from "../hooks/useTabNames";
-import type { ProjectTabsOnAccount } from "../store/claudeAccountPick";
-import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
+import type { BusyClaudeTabs } from "../hooks/useBusyClaudeTabs";
+import { tabNames, useTabNames } from "../hooks/useTabNames";
+import type { ClaudeTabOnAccount, ProjectTabsOnAccount } from "../store/claudeAccountPick";
 
 interface ClaudeTabAccountListProps {
   project: ProjectTabsOnAccount;
@@ -9,6 +9,7 @@ interface ClaudeTabAccountListProps {
   // The account the tabs would move to.
   account: string;
   labelOf: (account: string) => string;
+  busy: BusyClaudeTabs;
   ticked: string[];
   onToggle: (tab: string) => void;
 }
@@ -20,24 +21,29 @@ export function ClaudeTabAccountList({
   heading,
   account,
   labelOf,
+  busy,
   ticked,
   onToggle,
 }: ClaudeTabAccountListProps) {
   const { projectName, tabs, selected } = project;
-  const claudeTabs = useProjectClaudeTabs((s) => s.byProject[projectName]);
-  const names = useTabNames(
-    projectName,
-    tabs.map((t) => t.id),
-  );
+  const ids = tabs.map((t) => t.id);
+  const shown = useTabNames(projectName, ids);
+  const names = project.names ? tabNames(project.names, ids) : shown;
 
-  const doing = (id: string) => {
-    if (claudeTabs?.waiting.includes(id)) return "waiting for your answer";
-    return claudeTabs?.working.includes(id) ? "working" : "idle";
+  const doing = ({ id, closed }: ClaudeTabOnAccount) => {
+    if (closed) return "not running";
+    if (busy.waiting.has(id)) return "waiting for your answer";
+    return busy.working.has(id) ? "working" : "idle";
   };
 
   return (
     <div>
-      {heading && <div className="truncate px-3 pb-0.5 pt-2 text-[11px] text-[var(--text-muted)]">{heading}</div>}
+      {heading && (
+        <div className="truncate px-3 pb-0.5 pt-2 text-[11px] text-[var(--text-muted)]">
+          {heading}
+          {project.own && " · keeps its own account setting for new sessions"}
+        </div>
+      )}
       {tabs.map((t, i) => {
         const already = t.from === account;
         const isSelected = t.id === selected;
@@ -62,7 +68,7 @@ export function ClaudeTabAccountList({
             <span className="shrink-0 text-xs text-[var(--text-secondary)]">
               {already
                 ? `Already on ${labelOf(account)}`
-                : `${t.from ? labelOf(t.from) : "Another account"} · ${doing(t.id)}`}
+                : `${t.from ? labelOf(t.from) : "Another account"} · ${doing(t)}`}
             </span>
           </label>
         );

@@ -89,6 +89,12 @@ export function ClaudeSessionState(projectName, sessionId) {
 export function ClaudeSessionChoices(projectName, sessionId) {
   return invoke("claude_session_choices", { projectName, sessionId });
 }
+export function ClaudeSessionAccount(projectName, sessionId) {
+  return invoke("claude_session_account", { projectName, sessionId });
+}
+export function MoveSavedClaudeSession(projectName, sessionId, account) {
+  return invoke("move_saved_claude_session", { projectName, sessionId, account });
+}
 export function ClaudeConversationUnsaved(projectName, sessionId) {
   return invoke("claude_conversation_unsaved", { projectName, sessionId });
 }
