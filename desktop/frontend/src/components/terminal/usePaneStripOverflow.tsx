@@ -18,7 +18,7 @@ export const ALL_STRIP_KEY = "all";
 export const serviceStripKey = (name: string) => `svc:${name}`;
 export const terminalStripKey = (id: string) => `tab:${id}`;
 
-interface PaneStripOverflowOptions {
+export interface PaneStripOverflowOptions {
   scrollRef: RefObject<HTMLDivElement | null>;
   edges: { left: boolean; right: boolean };
   services: HiddenService[];
@@ -30,8 +30,6 @@ interface PaneStripOverflowOptions {
   onSelectService: (name: string) => void;
   onSelectTab: (index: number) => void;
   scrollIntoView: (tab: HTMLElement | null) => void;
-  // Px of the strip its pinned tabs hold in place, which hides none of them.
-  held?: number;
   deps: DependencyList;
 }
 
@@ -48,10 +46,9 @@ export function usePaneStripOverflow({
   onSelectService,
   onSelectTab,
   scrollIntoView,
-  held = 0,
   deps,
 }: PaneStripOverflowOptions) {
-  const hidden = useHiddenTabs(scrollRef, edges, STRIP_EDGE_ZONE, held, deps);
+  const hidden = useHiddenTabs(scrollRef, edges, STRIP_EDGE_ZONE, deps);
 
   const entry = (key: string): StripEntry | null => {
     if (key === ALL_STRIP_KEY) return { key, label: "All", icon: <Columns2 size={14} /> };
@@ -97,6 +94,7 @@ export function usePaneStripOverflow({
   return {
     left: hidden.left.flatMap((key) => entry(key) ?? []),
     right: hidden.right.flatMap((key) => entry(key) ?? []),
+    inset: hidden.inset,
     select,
   };
 }

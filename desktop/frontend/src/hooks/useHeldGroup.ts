@@ -1,19 +1,20 @@
 import { type DependencyList, type RefObject, useCallback, useEffect, useLayoutEffect, useState } from "react";
 
-// How much of a scrolling strip its first group may hold in place, in px: all of
-// the group while that is less than half the strip, else nothing, so the rest
-// always has room to scroll.
-export function useHeldWidth(
+// Whether a scrolling strip holds one of its groups in place at its start: while
+// the group takes less than half the strip, so the rest always has room to scroll.
+export function useHeldGroup(
   stripRef: RefObject<HTMLElement | null>,
   groupRef: RefObject<HTMLElement | null>,
   deps: DependencyList,
-): number {
-  const [held, setHeld] = useState(0);
+): boolean {
+  const [held, setHeld] = useState(false);
 
   const measure = useCallback(() => {
     const strip = stripRef.current?.clientWidth ?? 0;
+    // Hidden with its project: the last answer will do until it shows again.
+    if (strip === 0) return;
     const group = groupRef.current?.offsetWidth ?? 0;
-    setHeld(group * 2 < strip ? group : 0);
+    setHeld(group > 0 && group * 2 < strip);
   }, [stripRef, groupRef]);
 
   useEffect(() => {

@@ -583,14 +583,13 @@ export type PaneHeaderItem =
   | { kind: "tab"; idx: number };
 
 // The header entries in the left-to-right order PaneView renders them: the
-// pinned tabs, the "All" aggregate (only with more than one service), each
-// service, then every other tab.
+// "All" aggregate (only with more than one service), each service, then the tabs,
+// which a pane keeps with its pinned ones first.
 export function paneHeaderItems(pane: PaneLeaf, serviceNames: string[]): PaneHeaderItem[] {
   const items: PaneHeaderItem[] = [];
-  pane.tabs.forEach((t, idx) => t.pinned && items.push({ kind: "tab", idx }));
   if (serviceNames.length > 1) items.push({ kind: "service", name: ALL_SERVICES });
   for (const name of serviceNames) items.push({ kind: "service", name });
-  pane.tabs.forEach((t, idx) => t.pinned || items.push({ kind: "tab", idx }));
+  pane.tabs.forEach((_, idx) => items.push({ kind: "tab", idx }));
   return items;
 }
 

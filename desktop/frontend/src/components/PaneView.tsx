@@ -6,7 +6,7 @@ import { PullChangesTab } from "./pulls/PullChangesTab";
 import { reviewsWaiting } from "../pulls";
 import { usePulls } from "../store/pulls";
 import { CountBadge } from "./ui/CountBadge";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import type { ITheme } from "@xterm/xterm";
 import type { AgentSessionSummary } from "../agentSessions";
 import { type InteractivePaneHandle } from "./InteractivePane";
@@ -21,7 +21,6 @@ import { ToolkitView } from "./toolkit/ToolkitView";
 import { FilesPane } from "./files/FilesPane";
 import { ScheduledView } from "./ScheduledView";
 import { SUBPAGE_COLUMN } from "./project-detail/ProjectSubpage";
-import { ScrollFadeEdges } from "./ui/ScrollFadeEdges";
 import { Pane, type PaneHandle } from "./Pane";
 import { TabErrorBoundary } from "./terminal/TabErrorBoundary";
 import { HeaderTab } from "./terminal/HeaderTab";
@@ -89,14 +88,13 @@ import type { DuplicatePromptSeed, RunPromptHere } from "./BulkDuplicateDialog";
 import { useScrollFade } from "../hooks/useScrollFade";
 import { useSshRoot } from "../hooks/useSshRoot";
 import { useWheelScrollX } from "../hooks/useWheelScrollX";
-import { useHeldWidth } from "../hooks/useHeldWidth";
+import { useHeldGroup } from "../hooks/useHeldGroup";
+import { useStripTabScroll } from "../hooks/useStripTabScroll";
 import { openPageOutside } from "../peer/projectPorts";
 import type { PageOpeners } from "./terminal/terminalLinks";
 import { useFoldedHeader } from "../hooks/useFoldedHeader";
 import { foldingButtons, PaneHeaderActions } from "./terminal/PaneHeaderActions";
-import { HELD_TABS_ATTR } from "../hooks/useHiddenTabs";
 import { pinnedCount } from "../pinnedTabs";
-import { computeScrollIntoViewLeft } from "../hooks/scrollIntoViewX";
 import { useTabScroll } from "../store/tabScroll";
 import {
   ALL_SERVICES,
@@ -139,13 +137,12 @@ import { paneHeaderPadding } from "./terminal/paneHeaderPadding";
 import { composerAgentName } from "../composerText";
 import { heldFromShell, type AgentTarget } from "../agentAway";
 import { heldFromPanel } from "../conversation/heldFromPanel";
-import { TabOverflowChip } from "./terminal/TabOverflowChip";
+import { PaneStripEdges } from "./terminal/PaneStripEdges";
 import {
   ALL_STRIP_KEY,
   STRIP_EDGE_ZONE,
   serviceStripKey,
   terminalStripKey,
-  usePaneStripOverflow,
 } from "./terminal/usePaneStripOverflow";
 import { ServiceColumnActions } from "./terminal/ServiceColumnActions";
 import { ServiceStateDot } from "./terminal/ServiceStateDot";
@@ -564,31 +561,22 @@ function PaneViewImpl(props: PaneViewProps) {
   useWheelScrollX(scrollRef);
   const pinned = pinnedCount(pane.tabs);
   const pinnedRef = useRef<HTMLDivElement>(null);
-  const heldWidth = useHeldWidth(scrollRef, pinnedRef, [pinned > 0]);
+  const pinnedHeld = useHeldGroup(scrollRef, pinnedRef, [pinned > 0]);
   const tabsRef = useRef<HTMLDivElement>(null);
   const folded = useFoldedHeader(tabsRef, scrollRef, pagePanel ? 0 : foldingButtons(paneActions.toolbar));
   const quiet = canClose && !focused;
 
-  // Keep the focused tab on screen. The margin clears the overflow chip and
-  // its fade at each edge so the tab isn't left half-hidden under them.
-  const scrollTabIntoView = useCallback(
-    (tab: HTMLElement | null, behavior: ScrollBehavior = "smooth") => {
-      const container = scrollRef.current;
-      if (!container || !tab || tab.closest(`[${HELD_TABS_ATTR}]`)) return;
-      const containerRect = container.getBoundingClientRect();
-      const tabRect = tab.getBoundingClientRect();
-      const next = computeScrollIntoViewLeft({
-        scrollLeft: container.scrollLeft,
-        clientWidth: container.clientWidth,
-        elementLeft: tabRect.left - containerRect.left + container.scrollLeft,
-        elementWidth: tabRect.width,
-        margin: STRIP_EDGE_ZONE + 12,
-        held: heldWidth,
-      });
-      if (next !== null) container.scrollTo({ left: next, behavior });
-    },
-    [scrollRef, heldWidth],
-  );
+  // The margin clears the overflow chip and its fade at each edge. Reusing the
+  // tab already in front changes no pane state, so scrollNonce asks for the
+  // scroll; clicks scroll by themselves below for the same reason.
+  const scrollNonce = useTabScroll((s) => s.nonce[pane.id] ?? 0);
+  const scrollTabIntoView = useStripTabScroll(scrollRef, STRIP_EDGE_ZONE + 12, [
+    terminalIdx,
+    activeServiceName,
+    pane.tabs.length,
+    pinnedHeld,
+    scrollNonce,
+  ]);
 
   const activateTab = (i: number) => {
     const id = pane.tabs[i].id;
@@ -596,43 +584,6 @@ function PaneViewImpl(props: PaneViewProps) {
     if (paneStatus?.error.has(id)) onClearStatus(id, "Error");
     onFocusTab(pane.id, i);
   };
-  const stripOverflow = usePaneStripOverflow({
-    scrollRef,
-    edges: { left: canScrollLeft, right: canScrollRight },
-    services,
-    tabs: pane.tabs,
-    paneStatus,
-    filesViews,
-    tabIcon: (t) => <TabIcon tab={t} />,
-    onSelectService: (name) => onFocusService(pane.id, name),
-    onSelectTab: activateTab,
-    scrollIntoView: scrollTabIntoView,
-    held: heldWidth,
-    deps: [pane.tabs, services, activeServiceName],
-  });
-
-  // Covers activation that changes state (reuse landing on a different tab,
-  // keyboard switches) and explicit reuse requests for the already-active tab
-  // (scrollNonce), which change no pane state. Clicks scroll imperatively
-  // below, since re-clicking the active tab also wouldn't re-run this effect.
-  const scrollNonce = useTabScroll((s) => s.nonce[pane.id] ?? 0);
-  useEffect(() => {
-    scrollTabIntoView(
-      scrollRef.current?.querySelector<HTMLElement>("[data-active-tab]") ?? null,
-    );
-  }, [scrollTabIntoView, terminalIdx, activeServiceName, pane.tabs.length, scrollNonce]);
-
-  // A strip that gets narrower (window resize, sidebar, a split, a hidden
-  // project shown again) would otherwise leave the active tab off the edge.
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-    const observer = new ResizeObserver(() =>
-      scrollTabIntoView(container.querySelector<HTMLElement>("[data-active-tab]"), "instant"),
-    );
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [scrollRef, scrollTabIntoView]);
 
   const renderTab = (t: TerminalInstance, i: number) => {
     const isActive = activeServiceName === null && i === terminalIdx;
@@ -733,22 +684,7 @@ function PaneViewImpl(props: PaneViewProps) {
             stays at the end once they scroll. */}
         <div ref={tabsRef} className="flex min-w-0 flex-1 items-center gap-0.5">
         <div className="relative flex min-w-0 items-center">
-          <div
-            ref={scrollRef}
-            className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto"
-          >
-          <TabStrip paneId={pane.id} tabIds={tabIds} sortedIds={tabIds.slice(pinned)}>
-            {pinned > 0 && (
-              <PinnedTabs
-                ref={pinnedRef}
-                paneId={pane.id}
-                tabIds={tabIds.slice(0, pinned)}
-                held={heldWidth > 0}
-                divided={services.length > 0 || pane.tabs.length > pinned}
-              >
-                {pane.tabs.slice(0, pinned).map(renderTab)}
-              </PinnedTabs>
-            )}
+          <TabStrip paneId={pane.id} tabIds={tabIds} sortedIds={tabIds.slice(pinned)} scrollRef={scrollRef}>
             {hasMultipleServices && (
               <HeaderTab
                 quiet={quiet}
@@ -796,27 +732,33 @@ function PaneViewImpl(props: PaneViewProps) {
                 />
               );
             })}
-            {services.length > 0 && pane.tabs.length > pinned && <StripDivider />}
+            {services.length > 0 && pane.tabs.length > 0 && <StripDivider />}
+            {pinned > 0 && (
+              <PinnedTabs
+                ref={pinnedRef}
+                paneId={pane.id}
+                tabIds={tabIds.slice(0, pinned)}
+                held={pinnedHeld}
+                divided={pane.tabs.length > pinned}
+              >
+                {pane.tabs.slice(0, pinned).map(renderTab)}
+              </PinnedTabs>
+            )}
             {pane.tabs.slice(pinned).map((t, k) => renderTab(t, pinned + k))}
           </TabStrip>
-          </div>
-          <ScrollFadeEdges
-            canScrollLeft={canScrollLeft}
-            canScrollRight={canScrollRight}
-            from="from-[var(--terminal-header)]"
-            leftInset={heldWidth}
+          <PaneStripEdges
+            scrollRef={scrollRef}
+            edges={{ left: canScrollLeft, right: canScrollRight }}
+            services={services}
+            tabs={pane.tabs}
+            paneStatus={paneStatus}
+            filesViews={filesViews}
+            tabIcon={(t) => <TabIcon tab={t} />}
+            onSelectService={(name) => onFocusService(pane.id, name)}
+            onSelectTab={activateTab}
+            scrollIntoView={scrollTabIntoView}
+            deps={[pane.tabs, services, activeServiceName, pinnedHeld]}
           />
-          {stripOverflow.left.length > 0 && (
-            <TabOverflowChip
-              side="left"
-              entries={stripOverflow.left}
-              inset={heldWidth}
-              onSelect={stripOverflow.select}
-            />
-          )}
-          {stripOverflow.right.length > 0 && (
-            <TabOverflowChip side="right" entries={stripOverflow.right} onSelect={stripOverflow.select} />
-          )}
         </div>
         <AddTerminalButton
           project={newTabProject}

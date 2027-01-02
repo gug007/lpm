@@ -2,7 +2,7 @@
 //! messages as its sessions hold them.
 use crate::agent_conversation::{Item, Transcript};
 use crate::agent_conversation_opencode::OpenCodeParser;
-use crate::agent_opencode_store::{path_of, Row};
+use crate::agent_opencode_store::{path_of, Row, Written};
 use crate::agent_session_titles::AgentProvider;
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -42,6 +42,19 @@ impl Db {
         }
     }
 
+    /// A database as OpenCode 2.7.0 makes it: the parts of an answer have rows of
+    /// their own, and its message holds none.
+    pub(crate) fn in_parts() -> Self {
+        let db = Self::new();
+        db.run(
+            "CREATE TABLE session_part (message_id TEXT NOT NULL, session_id TEXT NOT NULL,
+               ordinal INTEGER NOT NULL, type TEXT NOT NULL, call_id TEXT,
+               time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL,
+               PRIMARY KEY (message_id, ordinal));",
+        );
+        db
+    }
+
     pub(crate) fn transcript(&self) -> Transcript {
         Transcript {
             provider: AgentProvider::OpenCode,
@@ -61,6 +74,26 @@ impl Db {
             .unwrap();
     }
 
+    /// Adds part `ordinal` of message `id`, or writes it again. OpenCode times it by
+    /// when it happened, which is before a message written earlier says it was.
+    pub(crate) fn put_part(&mut self, session: &str, id: &str, ordinal: i64, data: &Value) {
+        self.now += 1;
+        self.connection
+            .execute(
+                "INSERT INTO session_part VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?5, ?6)
+                 ON CONFLICT (message_id, ordinal) DO UPDATE SET data = ?6, time_updated = ?5",
+                (
+                    id,
+                    session,
+                    ordinal,
+                    data["type"].as_str().unwrap(),
+                    self.now - 100,
+                    data.to_string(),
+                ),
+            )
+            .unwrap();
+    }
+
     pub(crate) fn run(&self, sql: &str) {
         self.connection.execute_batch(sql).unwrap();
     }
@@ -71,7 +104,7 @@ pub(crate) fn row(id: &str, kind: &str, data: Value) -> Row {
         id: id.into(),
         kind: kind.into(),
         seq: 0,
-        updated: 0,
+        written: Written::default(),
         hash: 0,
         data,
     }

@@ -7,13 +7,13 @@ interface PinnedTabsProps {
   ref: Ref<HTMLDivElement>;
   paneId: string;
   tabIds: string[];
-  // Kept in place while the rest of the strip scrolls beside them.
+  // Kept in place at the strip's start while the rest scrolls beside them.
   held: boolean;
   divided: boolean;
   children: ReactNode;
 }
 
-// The pinned tabs, at the front of a pane's strip. A sortable list of their own:
+// The pinned tabs, ahead of a pane's other tabs. A sortable list of their own:
 // dragging one moves it among them.
 export function PinnedTabs({ ref, paneId, tabIds, held, divided, children }: PinnedTabsProps) {
   return (

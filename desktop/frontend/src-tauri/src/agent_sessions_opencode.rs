@@ -46,7 +46,7 @@ pub(crate) fn title(data_dir: Option<&Path>, id: &str) -> Option<String> {
         .and_then(compact_title)
 }
 
-fn table_exists(connection: &Connection, table: &str) -> bool {
+pub(crate) fn table_exists(connection: &Connection, table: &str) -> bool {
     connection
         .query_row(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",

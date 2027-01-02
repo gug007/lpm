@@ -80,6 +80,7 @@ mod agent_limits_codex;
 mod agent_limits_login;
 mod agent_limits_share;
 mod agent_models;
+mod agent_opencode_parts;
 mod agent_opencode_store;
 mod agent_rewind;
 mod agent_screen_held;

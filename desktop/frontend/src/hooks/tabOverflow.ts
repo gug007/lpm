@@ -2,6 +2,8 @@ export interface StripTabBox {
   key: string;
   left: number;
   right: number;
+  // In the group held in place at the strip's start, so never past that edge.
+  held?: boolean;
 }
 
 export interface HiddenTabs {
@@ -21,9 +23,16 @@ export function hiddenTabs(
   zone: number,
 ): HiddenTabs {
   return {
-    left: edges.left ? tabs.filter((t) => t.left < view.left + zone).map((t) => t.key) : [],
+    left: edges.left ? tabs.filter((t) => !t.held && t.left < view.left + zone).map((t) => t.key) : [],
     right: edges.right ? tabs.filter((t) => t.right > view.right - zone).map((t) => t.key) : [],
   };
+}
+
+// How far into a strip its held group reaches, in px, once the group is `at` px
+// from the strip's start. What stands before the group scrolls away first: until
+// less than `zone` of it is left, the strip's start is its own.
+export function stuckWidth(at: number, width: number, zone: number): number {
+  return at < zone ? width + Math.max(0, at) : 0;
 }
 
 export function sameHiddenTabs(a: HiddenTabs, b: HiddenTabs): boolean {

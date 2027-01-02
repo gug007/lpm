@@ -27,6 +27,11 @@ export function shellQuote(s: string): string {
  *  copies on, said to be one, as any other stops its turn. */
 export const copyInAgent = (id: string): Promise<void> => WriteTerminal(id, "\x03", undefined, true);
 
+/** The same in OpenCode, which doesn't say when it has text selected. It copies on
+ *  Ctrl+Shift+C too, and with nothing selected that does nothing, where a Ctrl+C
+ *  would clear what's typed or quit it. */
+export const copyInOpenCode = (id: string): Promise<void> => WriteTerminal(id, "\x1b[99;6u");
+
 export function sendTerminalInput(id: string, data: string): Promise<void> {
   notePeerStopKey(id, data);
   for (let i = 0; i < data.length; i++) {

@@ -1,10 +1,12 @@
 //! OpenCode 2's store: every session's messages in one `opencode.db`, a row for
 //! each that the CLI writes again as it changes. A session there is named by a
 //! path, the database's with the session's id after it, so a conversation kept
-//! in one goes wherever a transcript file's does.
+//! in one goes wherever a transcript file's does. Newer databases keep the parts
+//! of an answer apart from it (agent_opencode_parts.rs); here they're together.
 //!
 //! The database is opened for each reading and let go: a connection held open
 //! would keep OpenCode from folding its log away as it quits.
+use crate::agent_opencode_parts::{self as parts, Parts};
 use crate::agent_sessions::open_store;
 use rusqlite::{Connection, OptionalExtension, Row as SqlRow};
 use serde_json::Value;
@@ -45,10 +47,26 @@ pub(crate) struct Row {
     pub(crate) id: String,
     pub(crate) kind: String,
     pub(crate) seq: i64,
-    pub(crate) updated: i64,
+    pub(crate) written: Written,
     /// What its words hash to, to tell whether it changed.
     pub(crate) hash: u64,
     pub(crate) data: Value,
+}
+
+/// When a message and its parts were last written, each by a clock of its own.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Written {
+    message: i64,
+    parts: i64,
+}
+
+impl Written {
+    pub(crate) fn newest(self, other: Self) -> Self {
+        Self {
+            message: self.message.max(other.message),
+            parts: self.parts.max(other.parts),
+        }
+    }
 }
 
 /// A sub-agent's session.
@@ -84,6 +102,7 @@ impl Session {
             .execute_batch("BEGIN")
             .map_err(io::Error::other)?;
         Ok(Store {
+            part_rows: parts::have_rows(&connection),
             connection,
             id: &self.id,
         })
@@ -123,6 +142,8 @@ fn written(meta: Metadata) -> Option<(SystemTime, u64)> {
 pub(crate) struct Store<'a> {
     connection: Connection,
     id: &'a str,
+    /// The database keeps the parts of an answer in rows of their own.
+    part_rows: bool,
 }
 
 const COLUMNS: &str = "id, type, seq, time_updated, data";
@@ -168,7 +189,7 @@ impl Store<'_> {
              WHERE session_id = ?1 AND seq < ?2 ORDER BY seq DESC LIMIT ?3"
         ))?;
         let mut rows: Vec<Row> = statement
-            .query_map((self.id, end, limit.saturating_add(1)), row)?
+            .query_map((self.id, end, limit.saturating_add(1)), |row| self.row(row))?
             .collect::<Result<_, _>>()?;
         let more = rows.len() as i64 > limit;
         if more {
@@ -184,7 +205,9 @@ impl Store<'_> {
             "SELECT {COLUMNS} FROM session_message \
              WHERE session_id = ?1 AND seq >= ?2 AND seq < ?3 ORDER BY seq"
         ))?;
-        let rows = statement.query_map((self.id, from, end), row)?.collect();
+        let rows = statement
+            .query_map((self.id, from, end), |row| self.row(row))?
+            .collect();
         rows
     }
 
@@ -193,16 +216,21 @@ impl Store<'_> {
         &self,
         from: i64,
         end: i64,
-        since: i64,
+        since: Written,
     ) -> rusqlite::Result<Vec<(i64, u64)>> {
-        let mut statement = self.connection.prepare(
-            "SELECT seq, data FROM session_message \
-             WHERE session_id = ?1 AND seq >= ?2 AND seq < ?3 AND time_updated >= ?4 \
-             ORDER BY seq",
-        )?;
+        let changed = match self.part_rows {
+            true => format!("OR {}", parts::written_since(since.parts)),
+            false => String::new(),
+        };
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT {COLUMNS} FROM session_message m \
+             WHERE session_id = ?1 AND seq >= ?2 AND seq < ?3 AND (time_updated >= ?4 {changed}) \
+             ORDER BY seq"
+        ))?;
         let rows = statement
-            .query_map((self.id, from, end, since), |row| {
-                Ok((row.get(0)?, hash_of(row.get_ref(1)?.as_bytes()?)))
+            .query_map((self.id, from, end, since.message), |row| {
+                let (data, parts) = self.stored(row)?;
+                Ok((row.get(2)?, hash_of(data, &parts)))
             })?
             .collect();
         rows
@@ -232,7 +260,7 @@ impl Store<'_> {
                      ORDER BY seq DESC LIMIT 1"
                 ),
                 (self.id, work),
-                row,
+                |row| self.row(row),
             )
             .optional()?;
         Ok(found.map(|row| row.data))
@@ -264,14 +292,13 @@ impl Store<'_> {
         end: i64,
         mut each: impl FnMut(&Value) -> bool,
     ) -> rusqlite::Result<()> {
-        let mut statement = self.connection.prepare(
-            "SELECT data FROM session_message \
-             WHERE session_id = ?1 AND type = 'assistant' AND seq < ?2 ORDER BY seq DESC",
-        )?;
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT {COLUMNS} FROM session_message \
+             WHERE session_id = ?1 AND type = 'assistant' AND seq < ?2 ORDER BY seq DESC"
+        ))?;
         let mut rows = statement.query((id, end))?;
         while let Some(row) = rows.next()? {
-            let data = serde_json::from_slice(row.get_ref(0)?.as_bytes()?).unwrap_or(Value::Null);
-            if !each(&data) {
+            if !each(&self.row(row)?.data) {
                 break;
             }
         }
@@ -284,13 +311,15 @@ impl Store<'_> {
         &self,
         mut each: impl FnMut(&str, &[u8]) -> bool,
     ) -> rusqlite::Result<()> {
-        let mut statement = self.connection.prepare(
-            "SELECT id, data FROM session_message \
-             WHERE session_id = ?1 AND type IN ('user', 'assistant') ORDER BY seq",
-        )?;
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT {COLUMNS} FROM session_message \
+             WHERE session_id = ?1 AND type IN ('user', 'assistant') ORDER BY seq"
+        ))?;
         let mut rows = statement.query([self.id])?;
         while let Some(row) = rows.next()? {
-            if !each(row.get_ref(0)?.as_str()?, row.get_ref(1)?.as_bytes()?) {
+            let (data, parts) = self.stored(row)?;
+            let whole = parts.raw(data);
+            if !each(row.get_ref(0)?.as_str()?, whole.as_deref().unwrap_or(data)) {
                 break;
             }
         }
@@ -303,27 +332,43 @@ impl Store<'_> {
             .query_row(
                 &format!("SELECT {COLUMNS} FROM session_message WHERE id = ?2 AND session_id = ?1"),
                 (self.id, id),
-                row,
+                |row| self.row(row),
             )
             .optional()
     }
+
+    /// The message in `row`, its `COLUMNS`.
+    fn row(&self, row: &SqlRow) -> rusqlite::Result<Row> {
+        let (stored, parts) = self.stored(row)?;
+        let mut data = serde_json::from_slice(stored).unwrap_or(Value::Null);
+        parts.join(&mut data);
+        Ok(Row {
+            id: row.get(0)?,
+            kind: row.get(1)?,
+            seq: row.get(2)?,
+            written: Written {
+                message: row.get(3)?,
+                parts: parts.updated,
+            },
+            hash: hash_of(stored, &parts),
+            data,
+        })
+    }
+
+    /// What `row` holds as written, and the parts kept apart from it.
+    fn stored<'r>(&self, row: &'r SqlRow) -> rusqlite::Result<(&'r [u8], Parts)> {
+        let parts = match self.part_rows && row.get_ref(1)?.as_bytes()? == b"assistant" {
+            true => parts::of(&self.connection, row.get_ref(0)?.as_str()?)?,
+            false => Parts::default(),
+        };
+        Ok((row.get_ref(4)?.as_bytes()?, parts))
+    }
 }
 
-fn row(row: &SqlRow) -> rusqlite::Result<Row> {
-    let data = row.get_ref(4)?.as_bytes()?;
-    Ok(Row {
-        id: row.get(0)?,
-        kind: row.get(1)?,
-        seq: row.get(2)?,
-        updated: row.get(3)?,
-        hash: hash_of(data),
-        data: serde_json::from_slice(data).unwrap_or(Value::Null),
-    })
-}
-
-fn hash_of(data: &[u8]) -> u64 {
+fn hash_of(data: &[u8], parts: &Parts) -> u64 {
     let mut hasher = DefaultHasher::new();
     data.hash(&mut hasher);
+    parts.rows.hash(&mut hasher);
     hasher.finish()
 }
 

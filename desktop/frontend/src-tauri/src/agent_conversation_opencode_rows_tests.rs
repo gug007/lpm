@@ -1,7 +1,7 @@
 use super::*;
 use crate::agent_conversation::{Body, Reader};
 use crate::agent_last_answer_opencode::opencode_answers;
-use crate::agent_opencode_store::fixture::{answer, prompt, Db, SESSION};
+use crate::agent_opencode_store::fixture::{answer, completed, prompt, tool, Db, SESSION};
 use serde_json::json;
 
 fn ids(items: &[Item]) -> Vec<&str> {
@@ -153,4 +153,76 @@ fn the_newest_answer_is_the_last_one_with_words() {
         1,
     );
     assert!(none.unwrap().is_empty());
+}
+
+fn text(text: &str) -> serde_json::Value {
+    json!({ "type": "text", "text": text })
+}
+
+fn said(rows: &Rows) -> Vec<&str> {
+    let texts = rows.items().iter().filter_map(|item| match &item.body {
+        Body::Text { text, .. } => Some(text.as_str()),
+        _ => None,
+    });
+    texts.collect()
+}
+
+#[test]
+fn an_answer_kept_in_rows_of_its_own_is_followed_as_it_grows() {
+    let mut db = Db::in_parts();
+    db.put(SESSION, "u0", "user", 0, &prompt("Go"));
+    db.put(SESSION, "a0", "assistant", 5, &answer(json!([])));
+    let mut rows = open(&db, 10);
+    assert_eq!(ids(rows.items()), ["u0"]);
+
+    db.put_part(SESSION, "a0", 0, &text("Look"));
+    assert_eq!(rows.poll(), Polled::Grown);
+    assert_eq!(said(&rows), ["Look"]);
+    db.put_part(SESSION, "a0", 0, &text("Looking."));
+    assert_eq!(rows.poll(), Polled::Grown);
+    assert_eq!(said(&rows), ["Looking."]);
+    assert_eq!(rows.poll(), Polled::Same);
+
+    let ran = completed(json!({ "command": "ls" }), "a.js", json!({}));
+    db.put_part(SESSION, "a0", 1, &tool("shell", ran));
+    db.put_part(SESSION, "a0", 2, &text("Done."));
+    assert_eq!(rows.poll(), Polled::Grown);
+    assert_eq!(ids(rows.items()), ["u0", "a0:0", "a0:1", "a0:2"]);
+    assert_eq!(said(&rows), ["Looking.", "Done."]);
+    assert_eq!(rows.items(), open(&db, 10).items());
+
+    let answers = opencode_answers(&db.transcript().path, 1).unwrap();
+    assert_eq!(answers[0].text, "Looking.\n\nDone.");
+}
+
+#[test]
+fn a_part_that_happened_before_the_newest_one_read_is_noticed() {
+    let mut db = Db::in_parts();
+    db.put(SESSION, "a0", "assistant", 5, &answer(json!([])));
+    db.put_part(SESSION, "a0", 0, &text("One."));
+    db.put_part(SESSION, "a0", 1, &text("Two."));
+    let mut rows = open(&db, 10);
+    db.run(
+        "UPDATE session_part SET data = '{\"type\":\"text\",\"text\":\"One, late.\"}',
+           time_updated = time_updated - 1 WHERE ordinal = 0",
+    );
+    assert_eq!(rows.poll(), Polled::Grown);
+    assert_eq!(said(&rows), ["One, late.", "Two."]);
+}
+
+#[test]
+fn what_a_message_still_holds_comes_after_its_own_rows() {
+    let mut db = Db::in_parts();
+    db.put(
+        SESSION,
+        "a0",
+        "assistant",
+        5,
+        &says("All of it, as before."),
+    );
+    db.put(SESSION, "a1", "assistant", 15, &says("Last."));
+    db.put_part(SESSION, "a1", 0, &text("First."));
+    let rows = open(&db, 10);
+    assert_eq!(ids(rows.items()), ["a0:0", "a1:0", "a1:1"]);
+    assert_eq!(said(&rows), ["All of it, as before.", "First.", "Last."]);
 }

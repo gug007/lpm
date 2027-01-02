@@ -121,3 +121,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude hit its limit mid-sentence
 - Claude hit its limit at 99%
 - Claude hit its limit mid-flight
+- Claude needs your 2FA code. Again

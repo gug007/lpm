@@ -50,12 +50,12 @@ describe("paneHeaderItems", () => {
     ]);
   });
 
-  it("starts with the pinned tabs, which stand before the services", () => {
+  it("puts the pinned tabs between the services and the other tabs", () => {
     const pane = leaf(2);
     pane.tabs[0] = { ...pane.tabs[0], pinned: true };
     expect(paneHeaderItems(pane, ["web"])).toEqual([
-      { kind: "tab", idx: 0 },
       { kind: "service", name: "web" },
+      { kind: "tab", idx: 0 },
       { kind: "tab", idx: 1 },
     ]);
   });

@@ -19,7 +19,13 @@ const APP_COPY_HINT_RE =
   /·\s*ctrl\+c to copy|(?:shift|option)\+click to native select|(?:^|·)\s*(?:\^|⌃|ctrl\s*\+\s*)c copy(?:\s|$)/i;
 const APP_COPY_HINT_ROWS = 3;
 
-export function viewportShowsAppCopyHint(term: Pick<Terminal, "buffer" | "rows">): boolean {
+// What OpenCode draws under its message box. It names no chord while text is
+// selected, so this only tells that it's the program on screen.
+const OPENCODE_RE = /(?:^|\s)ctrl\+p commands(?:\s|$)/;
+
+type Screen = Pick<Terminal, "buffer" | "rows">;
+
+function lastRowsShow(term: Screen, pattern: RegExp): boolean {
   const buf = term.buffer.active;
   const end = Math.min(buf.viewportY + term.rows, buf.length);
   let checked = 0;
@@ -29,7 +35,11 @@ export function viewportShowsAppCopyHint(term: Pick<Terminal, "buffer" | "rows">
     const text = line.translateToString(true);
     if (!/\S/.test(text)) continue;
     checked++;
-    if (APP_COPY_HINT_RE.test(text)) return true;
+    if (pattern.test(text)) return true;
   }
   return false;
 }
+
+export const viewportShowsAppCopyHint = (term: Screen): boolean => lastRowsShow(term, APP_COPY_HINT_RE);
+
+export const viewportShowsOpenCode = (term: Screen): boolean => lastRowsShow(term, OPENCODE_RE);

@@ -1,14 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode, type RefObject } from "react";
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  pointerWithin,
-  rectIntersection,
   useDroppable,
   useSensor,
   useSensors,
-  type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
@@ -30,35 +27,11 @@ import {
 import type { PaneEdge } from "../paneMoves";
 import { landingIndex } from "../pinnedTabs";
 import { HeaderTab } from "./terminal/HeaderTab";
-import { MINI_VIEW_DROP_ID, isEdgeDropId, isStripDropId, parseEdgeDropId, stripDropPaneId, tabStripDropId } from "./tabDropIds";
+import { tabPreferringCollision } from "./tabCollision";
+import { MINI_VIEW_DROP_ID, isStripDropId, parseEdgeDropId, stripDropPaneId, tabStripDropId } from "./tabDropIds";
 import { MiniViewDropZone } from "./miniview/MiniViewDropZone";
 import { detectAICLI } from "../slashCommands";
 import type { AICLI } from "../types";
-
-// Tab droppables and strip droppables overlap: every tab's rect sits
-// inside its strip's rect, so corner- and center-based collision
-// strategies can pick the strip when the cursor is on a tab — especially
-// at the very-left edge of the first tab where their corners coincide,
-// sending the drop to the end of the list. Prefer the pointer-hit tab,
-// then a strip, then a pane edge; fall back to rect intersection when the
-// pointer isn't over anything (e.g. past the last tab in an empty strip
-// area). A pane edge only counts under the pointer, so a drag that just
-// grazes one never splits a pane.
-const tabPreferringCollision: CollisionDetection = (args) => {
-  const pointerHits = pointerWithin(args);
-  if (pointerHits.length > 0) {
-    const tabHit = pointerHits.find((c) => !isStripDropId(String(c.id)) && !isEdgeDropId(String(c.id)));
-    if (tabHit) return [tabHit];
-    const stripHits = pointerHits.filter((c) => isStripDropId(String(c.id)));
-    return stripHits.length > 0 ? stripHits : pointerHits;
-  }
-  return rectIntersection({
-    ...args,
-    droppableContainers: args.droppableContainers.filter(
-      (c) => !isEdgeDropId(String(c.id)) && c.id !== MINI_VIEW_DROP_ID,
-    ),
-  });
-};
 
 interface ActiveDrag {
   termId: string;
@@ -264,6 +237,7 @@ interface TabStripProps {
   tabIds: string[];
   // The ones that sort here; the pinned ones have a list of their own.
   sortedIds: string[];
+  scrollRef: RefObject<HTMLDivElement | null>;
   children: ReactNode;
 }
 
@@ -302,18 +276,29 @@ function LeadingDropIndicator() {
 // scopes reordering to this pane's tabs; the droppable lets a drag land
 // on the strip's empty space (so dropping onto a service-only pane still
 // works — nothing to collide with otherwise).
-export function TabStrip({ paneId, tabIds, sortedIds, children }: TabStripProps) {
+export function TabStrip({ paneId, tabIds, sortedIds, scrollRef, children }: TabStripProps) {
   const { setNodeRef } = useDroppable({ id: tabStripDropId(paneId) });
+  // The drop target is the part on screen: the row inside is as wide as all the
+  // tabs, which can reach over the pane beside it.
+  const setStrip = useCallback(
+    (node: HTMLDivElement | null) => {
+      scrollRef.current = node;
+      setNodeRef(node);
+    },
+    [scrollRef, setNodeRef],
+  );
   const { isCrossPaneTarget, overIndex } = useCrossPaneHover(paneId);
   const showTrailingIndicator = isCrossPaneTarget && overIndex === tabIds.length;
   return (
     <SortableContext id={paneId} items={sortedIds} strategy={horizontalListSortingStrategy}>
-      {/* pl-1 reserves space for the leading drop indicator, which is
-          absolute-positioned at left: -3px on the first tab — without it
-          the outer overflow-x-auto container clips the bar off-screen. */}
-      <div ref={setNodeRef} className="flex items-center gap-0.5 pl-1">
-        {children}
-        {showTrailingIndicator && <TrailingDropIndicator />}
+      <div ref={setStrip} className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+        {/* pl-1 reserves space for the leading drop indicator, which is
+            absolute-positioned at left: -3px on the first tab — without it
+            the overflow-x-auto container clips the bar off-screen. */}
+        <div className="flex items-center gap-0.5 pl-1">
+          {children}
+          {showTrailingIndicator && <TrailingDropIndicator />}
+        </div>
       </div>
     </SortableContext>
   );
@@ -330,7 +315,7 @@ interface SortableTabProps {
 // role="button" around the interactive tab, which WebKit then focuses
 // on click — confusing assistive tech with nested buttons.
 export function SortableTab({ id, paneId, index, children }: SortableTabProps) {
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, data: { paneId, index } });
   const { isCrossPaneTarget, overIndex } = useCrossPaneHover(paneId);
   const showLeadingIndicator = isCrossPaneTarget && overIndex === index;
   const style: React.CSSProperties = {

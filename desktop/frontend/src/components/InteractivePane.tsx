@@ -22,7 +22,7 @@ import {
   UploadAndQuoteForTerminal,
   UploadClipboardImageForTerminal,
 } from "../../bridge/commands";
-import { copyInAgent, sendTerminalInput, shellQuote } from "../terminal-io";
+import { sendTerminalInput, shellQuote } from "../terminal-io";
 import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
@@ -58,7 +58,7 @@ import { showImageSaveError } from "./terminal/imageSaveError";
 import { commandAbove, followCommands, lastCommandOutput, type CommandOutput } from "./terminal/commandOutput";
 import { CommandStrip } from "./terminal/CommandStrip";
 import { screenText } from "./terminal/screenText";
-import { viewportShowsAppCopyHint } from "./terminal/appCopyHint";
+import { appCopy } from "./terminal/appCopy";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
 import { HoveredLink, OUTSIDE_ONLY, type OutputLink, type PageOpeners } from "./terminal/terminalLinks";
 import { registerCommandLinkProvider } from "./terminal/commandLinkProvider";
@@ -728,17 +728,21 @@ function createInteractiveSession(
   // right after a drag the app is holding a selection, and Claude Code copies
   // it on Ctrl+C — its only external copy trigger. One-shot so a repeat ⌘C
   // can't turn into a bare interrupt once the selection is gone.
-  const canAppCopy = (): boolean =>
+  const findAppCopy = () =>
     lastAppDragAt !== 0 &&
     Date.now() - lastAppDragAt < APP_SELECTION_WINDOW_MS &&
-    term.modes.mouseTrackingMode !== "none" &&
-    viewportShowsAppCopyHint(term);
+    term.modes.mouseTrackingMode !== "none"
+      ? appCopy(term, terminalId)
+      : null;
+
+  const canAppCopy = (): boolean => findAppCopy() !== null;
 
   const tryAppCopy = (): boolean => {
-    if (!canAppCopy()) return false;
+    const copy = findAppCopy();
+    if (!copy) return false;
     lastAppDragAt = 0;
     lastUserInputAt = Date.now();
-    copyInAgent(terminalId).catch(() => {});
+    copy(terminalId).catch(() => {});
     return true;
   };
 

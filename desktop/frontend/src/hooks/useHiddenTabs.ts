@@ -1,35 +1,42 @@
 import { type DependencyList, type RefObject, useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { hiddenTabs, NO_HIDDEN_TABS, sameHiddenTabs, type HiddenTabs } from "./tabOverflow";
+import { hiddenTabs, NO_HIDDEN_TABS, sameHiddenTabs, stuckWidth, type HiddenTabs } from "./tabOverflow";
 
 export const STRIP_TAB_ATTR = "data-strip-tab";
-// On a group of tabs held in place at the strip's start.
+// On a group of tabs held in place once it reaches the strip's start.
 export const HELD_TABS_ATTR = "data-held-tabs";
 
+export const heldGroup = (strip: HTMLElement) => strip.querySelector<HTMLElement>(`[${HELD_TABS_ATTR}]`);
+
+export interface StripEnds extends HiddenTabs {
+  // Px of the strip's start that the tabs held there take up.
+  inset: number;
+}
+
 // Which of a scrolling strip's tabs (marked with data-strip-tab) sit past its
-// edges, re-read as it scrolls, resizes or its tabs change. The first `held` px
-// belong to the tabs that stay in place, which are never hidden.
+// edges, re-read as it scrolls or as it, its tabs or their widths change.
 export function useHiddenTabs(
   ref: RefObject<HTMLElement | null>,
   edges: { left: boolean; right: boolean },
   zone: number,
-  held: number,
   deps: DependencyList,
-): HiddenTabs {
-  const [hidden, setHidden] = useState<HiddenTabs>(NO_HIDDEN_TABS);
+): StripEnds {
+  const [ends, setEnds] = useState<StripEnds>({ ...NO_HIDDEN_TABS, inset: 0 });
   const { left, right } = edges;
 
   const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
     const view = el.getBoundingClientRect();
-    const scrolling = `[${STRIP_TAB_ATTR}]:not([${HELD_TABS_ATTR}] *)`;
-    const tabs = Array.from(el.querySelectorAll<HTMLElement>(scrolling), (tab) => {
+    const group = heldGroup(el);
+    const groupBox = group?.getBoundingClientRect();
+    const inset = groupBox ? stuckWidth(groupBox.left - view.left, groupBox.width, zone) : 0;
+    const tabs = Array.from(el.querySelectorAll<HTMLElement>(`[${STRIP_TAB_ATTR}]`), (tab) => {
       const box = tab.getBoundingClientRect();
-      return { key: tab.getAttribute(STRIP_TAB_ATTR)!, left: box.left, right: box.right };
+      return { key: tab.getAttribute(STRIP_TAB_ATTR)!, left: box.left, right: box.right, held: group?.contains(tab) };
     });
-    const next = hiddenTabs({ left: view.left + held, right: view.right }, tabs, { left, right }, zone);
-    setHidden((prev) => (sameHiddenTabs(prev, next) ? prev : next));
-  }, [ref, left, right, zone, held]);
+    const hidden = hiddenTabs({ left: view.left + inset, right: view.right }, tabs, { left, right }, zone);
+    setEnds((prev) => (prev.inset === inset && sameHiddenTabs(prev, hidden) ? prev : { ...hidden, inset }));
+  }, [ref, left, right, zone]);
 
   useEffect(() => {
     const el = ref.current;
@@ -37,6 +44,7 @@ export function useHiddenTabs(
     el.addEventListener("scroll", measure, { passive: true });
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => {
       el.removeEventListener("scroll", measure);
       observer.disconnect();
@@ -48,5 +56,5 @@ export function useHiddenTabs(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, ...deps]);
 
-  return hidden;
+  return ends;
 }

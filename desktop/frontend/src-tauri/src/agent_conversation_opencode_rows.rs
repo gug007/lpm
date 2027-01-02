@@ -7,7 +7,7 @@ use crate::agent_conversation_opencode::{Mark, OpenCodeParser};
 use crate::agent_conversation_opencode_agents as agents;
 use crate::agent_conversation_source::Source;
 use crate::agent_conversation_turn::Context;
-use crate::agent_opencode_store::{Row, Session, Stamp, Store};
+use crate::agent_opencode_store::{Row, Session, Stamp, Store, Written};
 use std::io;
 use std::path::Path;
 
@@ -21,7 +21,7 @@ pub(crate) struct Rows {
     /// Where the conversation was cut short when it was opened.
     end: i64,
     /// The newest change read.
-    updated: i64,
+    written: Written,
     stamp: Stamp,
     partial: bool,
 }
@@ -62,7 +62,7 @@ impl Rows {
             parser: OpenCodeParser::new(directory),
             read: Vec::with_capacity(found.len()),
             end,
-            updated: 0,
+            written: Written::default(),
             stamp,
             partial,
         };
@@ -79,7 +79,7 @@ impl Rows {
                 before: self.parser.mark(),
             });
             self.parser.feed(row);
-            self.updated = self.updated.max(row.updated);
+            self.written = self.written.newest(row.written);
         }
     }
 
@@ -116,7 +116,7 @@ impl Rows {
     /// The first message that isn't as it was read: where it goes among those
     /// read, and in the conversation.
     fn changed(&self, store: &Store, first: i64) -> rusqlite::Result<Option<(usize, i64)>> {
-        let written = store.written_since(first, self.end, self.updated)?;
+        let written = store.written_since(first, self.end, self.written)?;
         Ok(written.into_iter().find_map(|(seq, hash)| {
             match self.read.binary_search_by_key(&seq, |read| read.seq) {
                 Ok(at) if self.read[at].hash == hash => None,

@@ -42,6 +42,32 @@ fn prompts_and_replies_are_searched_and_what_tools_print_is_not() {
 }
 
 #[test]
+fn replies_kept_in_rows_of_their_own_are_searched() {
+    let mut db = Db::in_parts();
+    let ran = json!({ "status": "completed", "content": [{ "type": "text", "text": "coupon" }] });
+    db.put(SESSION, "msg_1", "user", 1, &prompt("Go"));
+    db.put(SESSION, "msg_2", "assistant", 2, &answer(json!([])));
+    db.put_part(SESSION, "msg_2", 0, &tool("shell", ran));
+    let text = json!({ "type": "text", "text": "The coupon \"HALF\" applies twice." });
+    db.put_part(SESSION, "msg_2", 1, &text);
+    let last = json!([{ "type": "text", "text": "No voucher." }]);
+    db.put(SESSION, "msg_3", "assistant", 3, &answer(last));
+    db.put_part(
+        SESSION,
+        "msg_3",
+        0,
+        &json!({ "type": "text", "text": "So:" }),
+    );
+    let transcripts = transcripts(Some(db.dir.path()), "/repo", 50);
+    let entries = |words: &str| -> Vec<String> {
+        let found = search(&transcripts, words, None, &|| false);
+        found.hits.into_iter().map(|hit| hit.item).collect()
+    };
+    assert_eq!(entries("coupon \"half\""), ["msg_2:1"]);
+    assert_eq!(entries("voucher"), ["msg_3:1"]);
+}
+
+#[test]
 fn opencode_1_has_nothing_to_search() {
     let db = Db::new();
     db.run("DROP TABLE session_message");

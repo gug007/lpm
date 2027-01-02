@@ -37,6 +37,29 @@ fn an_edit_opens_on_its_diff_and_before_it_is_made_on_what_it_would_change() {
 }
 
 #[test]
+fn a_call_kept_in_a_row_of_its_own_opens_on_what_it_printed() {
+    let mut db = Db::in_parts();
+    db.put(SESSION, "msg_1", "assistant", 1, &answer(json!([])));
+    db.put_part(
+        SESSION,
+        "msg_1",
+        0,
+        &json!({ "type": "text", "text": "On it." }),
+    );
+    let ran = completed(
+        json!({ "command": "npm test" }),
+        "4 passed\n",
+        json!({ "exit": 0 }),
+    );
+    db.put_part(SESSION, "msg_1", 1, &tool("shell", ran));
+    let expected = [
+        part_of("Command", Style::Code, "npm test"),
+        part_of("Output", Style::Code, "4 passed"),
+    ];
+    assert_eq!(shown(&db, "msg_1:1"), expected);
+}
+
+#[test]
 fn a_command_opens_on_what_it_printed_and_one_sent_away_on_what_it_came_back_with() {
     let mut db = Db::new();
     let input = json!({ "command": "npm test" });

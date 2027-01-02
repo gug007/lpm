@@ -5,7 +5,7 @@ const notePeerStopKey = vi.hoisted(() => vi.fn());
 vi.mock("../bridge/commands", () => ({ WriteTerminal }));
 vi.mock("./peer/stopKey", () => ({ notePeerStopKey }));
 
-import { copyInAgent, sendMessageEnter, sendTerminalInput, shellQuote } from "./terminal-io";
+import { copyInAgent, copyInOpenCode, sendMessageEnter, sendTerminalInput, shellQuote } from "./terminal-io";
 
 // The same texts and quoting as config.rs's shell_quote tests.
 const QUOTED: [text: string, quoted: string][] = [
@@ -77,5 +77,12 @@ describe("copyInAgent", () => {
     await sendTerminalInput("t1", "\x03");
     expect(WriteTerminal).toHaveBeenLastCalledWith("t1", "\x03");
     expect(notePeerStopKey).toHaveBeenCalledWith("t1", "\x03");
+  });
+});
+
+describe("copyInOpenCode", () => {
+  it("never sends a Ctrl+C, which quits OpenCode when nothing is selected", async () => {
+    await copyInOpenCode("t1");
+    expect(WriteTerminal.mock.calls).toEqual([["t1", "\x1b[99;6u"]]);
   });
 });

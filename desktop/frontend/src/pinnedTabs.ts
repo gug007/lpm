@@ -1,7 +1,7 @@
 import type { PaneNode, TerminalInstance } from "./paneTree";
 import type { PersistedPaneNode } from "./terminals";
 
-// A pane's pinned tabs stand together at the front of its strip. The order is
+// A pane's pinned tabs stand together, before its other tabs. The order is
 // put right as a tree is taken on (useTreeCore, savedTreeOf), so a pin, a drop, a
 // phone's reorder or a tab moved between panes can't leave one among the others.
 
