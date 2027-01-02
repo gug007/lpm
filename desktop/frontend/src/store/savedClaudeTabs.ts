@@ -60,9 +60,14 @@ export interface SavedTabMove {
   session: string;
 }
 
+export interface SavedTabsMoved {
+  moved: number;
+  failed: unknown[];
+}
+
 /** Moves the conversations of tabs that aren't running, one at a time, for
  *  their projects to go on with on `account` once they are opened. */
-export async function moveSavedClaudeTabs(moves: SavedTabMove[], account: string, label: string): Promise<void> {
+export async function moveSavedClaudeTabs(moves: SavedTabMove[], account: string): Promise<SavedTabsMoved> {
   const failed: unknown[] = [];
   let moved = 0;
   for (const { projectName, session } of moves) {
@@ -77,6 +82,10 @@ export async function moveSavedClaudeTabs(moves: SavedTabMove[], account: string
       (err) => failed.push(err),
     );
   }
+  return { moved, failed };
+}
+
+export function saySavedTabsMoved({ moved, failed }: SavedTabsMoved, label: string): void {
   if (moved > 0) toast.success(`${plural(moved, "tab")} that ${moved === 1 ? "isn't" : "aren't"} running will open on ${label}`);
   if (failed.length > 0) {
     toast.error(`Couldn't move ${plural(failed.length, "tab")} to ${label}: ${String(failed[0])}`);

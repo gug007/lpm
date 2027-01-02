@@ -27,7 +27,7 @@ vi.mock("../terminals", async (original) => ({
 }));
 
 import { useProjectClaudeTabs } from "./projectClaudeTabs";
-import { moveSavedClaudeTabs, savedClaudeTabs } from "./savedClaudeTabs";
+import { moveSavedClaudeTabs, savedClaudeTabs, saySavedTabsMoved } from "./savedClaudeTabs";
 
 const claude = (session: string, extra: Partial<PersistedTab> = {}): PersistedTab => ({
   label: "Claude",
@@ -112,8 +112,10 @@ describe("moveSavedClaudeTabs", () => {
     { projectName: "app-1", session: "s2" },
   ];
 
+  const moveAndSay = async () => saySavedTabsMoved(await moveSavedClaudeTabs(moves, "new"), "Personal");
+
   it("moves each conversation and says where the tabs will open", async () => {
-    await moveSavedClaudeTabs(moves, "new", "Personal");
+    await moveAndSay();
     expect(h.move.mock.calls).toEqual([
       ["app", "s1", "new"],
       ["app-1", "s2", "new"],
@@ -124,7 +126,7 @@ describe("moveSavedClaudeTabs", () => {
 
   it("goes on after one that fails, and says so", async () => {
     h.move.mockRejectedValueOnce("disk full");
-    await moveSavedClaudeTabs(moves, "new", "Personal");
+    await moveAndSay();
     expect(h.toast.success).toHaveBeenCalledWith("1 tab that isn't running will open on Personal");
     expect(h.toast.error).toHaveBeenCalledWith("Couldn't move 1 tab to Personal: disk full");
   });
@@ -133,7 +135,7 @@ describe("moveSavedClaudeTabs", () => {
   // of the conversation would start a file of its own.
   it("leaves one whose project was opened meanwhile to that project, where it runs", async () => {
     useProjectClaudeTabs.setState({ byProject: { app: { ids: [], selected: null, working: [], waiting: [] } } });
-    await moveSavedClaudeTabs(moves, "new", "Personal");
+    await moveAndSay();
     expect(h.move.mock.calls).toEqual([["app-1", "s2", "new"]]);
     expect(h.request.mock.calls).toEqual([["app", ["s1"], "new"]]);
     expect(h.toast.success).toHaveBeenCalledWith("1 tab that isn't running will open on Personal");

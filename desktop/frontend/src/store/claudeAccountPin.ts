@@ -4,6 +4,7 @@ import { yourAccount } from "../claudePoolText";
 import { accountChoiceText, mainAccountsText } from "../claudeProjectPool";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import { listPhrase } from "../cronDescribe";
+import { MACHINE } from "../machineWords";
 import { peerSlugOf } from "../peer/markers";
 import { projectsText } from "../projectsText";
 import type { ClaudeAccountChoice } from "../types";
@@ -50,7 +51,8 @@ export async function setClaudeAccountChoice(names: string[], choice: ClaudeAcco
     void useClaudePoolStore.getState().hydrate();
   }
   const nameOf = (id: string) => claudeAccountName(changed[0], id);
-  const text = `New Claude sessions in ${projectsText(changed, projects)} use ${choiceText(choice, nameOf)}`;
+  const where = machine ? ` on ${useMachineClaudeStore.getState().aliases[machine] ?? MACHINE.anotherMachine}` : "";
+  const text = `New Claude sessions in ${projectsText(changed, projects)}${where} use ${choiceText(choice, nameOf)}`;
   if (choice.kind === "main") {
     toast.success(text, { description: `${mainAccountsText(claudePoolOf(changed[0]), nameOf)}.` });
   } else {
