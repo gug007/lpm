@@ -38,6 +38,23 @@ describe("savedTime", () => {
     expect(saved(both, 180 * min, 486, "month").label).toBe("No time saved yet this month");
   });
 
+  it("says since when for all time, which begins with what is known of it", () => {
+    const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const shown = (d: Date, year?: "numeric") => d.toLocaleDateString(undefined, { month: "short", day: "numeric", year });
+    const all = (since?: string, commands = 9) =>
+      savedTime(
+        { commands, computers: [{ id: "here", workMs: 90 * min }, { id: "studio", workMs: 90 * min }], tookMs: 120 * min, done: [], since },
+        "all",
+        LIST,
+      );
+    const thisYear = new Date(new Date().getFullYear(), 0, 1);
+    const earlier = new Date(new Date().getFullYear() - 1, 11, 25);
+    expect(all(day(thisYear)).label).toBe(`1 h saved since ${shown(thisYear)}`);
+    expect(all(day(earlier)).label).toBe(`1 h saved since ${shown(earlier, "numeric")}`);
+    const nothing = savedTime(NO_HISTORY, "all", LIST);
+    expect([nothing.label, nothing.detail]).toEqual(["No time saved yet", "No command finished yet"]);
+  });
+
   it("says so when it is none", () => {
     const alone = saved({ here: 10 * min }, 10 * min, 1);
     expect([alone.some, alone.label]).toEqual([false, "No time saved yet today"]);

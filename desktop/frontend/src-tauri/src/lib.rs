@@ -833,6 +833,7 @@ mod workchoice;
 mod workoutput;
 mod workruns;
 mod worksaved;
+mod worktotals;
 mod worksharing;
 mod workwaits;
 mod worktree_files;

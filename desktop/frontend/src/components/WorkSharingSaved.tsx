@@ -1,14 +1,16 @@
-import { PERIODS, type Period, type SavedTime } from "../workHistory";
+import type { PERIODS, Period, SavedTime } from "../workHistory";
 import { SegmentedControl } from "./ui/SegmentedControl";
 
 // How long each computer worked in the picked period, which is what the time
 // saved comes from.
 export function WorkSharingSaved({
   saved,
+  periods,
   period,
   onPeriod,
 }: {
   saved: SavedTime;
+  periods: typeof PERIODS;
   period: Period;
   onPeriod: (period: Period) => void;
 }) {
@@ -18,7 +20,7 @@ export function WorkSharingSaved({
       <SegmentedControl
         ariaLabel="Time saved"
         value={period}
-        options={PERIODS}
+        options={periods}
         onChange={onPeriod}
         fullWidth
         compact

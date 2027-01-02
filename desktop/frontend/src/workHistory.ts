@@ -1,17 +1,31 @@
 import { count } from "./count";
+import { parseIsoDate } from "./jobsScheduleRules";
 import { span } from "./keepAwake";
 import { computerName, type SharingComputer } from "./workSharing";
 
-export type Period = "today" | "week" | "month";
+export type Period = "today" | "week" | "month" | "all";
 
-export const PERIODS: { value: Period; label: string; said: string }[] = [
-  { value: "today", label: "Today", said: "today" },
-  { value: "week", label: "Week", said: "this week" },
-  { value: "month", label: "Month", said: "this month" },
+export const PERIODS: { value: Period; label: string }[] = [
+  { value: "today", label: "Today" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+  { value: "all", label: "All time" },
 ];
 
-export function saidOf(period: Period): string {
-  return PERIODS.find((p) => p.value === period)!.said;
+const SAID = { today: "today", week: "this week", month: "this month" };
+
+// "since Dec 25", with its year once that is another one.
+function sinceDay(day: string | undefined, now: Date): string {
+  const date = day && parseIsoDate(day);
+  if (!date) return "";
+  const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric";
+  return `since ${date.toLocaleDateString(undefined, { month: "short", day: "numeric", year })}`;
+}
+
+// The period as a sentence ends with it. All time is no longer than what is
+// known of it, so it goes by its first day; "" before there is one.
+export function saidOf(period: Period, history: WorkHistory, now = new Date()): string {
+  return period === "all" ? sinceDay(history.since, now) : SAID[period];
 }
 
 // A command that finished, on the computer with the id `on`.
@@ -34,6 +48,8 @@ export interface WorkHistory {
   tookMs: number;
   // The last one to finish first, and no more than the last hundred.
   done: DoneCommand[];
+  // For all time, the day the first command it knows of was at work.
+  since?: string;
 }
 
 export const NO_HISTORY: WorkHistory = { commands: 0, computers: [], tookMs: 0, done: [] };
@@ -54,8 +70,9 @@ export interface SavedTime {
 // The time saved by working at the same time, and how long each computer worked.
 // It all adds up in whole minutes, as shown.
 export function savedTime(history: WorkHistory, period: Period, computers: SharingComputer[]): SavedTime {
-  const none = { label: `No time saved yet ${saidOf(period)}`, some: false };
-  if (history.commands === 0) return { ...none, detail: `No command finished ${saidOf(period)}`, shares: [] };
+  const said = saidOf(period, history);
+  const none = { label: `No time saved yet ${said}`.trim(), some: false };
+  if (history.commands === 0) return { ...none, detail: `No command finished ${said || "yet"}`, shares: [] };
   const minutes = (ms: number) => Math.round(ms / 60_000);
   // Its place in the list, so that a computer keeps its color; past the end when it isn't there.
   const place = (id: string) => [...computers.map((c) => c.id), id].indexOf(id);
@@ -71,6 +88,6 @@ export function savedTime(history: WorkHistory, period: Period, computers: Shari
   const took = minutes(history.tookMs);
   const detail = `${count(history.commands, "command", "commands")}, ${worked(work)} of work`;
   if (work <= took) return { ...none, detail, shares };
-  const label = `${span(work - took)} saved ${saidOf(period)}`;
+  const label = `${span(work - took)} saved ${said}`.trim();
   return { label, detail: `${detail} in ${worked(took)}`, some: true, shares };
 }

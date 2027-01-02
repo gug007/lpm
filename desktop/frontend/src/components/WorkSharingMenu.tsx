@@ -28,7 +28,7 @@ export function WorkSharingMenu({
 }) {
   const { work, readAt, setOn, setSparing, stop, use } = controls;
   const { computers, waiting, sparing } = work;
-  const { period, setPeriod, read } = past;
+  const { periods, period, setPeriod, read } = past;
   const rest = computers.filter((c) => !canTakeWork(c));
   const here = computers.find((c) => c.id === HERE);
   const saved = read && savedTime(read.history, read.period, computers);
@@ -52,7 +52,7 @@ export function WorkSharingMenu({
         )}
         <p className="mt-0.5 text-[12px] leading-[17px] text-[var(--text-secondary)]">{sharingSummary(work)}</p>
       </div>
-      {saved && <WorkSharingSaved saved={saved} period={period} onPeriod={setPeriod} />}
+      {saved && <WorkSharingSaved saved={saved} periods={periods} period={period} onPeriod={setPeriod} />}
       {computers.filter(canTakeWork).map((c) => (
         <WorkSharingRow
           key={c.id}
@@ -73,7 +73,7 @@ export function WorkSharingMenu({
       {read && done.length > 0 && (
         <div className={`${SECTION} pt-2`}>
           <WorkSharingDone
-            title={`Done ${saidOf(read.period)}`}
+            title={`Done ${saidOf(read.period, read.history)}`}
             done={done}
             count={read.history.commands}
             computers={computers}
