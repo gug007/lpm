@@ -781,10 +781,13 @@ Once a run is over, how long it waited and ran and on which computer goes to
 (`sentTo`: `on` and `prefer`) and how long each computer kept it waiting (`waits`,
 in milliseconds) for another command (`busy`), for memory or disk (`room`) or for a
 person's yes (`answer`) (`workwaits.rs`). `work_history` with
-`{ project, period }`, where the period is `today`, `week` (from Monday) or `month`
-(from the 1st), answers the menu's time saved and its list of what is done from there
-(`worksaved.rs`): the time saved is how long the computers worked in all, less how
-long at least one of them did.
+`{ project, period }`, where the period is `today`, `week` (from Monday), `month`
+(from the 1st) or `all`, answers the menu's time saved and its list of what is done
+from there (`worksaved.rs`): the time saved is how long the computers worked in all,
+less how long at least one of them did. For `all` it also says the day it goes back to
+(`since`). Before the record is cut, what goes is added up by day in
+`~/.lpm/work-totals.json` (`worktotals.rs`), which every period counts along. A host
+from before `all` refuses it as an unknown variant, and its menu goes without.
 
 The end of what each run prints (64 KB) is kept in memory (`workoutput.rs`), also for
 the last 20 that are over. `work_output` with `{ project, id }` → `{ text, ended }`, or
