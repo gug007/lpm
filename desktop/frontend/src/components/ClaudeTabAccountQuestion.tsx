@@ -127,7 +127,7 @@ export function ClaudeTabAccountQuestion() {
         </>
       }
       secondaryLabel={choice ? "New sessions only" : undefined}
-      onSecondary={() => void answerTabAccountQuestion([])}
+      onSecondary={() => void answerTabAccountQuestion([], going)}
       confirmLabel={count === 0 ? "Move tabs" : count === 1 ? "Move 1 tab" : `Move ${count} tabs`}
       confirmDisabled={count === 0}
       onConfirm={() => void answerTabAccountQuestion(going)}

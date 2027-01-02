@@ -15,7 +15,7 @@ import { useAppStore } from "./app";
 import { claudeAccountName, claudeMachine } from "./claudeAccountName";
 import type { ProjectTabsOnAccount } from "./claudeAccountPick";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
-import { moveClaudeTabs } from "./claudeTabMoving";
+import { moveClaudeTabs, tabsToMove } from "./claudeTabMoving";
 import { useMachineClaudeStore } from "./machineClaude";
 import { okToUseAccount } from "./orgAccountQuestion";
 import { useProjectClaudeTabs } from "./projectClaudeTabs";
@@ -171,16 +171,15 @@ export function forgetAwayClaudeTabs(): void {
   useAwayClaudeTabs.setState({ away: [] });
 }
 
-/** Sets the account of the projects on the other computer, as picking it there
- *  would, then moves the ticked tabs. */
-export async function moveAwayClaudeTabs(away: AwayClaudeTabs, ids: string[]): Promise<void> {
-  const { slug, account, projectNames } = away;
-  if (!account) return;
-  const moving = (away.tabs ?? [])
-    .map((p) => ({ ...p, tabs: p.tabs.filter((t) => ids.includes(t.id)) }))
-    .filter((p) => p.tabs.length > 0);
-  const own = moving.filter((p) => p.own).map((p) => p.projectName);
+/** Sets the account of the projects on the other computer that `changed` here,
+ *  as picking it there would, then moves the ticked tabs. */
+export async function moveAwayClaudeTabs(away: AwayClaudeTabs, ids: string[], changed: string[]): Promise<void> {
+  const { slug, account } = away;
+  const projectNames = away.projectNames.filter((p) => changed.includes(peerRawName(p)));
+  if (!account || projectNames.length === 0) return;
+  const moving = (set: string[]) => tabsToMove(away.tabs ?? [], ids, away.projectNames, set);
+  const own = moving(projectNames).filter((p) => p.own).map((p) => p.projectName);
   if (!(await okToUseAccount([...projectNames, ...own], account, "project"))) return;
   const set = await setClaudeAccountChoice(projectNames, { kind: "pin", id: account === MAIN_LOGIN ? "" : account });
-  if (set.length > 0) await moveClaudeTabsThere(slug, set, moving, account);
+  if (set.length > 0) await moveClaudeTabsThere(slug, set, moving(set), account);
 }

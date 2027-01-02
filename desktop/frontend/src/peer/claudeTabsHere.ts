@@ -28,10 +28,12 @@ const strings = (value: unknown): string[] =>
 // go to it on the asker's behalf.
 const projectsOf = (args: Record<string, unknown>) => strings(args.projects).filter((p) => !isPeerName(p));
 
-// Only the Claude tabs' own: a plain shell goes by the command it runs.
+// Every tab, as tabs of one name are told apart by their place in the strip, but
+// only the Claude tabs by name: a plain shell goes by the command it runs.
 function namesOf({ tabs, names, projectName }: ProjectTabsOnAccount): Record<string, string> {
   const all = names ?? useTerminalTitles.getState().byProject[projectName] ?? {};
-  return Object.fromEntries(tabs.flatMap((t) => (t.id in all ? [[t.id, all[t.id]]] : [])));
+  const claude = new Set(tabs.map((t) => t.id));
+  return Object.fromEntries(Object.entries(all).map(([id, name]) => [id, claude.has(id) ? name : ""]));
 }
 
 async function tabsHere(args: Record<string, unknown>): Promise<ClaudeTabsAnswer> {

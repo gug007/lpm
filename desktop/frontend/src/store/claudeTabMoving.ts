@@ -35,6 +35,24 @@ export async function claudeTabsOf(projectNames: string[]): Promise<ProjectTabsO
   return [...theirs, ...own.map((p) => ({ ...p, own: true, selected: null }))];
 }
 
+/** The tabs of `asked` with these ids that can move once the account of the
+ *  projects in `set`, of those it was `picked` for, is changed. Those of a
+ *  project it couldn't be set for stay, and those of its copies with them. */
+export function tabsToMove(
+  asked: ProjectTabsOnAccount[],
+  ids: string[],
+  picked: string[],
+  set: string[],
+): ProjectTabsOnAccount[] {
+  const { projects } = useAppStore.getState();
+  const unset = picked.filter((name) => !set.includes(name));
+  const copies = [...followersOf(unset, projects), ...ownAccountCopiesOf(unset, projects)];
+  const stay = [...unset, ...copies.filter((name) => !set.includes(name))];
+  return asked
+    .map((p) => ({ ...p, tabs: p.tabs.filter((t) => ids.includes(t.id)) }))
+    .filter((p) => p.tabs.length > 0 && !stay.includes(p.projectName));
+}
+
 /** Moves these tabs to `account`: the conversations of those that aren't
  *  running, whose outcome it answers, then the running ones, in the projects'
  *  own views. */

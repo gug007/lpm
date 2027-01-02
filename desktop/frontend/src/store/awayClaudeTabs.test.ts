@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("../../bridge/commands", () => ({ PeerInvoke: h.peer }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+vi.mock("../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("../peer/route", () => ({ watchConnectedPeers: () => () => {}, subscribeEveryPeer: () => () => {} }));
 vi.mock("../peer/claudeTabsHere", () => ({
   CLAUDE_TABS: "project_claude_tabs",
@@ -18,7 +19,10 @@ vi.mock("../peer/claudeTabsHere", () => ({
 vi.mock("../notifications/toast", () => ({ toast: h.toast }));
 vi.mock("./claudeAccountPin", () => ({ setClaudeAccountChoice: h.choose }));
 vi.mock("./orgAccountQuestion", () => ({ okToUseAccount: h.ok }));
-vi.mock("./claudeTabMoving", () => ({ moveClaudeTabs: h.move }));
+vi.mock("./claudeTabMoving", async (original) => ({
+  ...(await original<typeof import("./claudeTabMoving")>()),
+  moveClaudeTabs: h.move,
+}));
 
 import type { ProjectInfo } from "../types";
 import { useAccountsStore } from "./accounts";
@@ -198,7 +202,7 @@ describe("moving its tabs", () => {
   const ids = [peer("web-4"), peer("s1")];
 
   it("sets the account there, then has it move them under its own names", async () => {
-    await moveAwayClaudeTabs(away(), [...ids, "t1"]);
+    await moveAwayClaudeTabs(away(), [...ids, "t1"], ["web"]);
     expect(h.choose).toHaveBeenCalledWith([peer("web")], { kind: "pin", id: "w7" });
     expect(h.peer).toHaveBeenLastCalledWith(SLUG, "move_project_claude_tabs", {
       projects: ["web"],
@@ -211,66 +215,111 @@ describe("moving its tabs", () => {
 
   it("moves one open here in its own view, so the tab follows", async () => {
     useProjectClaudeTabs.setState({ byProject: { [peer("web")]: { ids: [peer("web-4")], selected: null, working: [], waiting: [] } } });
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.move).toHaveBeenCalledWith([expect.objectContaining({ projectName: peer("web"), tabs: [{ id: peer("web-4"), from: "default" }] })], "w7");
     expect(h.peer).toHaveBeenLastCalledWith(SLUG, "move_project_claude_tabs", { projects: ["web"], ids: ["s1"], account: "w7" });
   });
 
   it("only sets the account when no tab is ticked", async () => {
     h.peer.mockClear();
-    await moveAwayClaudeTabs(away(), []);
+    await moveAwayClaudeTabs(away(), [], ["web"]);
     expect(h.choose).toHaveBeenCalled();
     expect(h.peer).not.toHaveBeenCalled();
   });
 
   it("calls the main login by the name a pin gives it", async () => {
     pickAwayAccount(SLUG, "default");
-    await moveAwayClaudeTabs(away(), []);
+    await moveAwayClaudeTabs(away(), [], ["web"]);
     expect(h.choose).toHaveBeenCalledWith([peer("web")], { kind: "pin", id: "" });
   });
 
   it("changes nothing when the person won't use that account, or it can't be set", async () => {
     h.peer.mockClear();
     h.ok.mockResolvedValue(false);
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.choose).not.toHaveBeenCalled();
     expect(h.ok).toHaveBeenCalledWith([peer("web")], "w7", "project");
     h.ok.mockResolvedValue(true);
     h.choose.mockResolvedValue([]);
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.peer).not.toHaveBeenCalled();
+  });
+
+  describe("of two projects", () => {
+    const both = [
+      ...ANSWER,
+      { projectName: "api", selected: null, tabs: [{ id: "api-1", from: "default" }], names: {} },
+      { projectName: "api-1", selected: null, own: true, tabs: [{ id: "s2", from: "default", closed: true }], names: {} },
+    ];
+    const all = [...ids, peer("api-1"), peer("s2")];
+
+    beforeEach(async () => {
+      useAppStore.setState({
+        projects: [
+          { name: "web" },
+          { name: "api" },
+          { name: peer("web") },
+          { name: peer("web-1"), parentName: peer("web") },
+          { name: peer("api") },
+          { name: peer("api-1"), parentName: peer("api"), claudeAccount: "w7" },
+        ] as ProjectInfo[],
+      });
+      answers(both);
+      askAwayClaudeTabs(["web", "api"], "a1");
+      await vi.waitFor(() => expect(away().tabs).toHaveLength(4));
+    });
+
+    // They were moved all the same, or reported as no longer there.
+    it("leaves the tabs of one whose account couldn't be set there, its copies' included", async () => {
+      h.choose.mockResolvedValue([peer("web")]);
+      useProjectClaudeTabs.setState({ byProject: { [peer("api")]: { ids: [peer("api-1")], selected: null, working: [], waiting: [] } } });
+      await moveAwayClaudeTabs(away(), all, ["web", "api"]);
+      expect(h.move).toHaveBeenCalledWith([], "w7");
+      expect(h.peer).toHaveBeenLastCalledWith(SLUG, "move_project_claude_tabs", { projects: ["web"], ids: ["web-4", "s1"], account: "w7" });
+      expect(h.toast.error).not.toHaveBeenCalled();
+    });
+
+    it("changes only those that changed here", async () => {
+      await moveAwayClaudeTabs(away(), all, ["web"]);
+      expect(h.choose).toHaveBeenCalledWith([peer("web")], { kind: "pin", id: "w7" });
+      expect(h.ok).toHaveBeenCalledWith([peer("web")], "w7", "project");
+      expect(h.peer).toHaveBeenLastCalledWith(SLUG, "move_project_claude_tabs", { projects: ["web"], ids: ["web-4", "s1"], account: "w7" });
+      h.choose.mockClear();
+      await moveAwayClaudeTabs(away(), all, []);
+      expect(h.choose).not.toHaveBeenCalled();
+    });
   });
 
   it("asks about an account an organization may pay for on behalf of a copy with its own setting too", async () => {
     useAwayClaudeTabs.setState({ away: [{ ...away(), tabs: away().tabs!.map((p, i) => ({ ...p, own: i === 1 })) }] });
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.ok).toHaveBeenCalledWith([peer("web"), peer("web-1")], "w7", "project");
-    await moveAwayClaudeTabs(away(), [peer("web-4")]);
+    await moveAwayClaudeTabs(away(), [peer("web-4")], ["web"]);
     expect(h.ok).toHaveBeenLastCalledWith([peer("web")], "w7", "project");
   });
 
   it("says which stayed behind, and why", async () => {
     answers(ANSWER, { found: 2, failed: ["disk full"] });
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.toast.success).toHaveBeenCalledWith("1 tab on Studio is moving to Work");
     expect(h.toast.error).toHaveBeenCalledWith("Couldn't move 1 tab on Studio to Work: disk full");
   });
 
   it("says which were gone by then, were it all of them", async () => {
     answers(ANSWER, { found: 0, failed: [] });
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.toast.success).not.toHaveBeenCalled();
     expect(h.toast.error).toHaveBeenCalledWith("2 tabs on Studio are no longer there");
   });
 
   it("doesn't claim they stayed when the answer was lost on the way", async () => {
     answers(ANSWER, new Error("peer request timed out"));
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.toast.error).toHaveBeenLastCalledWith("Studio didn't say whether its tabs moved to Work", {
       description: "Studio took too long to answer.",
     });
     answers(ANSWER, new Error("unknown Claude account: w7"));
-    await moveAwayClaudeTabs(away(), ids);
+    await moveAwayClaudeTabs(away(), ids, ["web"]);
     expect(h.toast.error).toHaveBeenLastCalledWith("Couldn't move the tabs on Studio to Work: Unknown Claude account: w7.");
   });
 });

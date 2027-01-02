@@ -124,7 +124,7 @@ describe("ClaudeTabAccountQuestion", () => {
     expect(button("Move tabs").disabled).toBe(true);
     expect(document.body.textContent).not.toContain("has its turn interrupted");
     act(() => button("New sessions only").click());
-    expect(mocks.answer).toHaveBeenCalledWith([]);
+    expect(mocks.answer).toHaveBeenCalledWith([], []);
   });
 
   it("tells tabs with the same name apart by their place in the strip", () => {
@@ -343,6 +343,15 @@ describe("ClaudeTabAccountQuestion", () => {
       act(() => box("Ship the cart").click());
       expect(box("Ship the cart").checked).toBe(false);
       expect(box("Also change on Studio").checked).toBe(true);
+    });
+
+    // It said the computer changes along, then left it on its old account.
+    it("changes along for new sessions only too, when a tab of its own is all that ticked it", () => {
+      show({});
+      act(() => box("Ship the cart").click());
+      expect(box("Also change on Studio").checked).toBe(true);
+      act(() => button("New sessions only").click());
+      expect(mocks.answer).toHaveBeenCalledWith([], ["t1", there("t9")]);
     });
 
     it("lets go of all its tabs when unticked", () => {

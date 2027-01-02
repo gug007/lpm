@@ -6,6 +6,7 @@ vi.mock("../boardCardSession", () => ({
 }));
 vi.mock("../store/claudeTabMoving", () => ({ claudeTabsOf: h.tabsOf, moveClaudeTabs: h.move }));
 
+import { tabNames } from "../hooks/useTabNames";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { answerHere } from "./claudeTabsHere";
 
@@ -29,10 +30,17 @@ it("leaves every other command to Tauri", () => {
 describe("a paired computer asking about the Claude tabs here", () => {
   it("is told those of the projects that have any, by name, open or not", async () => {
     expect(await answerHere("project_claude_tabs", { projects: ["web"] })).toEqual([
-      { ...OPEN, names: { "web-4": "Fix login", "web-5": "Claude" } },
+      { ...OPEN, names: { "web-3": "", "web-4": "Fix login", "web-5": "Claude" } },
       CLOSED,
     ]);
     expect(h.tabsOf).toHaveBeenCalledWith(["web"]);
+  });
+
+  it("is told where tabs of one name sit in the strip, without the names of the others", async () => {
+    useTerminalTitles.setState({ byProject: { web: { "web-3": "mysql -u root", "web-4": "Claude", "web-5": "Claude" } } });
+    const [{ names }] = (await answerHere("project_claude_tabs", { projects: ["web"] })) as [{ names: Record<string, string> }];
+    expect(tabNames(names, ["web-4", "web-5"])).toEqual(["Claude · tab 2", "Claude · tab 3"]);
+    expect(JSON.stringify(names)).not.toContain("mysql");
   });
 
   it("has the ticked ones moved that are still there", async () => {

@@ -471,7 +471,8 @@ host without them answers `Command … not found`.
   setting of their own (`own`) that has any, `{ projectName, own?, selected, names, tabs: [{ id,
   from, closed?, session? }] }`. `id` is the tab's terminal, or its conversation when
   `closed`, which is a saved tab with no terminal running; `from` is the host's account
-  id. Nothing is opened or started for the answer.
+  id. `names` holds every tab of the project in strip order, for its place there, with an
+  empty name for one that isn't Claude's. Nothing is opened or started for the answer.
 - `{ "cmd": "move_project_claude_tabs", "args": { "projects", "ids", "account" } }` →
   `{ found, failed: [reason] }`. The host moves those tabs to its `account` the way its
   own question does: a closed one by its conversation, a running one in its project's

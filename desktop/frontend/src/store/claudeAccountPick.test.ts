@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   moveAway: vi.fn(),
   away: [] as unknown[],
   visit: vi.fn(),
+  toast: { loading: vi.fn(), dismiss: vi.fn() },
   mirror: false,
   projects: [] as unknown[],
 }));
@@ -39,10 +40,12 @@ vi.mock("./awayClaudeTabs", () => ({
   claudeTabsThere: mocks.tabsThere,
   moveClaudeTabsThere: mocks.moveThere,
   moveAwayClaudeTabs: mocks.moveAway,
-  awayChanges: (a: { on: boolean }) => a.on,
+  awayChanges: (a: { slug: string; on: boolean }, ids: string[]) => a.on || ids.some((id) => id.startsWith(`peer-${a.slug}-`)),
   useAwayClaudeTabs: { getState: () => ({ away: mocks.away }) },
 }));
 vi.mock("./claudeAccountName", () => ({ claudeAccountName: (_p: string, id: string) => id, claudeMachine: () => undefined }));
+vi.mock("./machineClaude", () => ({ useMachineClaudeStore: { getState: () => ({ aliases: { abcdef12: "Studio" } }) } }));
+vi.mock("../notifications/toast", () => ({ toast: mocks.toast }));
 vi.mock("./claudeTabMoves", () => ({ requestClaudeTabMoves: mocks.requestMoves }));
 
 import { answerTabAccountQuestion, dismissTabAccountQuestion, pickClaudeAccount, useTabAccountQuestion } from "./claudeAccountPick";
@@ -343,14 +346,14 @@ describe("a copy not opened since lpm started", () => {
     await pickClaudeAccount(["lpm"], side);
     mocks.setChoice.mockResolvedValue([]);
     await answerTabAccountQuestion(["s1", "kept"]);
-    expect(mocks.moveSaved).toHaveBeenCalledWith([], "side");
+    expect(mocks.moveSaved).not.toHaveBeenCalled();
     expect(mocks.requestMoves).not.toHaveBeenCalled();
   });
 
   it("keeps its tabs where they are when the account can't be set", async () => {
     mocks.setChoice.mockResolvedValue([]);
     await answerTabAccountQuestion(["s1", "kept"]);
-    expect(mocks.moveSaved).toHaveBeenCalledWith([], "side");
+    expect(mocks.moveSaved).not.toHaveBeenCalled();
     expect(mocks.requestMoves).not.toHaveBeenCalled();
   });
 });
@@ -369,7 +372,23 @@ describe("a connected computer with the same project", () => {
     mocks.away = [{ slug: "aaaaaaaa", on: true }, { slug: "bbbbbbbb", on: false }];
     await answerTabAccountQuestion(["t1", "peer-aaaaaaaa-t9"]);
     expect(mocks.requestMoves.mock.calls).toEqual([["lpm", ["t1"], "side"]]);
-    expect(mocks.moveAway.mock.calls).toEqual([[mocks.away[0], ["t1", "peer-aaaaaaaa-t9"]]]);
+    expect(mocks.moveAway.mock.calls).toEqual([[mocks.away[0], ["t1", "peer-aaaaaaaa-t9"], ["lpm"]]]);
+  });
+
+  it("changes for new sessions only as well, when shown as changing by its ticked tabs", async () => {
+    await pickClaudeAccount(["lpm"], side);
+    mocks.away = [{ slug: "aaaaaaaa", on: false }, { slug: "bbbbbbbb", on: false }];
+    await answerTabAccountQuestion([], ["t1", "peer-aaaaaaaa-t9"]);
+    expect(mocks.requestMoves).not.toHaveBeenCalled();
+    expect(mocks.moveAway.mock.calls).toEqual([[mocks.away[0], [], ["lpm"]]]);
+  });
+
+  it("keeps its account when the one here can't be set", async () => {
+    await pickClaudeAccount(["lpm"], side);
+    mocks.away = [{ slug: "aaaaaaaa", on: true }];
+    mocks.setChoice.mockResolvedValue([]);
+    await answerTabAccountQuestion(["t1", "peer-aaaaaaaa-t9"]);
+    expect(mocks.moveAway).not.toHaveBeenCalled();
   });
 
   it("isn't asked when nothing here has to move", async () => {
@@ -432,13 +451,66 @@ describe("a project on a paired computer", () => {
     expect(mocks.setChoice.mock.calls).toEqual([[[PEER], { kind: "pin", id: "work" }]]);
   });
 
-  it("doesn't wait long for it", async () => {
+  it("doesn't wait long for it, and says what it waits for", async () => {
     vi.useFakeTimers();
+    mocks.toast.loading.mockReturnValue("checking");
     mocks.tabsThere.mockReturnValue(new Promise(() => {}));
     const picked = pickClaudeAccount([PEER], side);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(mocks.toast.loading).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(mocks.toast.loading).toHaveBeenCalledWith("Checking the Claude tabs on Studio…");
+    expect(mocks.toast.dismiss).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(4_500);
     await picked;
+    expect(mocks.toast.dismiss).toHaveBeenCalledWith("checking");
     expect(mocks.setChoice).toHaveBeenCalledWith([PEER], side);
     vi.useRealTimers();
+  });
+
+  it("says nothing of a computer that answers at once", async () => {
+    mocks.tabsThere.mockResolvedValue(theirs);
+    await pickClaudeAccount([PEER], side);
+    expect(mocks.toast.loading).not.toHaveBeenCalled();
+    expect(mocks.toast.dismiss).not.toHaveBeenCalled();
+  });
+
+  // The open question went away unanswered, and its pick with it.
+  it("asks after the question about another project that opened while it took its time", async () => {
+    let late = (_tabs: unknown) => {};
+    mocks.tabsThere.mockReturnValueOnce(new Promise((done) => (late = done)));
+    const first = pickClaudeAccount([PEER], side);
+    await vi.waitFor(() => expect(mocks.tabsThere).toHaveBeenCalled());
+    mocks.projects = [...mocks.projects, { name: "lpm" }];
+    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1"], selected: "t1", working: [], waiting: [] } } });
+    await pickClaudeAccount(["lpm"], side);
+    mocks.tabsThere.mockResolvedValue([theirs[1]]);
+    late(theirs);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(useTabAccountQuestion.getState().question?.projectNames).toEqual(["lpm"]);
+
+    await answerTabAccountQuestion(["t1"]);
+    await first;
+    expect(mocks.setChoice.mock.calls).toEqual([[["lpm"], side]]);
+    expect(useTabAccountQuestion.getState().question).toMatchObject({ projectNames: [PEER], asked: [theirs[1]] });
+  });
+
+  it("changes at once behind another project's question when it has nothing to ask", async () => {
+    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1"], selected: "t1", working: [], waiting: [] } } });
+    await pickClaudeAccount(["lpm"], side);
+    mocks.tabsThere.mockResolvedValue([]);
+    await pickClaudeAccount([PEER], side);
+    expect(mocks.setChoice.mock.calls).toEqual([[[PEER], side]]);
+    expect(useTabAccountQuestion.getState().question?.projectNames).toEqual(["lpm"]);
+  });
+
+  it("leaves the tabs of a copy with its own account when its project's can't be set", async () => {
+    mocks.projects = [{ name: PEER }, { name: `${PEER}-1`, parentName: PEER, claudeAccount: "work" }, { name: "peer-abcdef12-api" }];
+    const own = { ...theirs[1], own: true };
+    mocks.tabsThere.mockResolvedValue([theirs[0], { projectName: "peer-abcdef12-api", tabs: [{ id: "peer-abcdef12-t4", from: "main" }], selected: null }, own]);
+    await pickClaudeAccount([PEER, "peer-abcdef12-api"], side);
+    mocks.setChoice.mockResolvedValue(["peer-abcdef12-api"]);
+    await answerTabAccountQuestion(["peer-abcdef12-t1", "peer-abcdef12-t4", "peer-abcdef12-s1"]);
+    expect(mocks.moveThere).toHaveBeenCalledWith("abcdef12", ["peer-abcdef12-api"], [expect.objectContaining({ projectName: "peer-abcdef12-api" })], "side");
   });
 });

@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   holders: new Map<string, string>(),
   move: vi.fn(),
   request: vi.fn(),
+  dropContinue: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -20,6 +21,7 @@ vi.mock("../../bridge/commands", () => ({
   MoveSavedClaudeSession: h.move,
 }));
 vi.mock("./claudeTabMoves", () => ({ requestClaudeTabMoves: h.request }));
+vi.mock("../sendLater/limitContinue", () => ({ dropContinueAtReset: h.dropContinue }));
 vi.mock("../notifications/toast", () => ({ toast: h.toast }));
 vi.mock("../terminals", async (original) => ({
   ...(await original<typeof import("../terminals")>()),
@@ -129,6 +131,16 @@ describe("moveSavedClaudeTabs", () => {
     await moveAndSay();
     expect(h.toast.success).toHaveBeenCalledWith("1 tab that isn't running will open on Personal");
     expect(h.toast.error).toHaveBeenCalledWith("Couldn't move 1 tab to Personal: disk full");
+  });
+
+  // It would be typed into the conversation on its new account, hours later.
+  it("drops what was to continue a moved conversation once its old account's limit reset", async () => {
+    h.tabs = [claude("s1", { historyKey: "k1" }), claude("s2", { historyKey: "k2" }), claude("s1", { historyKey: "k3" }), claude("s1")];
+    h.move.mockImplementation(async (_project: string, session: string) => {
+      if (session === "s2") throw "disk full";
+    });
+    await moveSavedClaudeTabs([moves[0], { projectName: "app", session: "s2" }], "new");
+    expect(h.dropContinue.mock.calls).toEqual([["app", "k1"], ["app", "k3"]]);
   });
 
   // Claude writes to a conversation by its path: moved from under it, the rest

@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import { MAIN_LOGIN } from "../claudePoolText";
-import { followersOf } from "../claudeProjectPool";
+import { MACHINE } from "../machineWords";
+import { toast } from "../notifications/toast";
 import type { ClaudeAccountChoice } from "../types";
 import { peerSlugOf } from "../peer/markers";
 import { claudeNeedsSignIn, signInToAccount } from "./accountSignIn";
-import { useAppStore } from "./app";
 import {
   askAwayClaudeTabs,
   awayChanges,
@@ -17,7 +17,8 @@ import {
 import { claudeAccountName, claudeMachine } from "./claudeAccountName";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
 import { okToUseAccount } from "./orgAccountQuestion";
-import { claudeTabsOf, moveClaudeTabs, tabsOnAccounts } from "./claudeTabMoving";
+import { claudeTabsOf, moveClaudeTabs, tabsOnAccounts, tabsToMove } from "./claudeTabMoving";
+import { useMachineClaudeStore } from "./machineClaude";
 import { useProjectClaudeTabs } from "./projectClaudeTabs";
 import { saySavedTabsMoved } from "./savedClaudeTabs";
 
@@ -59,6 +60,8 @@ export interface TabAccountQuestion {
 // A paired computer that takes longer is asked nothing more: its tabs open here
 // are known without it.
 const TABS_THERE_MS = 5_000;
+// One that answers sooner isn't worth saying it was asked.
+const SAY_ASKED_MS = 400;
 
 interface TabAccountQuestionState {
   question: TabAccountQuestion | null;
@@ -66,11 +69,22 @@ interface TabAccountQuestionState {
 
 export const useTabAccountQuestion = create<TabAccountQuestionState>(() => ({ question: null }));
 
+// Null when the computer can't tell, or takes too long to.
+async function askTabsThere(slug: string, projectNames: string[]): Promise<ProjectTabsOnAccount[] | null> {
+  const name = useMachineClaudeStore.getState().aliases[slug] ?? MACHINE.anotherMachine;
+  const late = new Promise<null>((done) => setTimeout(() => done(null), TABS_THERE_MS));
+  let said: ReturnType<typeof toast.loading> | undefined;
+  const slow = setTimeout(() => (said = toast.loading(`Checking the Claude tabs on ${name}…`)), SAY_ASKED_MS);
+  const asked = await Promise.race([claudeTabsThere(slug, projectNames).catch(() => null), late]);
+  clearTimeout(slow);
+  if (said !== undefined) toast.dismiss(said);
+  return asked;
+}
+
 async function tabsToAskAbout(projectNames: string[]): Promise<Pick<TabAccountQuestion, "asked" | "there">> {
   const there = peerSlugOf(projectNames[0]);
   if (!there) return { asked: await claudeTabsOf(projectNames) };
-  const late = new Promise<null>((done) => setTimeout(() => done(null), TABS_THERE_MS));
-  const asked = await Promise.race([claudeTabsThere(there, projectNames).catch(() => null), late]);
+  const asked = await askTabsThere(there, projectNames);
   if (!asked) return { asked: await claudeTabsOf(projectNames) };
   // In a project open here the tab on this screen is the one meant, not the one
   // that computer happens to show.
@@ -79,6 +93,26 @@ async function tabsToAskAbout(projectNames: string[]): Promise<Pick<TabAccountQu
     !p.own && p.projectName in byProject ? byProject[p.projectName].selected : p.selected;
   return { asked: asked.map((p) => ({ ...p, selected: selected(p) })), there };
 }
+
+// The tabs a pick of `account` leaves elsewhere; none when it needs no question.
+function leftElsewhere(all: ProjectTabsOnAccount[], account: string): ProjectTabsOnAccount[] {
+  const left = all.filter((p) => p.tabs.some((t) => t.from !== account));
+  return left.some((p) => !p.own) ? left : [];
+}
+
+function askingAboutAnother(projectName: string): boolean {
+  const { question } = useTabAccountQuestion.getState();
+  return !!question && question.projectNames[0] !== projectName;
+}
+
+const questionClosed = () =>
+  new Promise<void>((done) => {
+    const stop = useTabAccountQuestion.subscribe(({ question }) => {
+      if (question) return;
+      stop();
+      done();
+    });
+  });
 
 // The last pick for a project wins, however late a computer answers an earlier one.
 const picks = new Map<string, number>();
@@ -103,10 +137,17 @@ export async function pickClaudeAccount(projectNames: string[], choice: ClaudeAc
     const account = choice.id || MAIN_LOGIN;
     if (!(await claudeSignedInFirst(projectNames[0], account))) return;
     if (!(await okToUseAccount(projectNames, account, "project"))) return;
-    const { asked: all, there } = await tabsToAskAbout(projectNames);
+    let found = await tabsToAskAbout(projectNames);
+    // A computer that answers late mustn't take the place of a question opened
+    // meanwhile about another project, whose pick would be lost.
+    while (leftElsewhere(found.asked, account).length > 0 && askingAboutAnother(projectNames[0])) {
+      await questionClosed();
+      found = await tabsToAskAbout(projectNames);
+    }
     if (picks.get(projectNames[0]) !== turn) return;
-    const asked = all.filter((p) => p.tabs.some((t) => t.from !== account));
-    if (asked.some((p) => !p.own)) {
+    const { there } = found;
+    const asked = leftElsewhere(found.asked, account);
+    if (asked.length > 0) {
       askAwayClaudeTabs(projectNames, account);
       useTabAccountQuestion.setState({
         question: { projectNames, asked, choice, account, ...(there && { there }) },
@@ -134,25 +175,24 @@ export function askToMoveTabs(asked: ProjectTabsOnAccount[], account: string): v
 }
 
 /** Moves the tabs in `moveIds` once the account is set, here and then on the
- *  connected computers that change along. */
-export async function answerTabAccountQuestion(moveIds: string[]): Promise<void> {
+ *  connected computers that change along: those shown so with `ticked`, which
+ *  are more than the tabs that move when only new sessions change. */
+export async function answerTabAccountQuestion(moveIds: string[], ticked = moveIds): Promise<void> {
   const { question } = useTabAccountQuestion.getState();
   if (!question) return;
-  const away = useAwayClaudeTabs.getState().away.filter((a) => awayChanges(a, moveIds));
+  const away = useAwayClaudeTabs.getState().away.filter((a) => awayChanges(a, ticked));
   dismissTabAccountQuestion();
   const { projectNames, asked, choice, account, there } = question;
   const set = choice ? await setClaudeAccountChoice(projectNames, choice) : projectNames;
-  const changed = [...set, ...followersOf(set, useAppStore.getState().projects)];
-  const moving = asked
-    .map((p) => ({ ...p, tabs: p.tabs.filter((t) => moveIds.includes(t.id)) }))
-    .filter((p) => p.tabs.length > 0 && (p.own ? set.length > 0 : changed.includes(p.projectName)));
+  if (set.length === 0) return;
+  const moving = tabsToMove(asked, moveIds, projectNames, set);
   // The pick's own question was about the projects it was for, not these.
   const own = moving.filter((p) => p.own).map((p) => p.projectName);
   const ownMay = own.length === 0 || (await okToUseAccount(own, account, "tab"));
   const going = moving.filter((p) => !p.own || ownMay);
   if (there) await moveClaudeTabsThere(there, set, going, account);
   else saySavedTabsMoved(await moveClaudeTabs(going, account), claudeAccountName(projectNames[0], account));
-  for (const a of away) await moveAwayClaudeTabs(a, moveIds);
+  for (const a of away) await moveAwayClaudeTabs(a, moveIds, set);
 }
 
 export function dismissTabAccountQuestion(): void {
