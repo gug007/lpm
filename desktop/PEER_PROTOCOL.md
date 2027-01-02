@@ -461,6 +461,27 @@ answered in host Rust gathers what the project menu and Settings show:
   switching state as its own Settings reads it; the client marks its pools'
   project names.
 
+**Claude tabs of a project** (`src/peer/claudeTabsHere.ts`). Which tabs a project
+has, those of copies the host hasn't opened included, is known only to the host's
+page, so the page answers these two itself rather than through a Tauri command. A
+host without them answers `Command … not found`.
+
+- `{ "cmd": "project_claude_tabs", "args": { "projects": [name] } }` → for each of
+  the projects, of the copies that follow them and of the copies with an account
+  setting of their own (`own`) that has any, `{ projectName, own?, selected, names, tabs: [{ id,
+  from, closed?, session? }] }`. `id` is the tab's terminal, or its conversation when
+  `closed`, which is a saved tab with no terminal running; `from` is the host's account
+  id. `names` holds every tab of the project in strip order, for its place there, with an
+  empty name for one that isn't Claude's. Nothing is opened or started for the answer.
+- `{ "cmd": "move_project_claude_tabs", "args": { "projects", "ids", "account" } }` →
+  `{ found, failed: [reason] }`. The host moves those tabs to its `account` the way its
+  own question does: a closed one by its conversation, a running one in its project's
+  view, which has only begun when this is answered. `found` is how many of `ids` are
+  still there, one opened since it was listed included, and `failed` why a closed one
+  stayed. The project's account is set before it with `set_claude_account_choice`.
+
+Both leave out a project whose name is peer-marked: it is on a third computer.
+
 Signing in runs `claude /login` in a terminal on the host: the client sends
 `start_claude_login { accountId, machine: "peer-<slug>-" }` (the marked, empty
 `machine` is what routes a command that takes no project), and attaches the

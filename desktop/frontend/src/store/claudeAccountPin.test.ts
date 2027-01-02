@@ -11,6 +11,7 @@ import { useAccountsStore } from "./accounts";
 import { useAppStore } from "./app";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
 import { useClaudePoolStore, type ClaudePool } from "./claudePool";
+import { useMachineClaudeStore } from "./machineClaude";
 
 const work = { kind: "pin", id: "work" } as const;
 
@@ -24,6 +25,17 @@ beforeEach(() => {
 it("names the project it set the account for", async () => {
   expect(await setClaudeAccountChoice(["web"], work)).toEqual(["web"]);
   expect(mocks.success).toHaveBeenCalledExactlyOnceWith("New Claude sessions in web use Work");
+});
+
+it("names the computer the project is on when it isn't this one", async () => {
+  useAppStore.setState({ projects: [{ name: "peer-abcdef12-web", label: "web" }] as ProjectInfo[] });
+  useMachineClaudeStore.setState({
+    aliases: { abcdef12: "Studio" },
+    machines: { abcdef12: { accounts: [{ id: "work", label: "Acme" }], statuses: {}, usage: {}, pool: null } },
+    load: () => Promise.reject(new Error("away")),
+  });
+  await setClaudeAccountChoice(["peer-abcdef12-web"], work);
+  expect(mocks.success).toHaveBeenCalledExactlyOnceWith("New Claude sessions in web on Studio use Acme");
 });
 
 it("sets several projects and says so once", async () => {

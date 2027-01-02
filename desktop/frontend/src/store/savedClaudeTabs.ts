@@ -4,6 +4,7 @@ import { restoringTabsOf, savedTreeOf } from "../hooks/terminals/restoringTabs";
 import { toast } from "../notifications/toast";
 import { terminalDisplayLabel } from "../paneTree";
 import { plural } from "../projectArchive";
+import { dropContinueAtReset } from "../sendLater/limitContinue";
 import { collectPersistedTabs, getProjectTerminals, type PersistedTab } from "../terminals";
 import type { ClaudeTabOnAccount, ProjectTabsOnAccount } from "./claudeAccountPick";
 import { requestClaudeTabMoves } from "./claudeTabMoves";
@@ -60,9 +61,21 @@ export interface SavedTabMove {
   session: string;
 }
 
+export interface SavedTabsMoved {
+  moved: number;
+  failed: unknown[];
+}
+
+// As moving a running tab does: on the new account there is no reset to wait for.
+function dropContinues(projectName: string, session: string): void {
+  for (const tab of collectPersistedTabs(savedTreeOf(projectName) ?? undefined)) {
+    if (tab.historyKey && claudeResumeSessionId(tab.resumeCmd) === session) dropContinueAtReset(projectName, tab.historyKey);
+  }
+}
+
 /** Moves the conversations of tabs that aren't running, one at a time, for
  *  their projects to go on with on `account` once they are opened. */
-export async function moveSavedClaudeTabs(moves: SavedTabMove[], account: string, label: string): Promise<void> {
+export async function moveSavedClaudeTabs(moves: SavedTabMove[], account: string): Promise<SavedTabsMoved> {
   const failed: unknown[] = [];
   let moved = 0;
   for (const { projectName, session } of moves) {
@@ -73,10 +86,17 @@ export async function moveSavedClaudeTabs(moves: SavedTabMove[], account: string
       continue;
     }
     await MoveSavedClaudeSession(projectName, session, account).then(
-      () => moved++,
+      () => {
+        moved++;
+        dropContinues(projectName, session);
+      },
       (err) => failed.push(err),
     );
   }
+  return { moved, failed };
+}
+
+export function saySavedTabsMoved({ moved, failed }: SavedTabsMoved, label: string): void {
   if (moved > 0) toast.success(`${plural(moved, "tab")} that ${moved === 1 ? "isn't" : "aren't"} running will open on ${label}`);
   if (failed.length > 0) {
     toast.error(`Couldn't move ${plural(failed.length, "tab")} to ${label}: ${String(failed[0])}`);

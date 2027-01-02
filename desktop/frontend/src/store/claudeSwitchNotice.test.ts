@@ -28,7 +28,8 @@ vi.mock("./claudeAccountPin", () => ({ setClaudeAccountChoice: hooks.setChoice }
 vi.mock("../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("./savedClaudeTabs", () => ({
   savedClaudeTabs: async (projectName: string) => ({ projectName, tabs: hooks.saved[projectName] ?? [], selected: null }),
-  moveSavedClaudeTabs: vi.fn(),
+  moveSavedClaudeTabs: async () => ({ moved: 0, failed: [] }),
+  saySavedTabsMoved: vi.fn(),
 }));
 vi.mock("./claudeTabMoves", () => ({ requestClaudeTabMoves: hooks.moves }));
 

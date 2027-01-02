@@ -5,6 +5,7 @@ import { PeerDispatchReply } from "../../bridge/commands";
 import { IS_MIRROR_WINDOW } from "../mirror";
 import { useAppStore } from "../store/app";
 import type { ProjectInfo } from "../types";
+import { answerHere } from "./claudeTabsHere";
 import { withProjectTabs } from "./projectTabs";
 import { START_TERMINAL_CMDS } from "./router";
 
@@ -78,7 +79,7 @@ export function usePeerDispatcher(): void {
       const reqId = req.reqId;
       const cmd = req.cmd;
       const args = req.args;
-      invoke(cmd, (args ?? {}) as Record<string, unknown>)
+      (answerHere(cmd, args) ?? invoke(cmd, (args ?? {}) as Record<string, unknown>))
         .then((value) => {
           // A failed adopt must not turn a successfully started terminal into
           // an error reply — the pty is already running on this host.

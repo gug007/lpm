@@ -15,8 +15,9 @@ vi.mock("../hooks/useClaudeAccountsOf", () => ({
     accounts: [
       { id: "work", label: "Work" },
       { id: "side", label: "Personal" },
+      { id: "out", label: "Signed out" },
     ],
-    statuses: {},
+    statuses: { work: { signedIn: true }, side: { signedIn: true }, out: { signedIn: false } },
     pool: null,
   }),
 }));
@@ -26,6 +27,8 @@ vi.mock("../store/claudeAccountPick", async (original) => ({
 }));
 
 import { useTabAccountQuestion, type ProjectTabsOnAccount } from "../store/claudeAccountPick";
+import { useAwayClaudeTabs, type AwayClaudeTabs } from "../store/awayClaudeTabs";
+import { useMachineClaudeStore } from "../store/machineClaude";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { ClaudeTabAccountQuestion } from "./ClaudeTabAccountQuestion";
@@ -121,7 +124,7 @@ describe("ClaudeTabAccountQuestion", () => {
     expect(button("Move tabs").disabled).toBe(true);
     expect(document.body.textContent).not.toContain("has its turn interrupted");
     act(() => button("New sessions only").click());
-    expect(mocks.answer).toHaveBeenCalledWith([]);
+    expect(mocks.answer).toHaveBeenCalledWith([], []);
   });
 
   it("tells tabs with the same name apart by their place in the strip", () => {
@@ -249,6 +252,178 @@ describe("ClaudeTabAccountQuestion", () => {
       expect(document.body.textContent).toContain("storefront-1 · keeps its own account setting for new sessions");
       expect(box("Search filters").checked).toBe(false);
       expect(button("Move 1 tab")).toBeDefined();
+    });
+  });
+  it("names the computer of a project that isn't on this one", () => {
+    mocks.projects = [{ name: "peer-abcdef12-web", label: "web" }];
+    useMachineClaudeStore.setState({ aliases: { abcdef12: "Studio" } });
+    act(() =>
+      useTabAccountQuestion.setState((s) => ({
+        question: {
+          ...s.question!,
+          projectNames: ["peer-abcdef12-web"],
+          asked: [{ projectName: "peer-abcdef12-web", tabs: [{ id: "peer-abcdef12-t1", from: "work" }], selected: null }],
+        },
+      })),
+    );
+    expect(document.body.textContent).toContain("New Claude sessions in web on Studio will start on Personal.");
+  });
+
+  describe("with a connected computer that has the same project", () => {
+    const SLUG = "abcdef12";
+    const there = (name: string) => `peer-${SLUG}-${name}`;
+    const AWAY: AwayClaudeTabs = {
+      slug: SLUG,
+      name: "Studio",
+      projectNames: [there("storefront")],
+      account: "side",
+      on: false,
+      tabs: [
+        {
+          projectName: there("storefront"),
+          selected: there("t9"),
+          tabs: [
+            { id: there("t9"), from: "work" },
+            { id: there("t8"), from: "side" },
+          ],
+          names: { [there("t9")]: "Ship the cart", [there("t8")]: "Done already" },
+        },
+        {
+          projectName: there("storefront-1"),
+          selected: null,
+          tabs: [{ id: there("s9"), from: "work", closed: true }],
+          names: { [there("s9")]: "Gift cards" },
+        },
+      ],
+    };
+    const show = (away: Partial<AwayClaudeTabs>) => act(() => useAwayClaudeTabs.setState({ away: [{ ...AWAY, ...away }] }));
+
+    beforeEach(() => {
+      mocks.projects = [
+        { name: "storefront" },
+        { name: there("storefront"), label: "storefront" },
+        { name: there("storefront-1"), label: "gifts", parentName: there("storefront") },
+      ];
+    });
+    afterEach(() => act(() => useAwayClaudeTabs.setState({ away: [] })));
+
+    it("lists its tabs under its name, changing nothing there unless ticked", () => {
+      show({});
+      expect(rows().slice(3).map((r) => r.textContent)).toEqual([
+        "Also change on Studio",
+        "Ship the cartSelectedWork · idle",
+        "Done alreadyAlready on Personal",
+        "Gift cardsWork · not running",
+      ]);
+      expect(box("Also change on Studio").checked).toBe(false);
+      expect(box("Ship the cart").checked).toBe(false);
+      act(() => button("Move 1 tab").click());
+      expect(mocks.answer).toHaveBeenCalledWith(["t1"]);
+      expect(useAwayClaudeTabs.getState().away[0].on).toBe(false);
+    });
+
+    it("ticked, ticks its running tab on screen, as here", () => {
+      show({});
+      act(() => box("Also change on Studio").click());
+      expect(box("Ship the cart").checked).toBe(true);
+      expect(box("Gift cards").checked).toBe(false);
+      act(() => button("Move 2 tabs").click());
+      expect(mocks.answer).toHaveBeenCalledWith(["t1", there("t9")]);
+      expect(useAwayClaudeTabs.getState().away[0].on).toBe(true);
+    });
+
+    it("changes along only while one of its tabs is ticked, unless it was ticked itself", () => {
+      show({});
+      act(() => box("Gift cards").click());
+      expect(box("Also change on Studio").checked).toBe(true);
+      act(() => box("Gift cards").click());
+      expect(box("Also change on Studio").checked).toBe(false);
+      expect(useAwayClaudeTabs.getState().away[0].on).toBe(false);
+      act(() => box("Also change on Studio").click());
+      act(() => box("Ship the cart").click());
+      expect(box("Ship the cart").checked).toBe(false);
+      expect(box("Also change on Studio").checked).toBe(true);
+    });
+
+    // It said the computer changes along, then left it on its old account.
+    it("changes along for new sessions only too, when a tab of its own is all that ticked it", () => {
+      show({});
+      act(() => box("Ship the cart").click());
+      expect(box("Also change on Studio").checked).toBe(true);
+      act(() => button("New sessions only").click());
+      expect(mocks.answer).toHaveBeenCalledWith([], ["t1", there("t9")]);
+    });
+
+    it("lets go of all its tabs when unticked", () => {
+      show({});
+      act(() => box("Gift cards").click());
+      // Its account may go by another name there.
+      expect(document.body.textContent).toContain("A tab that isn't running opens on its new account with its project.");
+      act(() => box("Also change on Studio").click());
+      expect(box("Gift cards").checked).toBe(false);
+      expect(button("Move 1 tab")).toBeDefined();
+    });
+
+    it("is part of Select all, and of Select none", () => {
+      show({});
+      act(() => button("Select all").click());
+      expect(box("Also change on Studio").checked).toBe(true);
+      act(() => button("Move 4 tabs").click());
+      expect(mocks.answer).toHaveBeenCalledWith(["t1", "t2", there("t9"), there("s9")]);
+      act(() => button("Select none").click());
+      expect(box("Also change on Studio").checked).toBe(false);
+      expect(button("Move tabs").disabled).toBe(true);
+    });
+
+    it("isn't changed by Select all when it has no tab to move", () => {
+      show({ tabs: [] });
+      act(() => button("Select all").click());
+      expect(box("Also change on Studio").checked).toBe(false);
+    });
+
+    it("is part of a Select all pressed before it said its tabs, until something is unticked", () => {
+      show({ tabs: null, account: null });
+      act(() => button("Select all").click());
+      expect(button("Move 2 tabs")).toBeDefined();
+      show({});
+      expect(button("Move 4 tabs")).toBeDefined();
+      show({ tabs: null, account: null });
+      act(() => box("Plan five features").click());
+      show({});
+      expect(box("Gift cards").checked).toBe(false);
+    });
+
+    it("says what its tabs are doing, and offers the accounts signed in there", () => {
+      mocks.projects = [
+        { name: "storefront" },
+        { name: there("storefront"), label: "storefront", statusEntries: [{ key: "claude_code_x", value: "Running", paneID: there("t9") }] },
+      ];
+      show({ account: null, missing: true });
+      act(() => (document.querySelector('[aria-label="Claude account on Studio"]') as HTMLElement).click());
+      expect([...document.querySelectorAll("[role=option]")].map((o) => o.textContent?.trim())).toEqual(["Work", "Personal"]);
+      show({});
+      expect(rows()[4].textContent).toBe("Ship the cartSelectedWork · working");
+    });
+
+    it("waits for what it says without holding up the rest", () => {
+      show({ tabs: null, account: null });
+      expect(rows()[3].textContent).toBe("Also change on Studio");
+      expect(box("Also change on Studio").disabled).toBe(true);
+      expect(document.body.textContent).toContain("Checking…");
+      act(() => button("Move 1 tab").click());
+      expect(mocks.answer).toHaveBeenCalledWith(["t1"]);
+    });
+
+    it("says why it can't change: an old lpm, or an account that isn't signed in there", () => {
+      show({ tabs: null, account: null, trouble: "Needs a newer lpm" });
+      expect(document.body.textContent).toContain("Needs a newer lpm");
+      show({ account: null });
+      expect(document.body.textContent).not.toContain("signed in there");
+      expect(document.body.textContent).toContain("Choose an account");
+      show({ account: null, missing: true });
+      expect(document.body.textContent).toContain("Personal isn't signed in there. Choose another account, or leave it as it is.");
+      expect(box("Also change on Studio").disabled).toBe(true);
+      expect(document.body.textContent).not.toContain("Gift cards");
     });
   });
 });
