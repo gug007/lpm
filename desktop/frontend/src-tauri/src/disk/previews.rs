@@ -98,6 +98,7 @@ pub(super) fn clean(udid: &str) -> Result<u64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     #[test]
     fn only_the_pictures_are_found() {
@@ -134,7 +135,10 @@ mod tests {
     fn device(data: &Path, days_ago: Option<u32>, is_off: bool) -> Device {
         let picture = store(data).join("61/SnapshotCache.cachedb/1.png");
         std::fs::create_dir_all(picture.parent().unwrap()).unwrap();
-        std::fs::write(picture, vec![7; 2_000_000]).unwrap();
+        // Flushed, as in `diskusage`: APFS gives data its blocks only then.
+        let mut file = std::fs::File::create(picture).unwrap();
+        file.write_all(&vec![7; 2_000_000]).unwrap();
+        file.sync_all().unwrap();
         Device {
             udid: "1".into(),
             name: "iPhone 17".into(),

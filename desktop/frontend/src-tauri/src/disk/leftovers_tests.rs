@@ -1,13 +1,16 @@
 use super::*;
+use std::io::Write;
 use std::time::SystemTime;
 
 const DAEMONS: &str = "Containers/Data/InternalDaemon";
 
+// Flushed, as in `diskusage`: APFS gives data its blocks only then.
 fn write(data: &Path, rel: &str, days: u32) {
     let path = data.join(rel);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, vec![b'x'; 64 * 1024]).unwrap();
-    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    let mut file = std::fs::File::create(&path).unwrap();
+    file.write_all(&vec![b'x'; 64 * 1024]).unwrap();
+    file.sync_all().unwrap();
     file.set_modified(SystemTime::now() - DAY * days).unwrap();
 }
 

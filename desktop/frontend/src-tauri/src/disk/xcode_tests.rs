@@ -1,11 +1,15 @@
 use super::*;
+use std::io::Write;
 
 const A: &str = "Shop-abcdefghijklmnopqrstuvwxyzab";
 const B: &str = "Shop-zzcdefghijklmnopqrstuvwxyzab";
 
+// Flushed, as in `diskusage`: APFS gives data its blocks only then.
 fn write(path: PathBuf) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, vec![b'x'; 64 * 1024]).unwrap();
+    let mut file = std::fs::File::create(path).unwrap();
+    file.write_all(&vec![b'x'; 64 * 1024]).unwrap();
+    file.sync_all().unwrap();
 }
 
 fn said(base: &Path) -> Vec<(String, String, usize)> {
