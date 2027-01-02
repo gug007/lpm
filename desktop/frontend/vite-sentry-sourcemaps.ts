@@ -10,6 +10,8 @@ export async function sentrySourceMaps(): Promise<PluginOption> {
   return sentryVitePlugin({
     // The name crashreport.rs reports under.
     release: { name: `lpm-desktop@${process.env.LPM_VERSION || "dev"}` },
+    // Don't set `assets` or `ignore` here: the plugin's filter for them crashes on
+    // glob 15, which package.json overrides to for security fixes.
     // Named here because the plugin's own cleanup misses the workers' maps.
     sourcemaps: { filesToDeleteAfterUpload: ["dist/**/*.map"] },
     telemetry: false,

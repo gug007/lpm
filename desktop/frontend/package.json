@@ -73,6 +73,9 @@
     "vitest": "^5.1.0"
   },
   "overrides": {
-    "dompurify": "$dompurify"
+    "dompurify": "$dompurify",
+    "@sentry/bundler-plugins": {
+      "glob": "^15.0.21"
+    }
   }
 }
