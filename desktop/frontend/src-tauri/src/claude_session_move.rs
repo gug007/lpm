@@ -78,6 +78,40 @@ pub fn move_claude_tab_to_account(
     })
 }
 
+/// Which account holds a conversation: none for one Claude Code never saved, or
+/// that an SSH project keeps on its server.
+#[tauri::command(async)]
+pub fn claude_session_account(
+    project_name: String,
+    session_id: String,
+) -> Result<Option<String>, String> {
+    let project = crate::config::spawn_info(&project_name)?;
+    if project.is_remote {
+        return Ok(None);
+    }
+    Ok(find_transcript(&project.root, &session_id).map(|(holder, _)| holder.id))
+}
+
+/// Move the conversation of a tab that isn't running to `account`. Its tab
+/// resumes it there, since one reopens on the account holding its conversation.
+#[tauri::command(async)]
+pub fn move_saved_claude_session(
+    project_name: String,
+    session_id: String,
+    account: String,
+) -> Result<(), String> {
+    let project = crate::config::spawn_info(&project_name)?;
+    if project.is_remote {
+        return Err("an SSH project keeps its conversations on its server".into());
+    }
+    let spawn = crate::claude_pool::chosen_spawn_env(&project_name, &account)?;
+    let dest = crate::claude_transcripts::claude_sessions_root_of(spawn.env);
+    let found = find_transcript(&project.root, &session_id)
+        .ok_or("its conversation is no longer on this computer")?;
+    move_found(found, &session_id, &dest)?;
+    Ok(())
+}
+
 /// What the end of a tab's terminal cuts short.
 #[derive(Debug, PartialEq)]
 enum CutShort {
@@ -254,6 +288,25 @@ mod tests {
         assert!(!source.join(format!("{SID}.jsonl")).exists());
         assert!(!source.join(SID).exists());
         assert!(!from.join("file-history").join(SID).exists());
+    }
+
+    // A tab reopens on the account its conversation is found on.
+    #[test]
+    fn a_moved_conversation_is_found_on_the_account_it_moved_to() {
+        let tmp = tempfile::tempdir().unwrap();
+        let account = |id: &str| AccountDir {
+            id: id.into(),
+            dir: tmp.path().join(id),
+            kind: crate::claude_dirs::DirKind::Home,
+        };
+        let dirs = [account("default"), account("side")];
+        seed(&dirs[0].dir);
+        let found = || crate::claude_dirs::filed_in(&dirs, ROOT, SID).unwrap();
+        assert_eq!(found().0.id, "default");
+
+        move_found(found(), SID, &dirs[1].dir).unwrap();
+
+        assert_eq!(found().0.id, "side");
     }
 
     #[test]

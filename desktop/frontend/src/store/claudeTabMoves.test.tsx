@@ -2,13 +2,19 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makePaneLeaf, makeTerminal } from "../paneTree";
 import { requestClaudeTabMoves, useClaudeTabMoveRequests, useClaudeTabMoves } from "./claudeTabMoves";
 
 let host: HTMLDivElement;
 let root: Root;
 
+const strip = () =>
+  makePaneLeaf("p1", [makeTerminal("t1", "One"), makeTerminal("t2", "Two", { resumeCmd: "claude --resume s2" })]);
+const treeRef = { current: strip() as ReturnType<typeof strip> | null };
+const restoreSettled = { current: Promise.resolve() };
+
 function Mover({ project, move }: { project: string; move: (id: string, account: string) => Promise<void> }) {
-  useClaudeTabMoveRequests(project, move);
+  useClaudeTabMoveRequests(project, { treeRef, restoreSettled }, move);
   return null;
 }
 
@@ -18,6 +24,8 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   useClaudeTabMoves.setState({ pending: [] });
+  treeRef.current = strip();
+  restoreSettled.current = Promise.resolve();
 });
 
 afterEach(() => {
@@ -60,5 +68,34 @@ describe("useClaudeTabMoveRequests", () => {
     act(() => root.render(<Mover project="lpm" move={move} />));
     await act(async () => requestClaudeTabMoves("lpm", ["t1", "t2"], "side"));
     expect(move).toHaveBeenCalledWith("t2", "side");
+  });
+  it("waits for the tabs of a project opened for the move to be back", async () => {
+    const move = vi.fn(async () => {});
+    let back = () => {};
+    treeRef.current = null;
+    restoreSettled.current = new Promise((done) => (back = done));
+    requestClaudeTabMoves("lpm", ["t1"], "side");
+    await act(async () => root.render(<Mover project="lpm" move={move} />));
+    expect(move).not.toHaveBeenCalled();
+    treeRef.current = strip();
+    await act(async () => back());
+    expect(move).toHaveBeenCalledWith("t1", "side");
+  });
+
+  it("finds a tab by the conversation it came back with, and skips one that is gone", async () => {
+    const move = vi.fn(async () => {});
+    act(() => root.render(<Mover project="lpm" move={move} />));
+    await act(async () => requestClaudeTabMoves("lpm", ["s2", "gone"], "side"));
+    expect(move.mock.calls).toEqual([["t2", "side"]]);
+  });
+
+  it("finds a tab that came back with a new terminal by the conversation of its old one", async () => {
+    const move = vi.fn(async () => {});
+    act(() => root.render(<Mover project="lpm" move={move} />));
+    await act(async () => requestClaudeTabMoves("lpm", ["t1", "old"], "side", { t1: "s2", old: "s2" }));
+    expect(move.mock.calls).toEqual([
+      ["t1", "side"],
+      ["t2", "side"],
+    ]);
   });
 });

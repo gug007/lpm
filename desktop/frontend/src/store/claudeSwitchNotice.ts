@@ -37,7 +37,7 @@ export async function announceSwitch(s: Switched, host: string | null): Promise<
     ? skipSentence(s.from, reason.skip, machine?.pool ?? null, Date.now(), machine?.accounts)
     : `${label(s.to)} is first in the list and has room`;
 
-  const left = (await tabsLeft(s, host)).reduce((n, p) => n + p.tabs.length, 0);
+  const left = (await tabsLeft(s, host)).reduce((n, p) => n + p.tabs.filter((t) => !t.closed).length, 0);
   const still = `${left} open ${left === 1 ? "tab still uses" : "tabs still use"} ${reason ? "it" : label(s.from)}`;
   const move = async () => {
     const asked = await tabsLeft(s, host);

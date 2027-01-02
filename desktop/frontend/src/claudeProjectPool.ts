@@ -29,6 +29,14 @@ export function followersOf(names: string[], projects: ProjectInfo[]): string[] 
     .map((p) => p.name);
 }
 
+/** The copies of the projects named that keep an account of their own. */
+export function ownAccountCopiesOf(names: string[], projects: ProjectInfo[]): string[] {
+  return projects
+    .filter((p) => names.includes(p.parentName ?? "") && !names.includes(p.name))
+    .filter((p) => !p.isRemote && ownChoice(p).kind !== "parent")
+    .map((p) => p.name);
+}
+
 /** What the project's new Claude sessions go by. Mirrors claude_choice.rs: a
  *  copy with no keys of its own follows its parent's. */
 export function effectiveChoice(project: ProjectInfo, projects: ProjectInfo[]): SettledChoice {

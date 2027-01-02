@@ -26,6 +26,8 @@ export function WriteHandoffMemory(project: string, provider: import("../src/age
 export function AgentModels(projectName?: string): Promise<unknown>;
 export function ClaudeSessionState(projectName: string, sessionId: string): Promise<{ model: string; effort: string; at: number | null; modelAt?: number | null } | null>;
 export function ClaudeSessionChoices(projectName: string, sessionId: string): Promise<{ model: string | null; effort: string | null; ultracode: boolean | null } | null>;
+export function ClaudeSessionAccount(projectName: string, sessionId: string): Promise<string | null>;
+export function MoveSavedClaudeSession(projectName: string, sessionId: string, account: string): Promise<void>;
 export function ClaudeConversationUnsaved(projectName: string, sessionId: string): Promise<boolean>;
 export function AgentRecentAnswers(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, limit: number): Promise<{ text: string; at: number | null }[]>;
 export function AgentConversationPoll(watch: string, projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, forkedFrom?: string, agent?: string, kept?: import("../src/conversation/keptEntries").KeptEntries): Promise<import("../src/conversation/types").ConversationFrame | null>;

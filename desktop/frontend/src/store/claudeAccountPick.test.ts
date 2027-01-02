@@ -5,14 +5,25 @@ const mocks = vi.hoisted(() => ({
   setChoice: vi.fn(),
   requestMoves: vi.fn(),
   ok: vi.fn(),
+  saved: vi.fn(),
+  moveSaved: vi.fn(),
+  visit: vi.fn(),
+  mirror: false,
   projects: [] as unknown[],
 }));
 
 vi.mock("../../bridge/commands", () => ({ TerminalClaudeAccount: mocks.tabAccount }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
-vi.mock("./app", () => ({ useAppStore: { getState: () => ({ projects: mocks.projects }) } }));
+vi.mock("./app", () => ({ useAppStore: { getState: () => ({ projects: mocks.projects, markVisited: mocks.visit }) } }));
 vi.mock("./claudeAccountPin", () => ({ setClaudeAccountChoice: mocks.setChoice }));
 vi.mock("./orgAccountQuestion", () => ({ okToUseAccount: mocks.ok }));
+vi.mock("../mirror", () => ({
+  get IS_MIRROR_WINDOW() {
+    return mocks.mirror;
+  },
+}));
+vi.mock("./savedClaudeTabs", () => ({ savedClaudeTabs: mocks.saved, moveSavedClaudeTabs: mocks.moveSaved }));
+vi.mock("./claudeAccountName", () => ({ claudeAccountName: (_p: string, id: string) => id, claudeMachine: () => undefined }));
 vi.mock("./claudeTabMoves", () => ({ requestClaudeTabMoves: mocks.requestMoves }));
 
 import { answerTabAccountQuestion, dismissTabAccountQuestion, pickClaudeAccount, useTabAccountQuestion } from "./claudeAccountPick";
@@ -23,9 +34,12 @@ const side = { kind: "pin", id: "side" } as const;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.mirror = false;
+  mocks.moveSaved.mockResolvedValue(undefined);
   mocks.projects = [{ name: "lpm" }];
   mocks.setChoice.mockImplementation((names: string[]) => Promise.resolve(names));
   mocks.ok.mockResolvedValue(true);
+  mocks.saved.mockImplementation(async (projectName: string) => ({ projectName, tabs: [], selected: null, names: {} }));
   mocks.tabAccount.mockImplementation((id: string) => Promise.resolve(ACCOUNTS[id] ?? ""));
   useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2", "t3"], selected: "t1", working: ["t1"], waiting: [] } } });
   useTabAccountQuestion.setState({ question: null });
@@ -187,11 +201,38 @@ describe("a project and its copies", () => {
     });
   });
 
-  it("asks about the tabs of the copies that follow the project, and no others", async () => {
+  it("asks about the tabs of the copies that follow the project, then of those with their own account", async () => {
     await pickClaudeAccount(["lpm"], side);
     const question = useTabAccountQuestion.getState().question!;
     expect(mocks.ok).toHaveBeenCalledWith(["lpm"], "side", "project");
-    expect(question.asked.map((p) => p.projectName)).toEqual(["lpm", "lpm-1"]);
+    expect(question.asked.map((p) => [p.projectName, p.own, p.selected])).toEqual([
+      ["lpm", undefined, "t1"],
+      ["lpm-1", undefined, "t2"],
+      ["lpm-2", true, null],
+    ]);
+  });
+
+  it("doesn't ask when only a copy with its own account has a tab elsewhere", async () => {
+    useProjectClaudeTabs.setState({ byProject: { lpm: tabs("t3"), "lpm-2": tabs("t4") } });
+    await pickClaudeAccount(["lpm"], side);
+    expect(useTabAccountQuestion.getState().question).toBeNull();
+    expect(mocks.setChoice).toHaveBeenCalledOnce();
+  });
+
+  it("moves the tab of a copy with its own account, leaving that account be", async () => {
+    await pickClaudeAccount(["lpm"], side);
+    await answerTabAccountQuestion(["t4"]);
+    expect(mocks.setChoice.mock.calls).toEqual([[["lpm"], side]]);
+    expect(mocks.requestMoves.mock.calls).toEqual([["lpm-2", ["t4"], "side"]]);
+  });
+
+  it("asks before the tab of a copy with its own account goes to one an organization may pay for", async () => {
+    await pickClaudeAccount(["lpm"], side);
+    mocks.ok.mockClear();
+    mocks.ok.mockResolvedValue(false);
+    await answerTabAccountQuestion(["t1", "t4"]);
+    expect(mocks.ok.mock.calls).toEqual([[["lpm-2"], "side", "tab"]]);
+    expect(mocks.requestMoves.mock.calls).toEqual([["lpm", ["t1"], "side"]]);
   });
 
   it("asks when only a following copy has a tab to move", async () => {
@@ -223,4 +264,77 @@ describe("a project and its copies", () => {
     expect(mocks.setChoice.mock.calls).toEqual([[["lpm-2"], side]]);
     expect(mocks.requestMoves.mock.calls).toEqual([["lpm-2", ["t4"], "side"]]);
   });
+});
+
+describe("a copy not opened since lpm started", () => {
+  const open = { ids: ["t1"], selected: "t1", working: [], waiting: [] };
+  const savedTabs = [
+    { id: "s1", from: "default", closed: true },
+    { id: "kept", from: "default", session: "s2" },
+  ];
+
+  beforeEach(async () => {
+    mocks.projects = [{ name: "lpm" }, { name: "lpm-1", parentName: "lpm" }];
+    useProjectClaudeTabs.setState({ byProject: { lpm: open } });
+    mocks.saved.mockImplementation(async (projectName: string) => ({ projectName, tabs: savedTabs, selected: null }));
+    await pickClaudeAccount(["lpm"], side);
+  });
+
+  it("has its saved tabs asked about too", () => {
+    const asked = useTabAccountQuestion.getState().question!.asked;
+    expect(asked.map((p) => [p.projectName, p.tabs.map((t) => t.id)])).toEqual([
+      ["lpm", ["t1"]],
+      ["lpm-1", ["s1", "kept"]],
+    ]);
+  });
+
+  it("stays closed while the conversation of its tab moves", async () => {
+    await answerTabAccountQuestion(["s1"]);
+    expect(mocks.moveSaved).toHaveBeenCalledWith([{ projectName: "lpm-1", session: "s1" }], "side", "side");
+    expect(mocks.visit).not.toHaveBeenCalled();
+    expect(mocks.requestMoves).not.toHaveBeenCalled();
+  });
+
+  it("is opened to move a tab still running in it, once the ones that aren't have moved", async () => {
+    let moved = () => {};
+    mocks.moveSaved.mockReturnValue(new Promise<void>((done) => (moved = done)));
+    const answered = answerTabAccountQuestion(["s1", "kept"]);
+    await vi.waitFor(() => expect(mocks.moveSaved).toHaveBeenCalled());
+    expect(mocks.visit).not.toHaveBeenCalled();
+    moved();
+    await answered;
+    expect(mocks.visit).toHaveBeenCalledWith("lpm-1");
+    expect(mocks.requestMoves.mock.calls).toEqual([["lpm-1", ["kept"], "side", { kept: "s2" }]]);
+  });
+
+  it("is left out in a detached window, which can't tell whether its tabs run in the main one", async () => {
+    mocks.mirror = true;
+    mocks.saved.mockClear();
+    await pickClaudeAccount(["lpm"], side);
+    expect(mocks.saved).not.toHaveBeenCalled();
+    expect(useTabAccountQuestion.getState().question!.asked.map((p) => p.projectName)).toEqual(["lpm"]);
+  });
+
+  it("with its own account, keeps its tabs too when the account can't be set", async () => {
+    mocks.projects = [{ name: "lpm" }, { name: "lpm-1", parentName: "lpm", claudeAccount: "work" }];
+    await pickClaudeAccount(["lpm"], side);
+    mocks.setChoice.mockResolvedValue([]);
+    await answerTabAccountQuestion(["s1", "kept"]);
+    expect(mocks.moveSaved).not.toHaveBeenCalled();
+    expect(mocks.requestMoves).not.toHaveBeenCalled();
+  });
+
+  it("keeps its tabs where they are when the account can't be set", async () => {
+    mocks.setChoice.mockResolvedValue([]);
+    await answerTabAccountQuestion(["s1", "kept"]);
+    expect(mocks.moveSaved).not.toHaveBeenCalled();
+    expect(mocks.requestMoves).not.toHaveBeenCalled();
+  });
+});
+
+it("says nothing of the tabs of an unopened project it can't read: on a paired machine or over SSH", async () => {
+  mocks.projects = [{ name: "peer-abcdef12-web" }, { name: "ssh", isRemote: true }];
+  useProjectClaudeTabs.setState({ byProject: {} });
+  await pickClaudeAccount(["peer-abcdef12-web", "ssh"], side);
+  expect(mocks.saved).not.toHaveBeenCalled();
 });

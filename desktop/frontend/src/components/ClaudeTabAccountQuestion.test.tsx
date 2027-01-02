@@ -199,4 +199,56 @@ describe("ClaudeTabAccountQuestion", () => {
     act(() => button("Move 1 tab").click());
     expect(mocks.answer).toHaveBeenCalledWith(["t2"]);
   });
+  describe("with a copy that isn't open", () => {
+    const COPY: ProjectTabsOnAccount = {
+      projectName: "storefront-1",
+      tabs: [
+        { id: "s1", from: "work", closed: true },
+        { id: "k1", from: "work" },
+      ],
+      selected: "k1",
+      names: { s1: "Invoice totals", k1: "Search filters" },
+    };
+    const ask = (asked: ProjectTabsOnAccount[], choice: object | null = { kind: "pin", id: "side" }) =>
+      act(() => useTabAccountQuestion.setState((s) => ({ question: { ...s.question!, choice: choice as never, asked } })));
+
+    beforeEach(() => {
+      mocks.projects = [
+        { name: "storefront" },
+        { name: "storefront-1", parentName: "storefront", statusEntries: [{ key: "claude_code_x", value: "Running", paneID: "k1" }] },
+      ];
+    });
+
+    it("lists its tabs by their saved names, the one not running never ticked by itself", () => {
+      ask([STOREFRONT, COPY]);
+      expect(document.body.textContent).toContain("Move tabs to Personal?");
+      expect(rows().slice(3).map((r) => r.textContent)).toEqual([
+        "Invoice totalsWork · not running",
+        "Search filtersSelectedWork · working",
+      ]);
+      expect(box("Invoice totals").checked).toBe(false);
+      expect(box("Search filters").checked).toBe(true);
+      expect(document.body.textContent).not.toContain("opens on Personal");
+
+      act(() => box("Invoice totals").click());
+      expect(document.body.textContent).toContain(
+        "A tab that isn't running opens on Personal with its project. Claude may ask to copy the conversation first.",
+      );
+      act(() => button("Move 3 tabs").click());
+      expect(mocks.answer).toHaveBeenCalledWith(["t1", "k1", "s1"]);
+    });
+
+    it("leaves it unticked after lpm switched itself too", () => {
+      ask([COPY], null);
+      expect(box("Invoice totals").checked).toBe(false);
+      expect(box("Search filters").checked).toBe(false);
+    });
+
+    it("lists a copy with its own account, saying so, with nothing ticked in it", () => {
+      ask([STOREFRONT, { ...COPY, own: true }]);
+      expect(document.body.textContent).toContain("storefront-1 · keeps its own account setting for new sessions");
+      expect(box("Search filters").checked).toBe(false);
+      expect(button("Move 1 tab")).toBeDefined();
+    });
+  });
 });

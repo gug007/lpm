@@ -1137,7 +1137,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     working: claudeTabIds.filter((id) => paneStatus?.running.has(id)),
     waiting: claudeTabIds.filter((id) => paneStatus?.waiting.has(id)),
   });
-  useClaudeTabMoveRequests(projectName, switchClaudeAccount);
+  useClaudeTabMoveRequests(projectName, { treeRef, restoreSettled }, switchClaudeAccount);
   const moveToAccount = useAskedAccountSwitch(projectName, switchClaudeAccount);
 
   useTTSHotkeys(activeTerminalId);
